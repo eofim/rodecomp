@@ -16,6 +16,7 @@
 #include "Client/Replay/Replay.h"
 #include "Client/Session/Session.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
+#include "Contents/Configuration/ServiceEnums.h"
 #include "Contents/Items/ItemDescription.h"
 #include "Contents/Items/ItemNaming.h"
 #include "Contents/Tables/MessageTable.h"
@@ -34,6 +35,7 @@
 #include "UI/Lists/UIScrollBar.h"
 #include "UI/Text/UIStaticText.h"
 #include "UI/Login/UINewSelectCharWnd.h"
+#include "UI/Window/ReplayChunkTag.h"
 #include "UI/Window/UIResizer.h"
 #include "UI/Window/UIWindowMgr.h"
 #include "Utility/Text/FormatString.h"
@@ -462,7 +464,7 @@ int UIParaItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
     for (int i = 0; i < size; ++i) {
       ITEM_INFO item = g_session.GetPurchaseItemInfoBySequence(i);
       if (item.identity[1] > 0) {
-        sum += item.quantity * static_cast<int>(item.prices[1]);
+        sum += item.realPrice * item.quantity;
         this->items.push_back(item);
       }
     }
@@ -482,7 +484,7 @@ int UIParaItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
     ItemListChunkHeader header;
     header = *reinterpret_cast<const ItemListChunkHeader*>(bytes);
     unsigned offset = 6;
-    if (20700 != header.type) {
+    if (REPLAY_CHUNK_ITEM_PURCHASE_BEGIN != header.type) {
       break;
     }
 
@@ -490,7 +492,7 @@ int UIParaItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
     while (scanning && static_cast<unsigned>(b) > offset) {
       header = *reinterpret_cast<const ItemListChunkHeader*>(bytes + offset);
       offset += 6;
-      if (header.type != 20701) {
+      if (header.type != REPLAY_CHUNK_ITEM_PURCHASE_END) {
         offset += header.size;
         continue;
       }
@@ -783,10 +785,10 @@ void UIParaItemShopWnd::Paint() {
 
     std::string currency = "Z";
     if (this->showFooter == 1) {
-      if (g_serviceType == 6) {
+      if (g_serviceType == ServiceIndonesia) {
         currency = "K";
-      } else if (g_serviceType == 0) {
-        if (g_session.m_channelCopId == 1) {
+      } else if (g_serviceType == ServiceKorea) {
+        if (g_session.m_channelCopId == CHANNEL_COP_HANGAME) {
           currency = "H";
         } else {
           currency = "C";
@@ -813,7 +815,7 @@ void UIParaItemShopWnd::Paint() {
 
   if (this->showFooter == 1) {
     std::string text;
-    if (g_serviceType == 0 && g_session.m_channelCopId == 1) {
+    if (g_serviceType == ServiceKorea && g_session.m_channelCopId == CHANNEL_COP_HANGAME) {
       text = static_cast<const std::string&>(FormatOwnedString(LookupMessage(MSI_POINT_SHOP_NHN), this->ClipTextToWidth(g_session.DecodePlayerName(), 100, 0, 12, 0), g_session.m_pendingAid));
     } else {
       text = static_cast<const std::string&>(FormatOwnedString(LookupMessage(MSI_POINT_SHOP), this->ClipTextToWidth(g_session.DecodePlayerName(), 100, 0, 12, 0), g_session.m_pendingAid));

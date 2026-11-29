@@ -10,6 +10,7 @@
 #include "Contents/Guild/GuildInfo.h"
 #include "Contents/Guild/GuildMgr.h"
 #include "Contents/EntryQueue/EntryQueueMgr.h"
+#include "Contents/Effects/Core/EffectTypes.h"
 #include "Contents/Tables/MessageTable.h"
 #include "Render/Renderer.h"
 #include "Render/Text/FontCache.h"
@@ -31,6 +32,16 @@
 #include <string>
 #include <utility>
 #include <windows.h>
+
+enum EntryQueueRequestCommand : int {
+  ENTRYQUEUE_REQUEST_ACCEPT = 0,
+  ENTRYQUEUE_REQUEST_DECLINE = 1,
+};
+
+enum EntryQueueStandByCommand : int {
+  ENTRYQUEUE_STANDBY_CANCEL = 0,
+  ENTRYQUEUE_STANDBY_CLOSE = 1,
+};
 
 // OFFSET: 0x00BA3920
 // FUNCTION: fn_19677
@@ -167,7 +178,7 @@ bool UIEntryQueueRequestWnd::Create() {
   this->m_ok->SetBitmap((path + "btn_ok_b" + ".bmp").c_str(), 2, 0);
   this->m_ok->SetSize(this->m_ok->BitmapWidth(), this->m_ok->BitmapHeight());
   this->m_ok->Move(209, 226);
-  this->m_ok->SetId(0);
+  this->m_ok->SetId(ENTRYQUEUE_REQUEST_ACCEPT);
   this->AddChild(this->m_ok);
 
   this->m_cancel = new UIBitmapButton();
@@ -176,7 +187,7 @@ bool UIEntryQueueRequestWnd::Create() {
   this->m_cancel->SetBitmap((path + "btn_cancel_b" + ".bmp").c_str(), 2, 0);
   this->m_cancel->SetSize(this->m_cancel->BitmapWidth(), this->m_cancel->BitmapHeight());
   this->m_cancel->Move(254, 226);
-  this->m_cancel->SetId(1);
+  this->m_cancel->SetId(ENTRYQUEUE_REQUEST_DECLINE);
   this->AddChild(this->m_cancel);
 
   this->m_countdown = new UIStaticText();
@@ -227,14 +238,14 @@ int UIEntryQueueRequestWnd::SendMsg(UIWindow* sender, int message, std::intptr_t
   if (message == UM_COMMAND) {
     this->RecordResponse(static_cast<int>(a), b, c, d);
     switch (a) {
-    case 0:
-      g_entryQueueMgr->SendAdmissionReply(1);
+    case ENTRYQUEUE_REQUEST_ACCEPT:
+      g_entryQueueMgr->SendAdmissionReply(ENTRYQUEUE_LOBBY_REPLY_ACCEPT);
       g_windowMgr.CloseWindow(WID_ENTRYQUEUESTANDBYWND);
       g_windowMgr.CloseWindow(WID_ENTRYQUEUEREQUESTWND);
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_BATTLEFIELD_WAIT_PLAYER)), 0x64FFFF, 0, 0, 0);
       break;
-    case 1:
-      g_entryQueueMgr->SendAdmissionReply(2);
+    case ENTRYQUEUE_REQUEST_DECLINE:
+      g_entryQueueMgr->SendAdmissionReply(ENTRYQUEUE_LOBBY_REPLY_DECLINE);
       g_windowMgr.CloseWindow(WID_ENTRYQUEUESTANDBYWND);
       g_windowMgr.CloseWindow(WID_ENTRYQUEUEREQUESTWND);
       break;
@@ -283,7 +294,7 @@ bool UIEntryQueueStandByWnd::Create() {
   this->m_cancel->SetBitmap((path + "cancel_waiting_b" + ".bmp").c_str(), 2, 0);
   this->m_cancel->SetSize(this->m_cancel->BitmapWidth(), this->m_cancel->BitmapHeight());
   this->m_cancel->Move(159, 96);
-  this->m_cancel->SetId(0);
+  this->m_cancel->SetId(ENTRYQUEUE_STANDBY_CANCEL);
   this->AddChild(this->m_cancel);
 
   this->m_close = new UIBitmapButton();
@@ -292,7 +303,7 @@ bool UIEntryQueueStandByWnd::Create() {
   this->m_close->SetBitmap((path + "btn_close_b" + ".bmp").c_str(), 2, 0);
   this->m_close->SetSize(this->m_close->BitmapWidth(), this->m_close->BitmapHeight());
   this->m_close->Move(234, 96);
-  this->m_close->SetId(1);
+  this->m_close->SetId(ENTRYQUEUE_STANDBY_CLOSE);
   this->AddChild(this->m_close);
   return true;
 }
@@ -320,10 +331,10 @@ int UIEntryQueueStandByWnd::SendMsg(UIWindow* sender, int message, std::intptr_t
   if (message == UM_COMMAND) {
     this->RecordResponse(static_cast<int>(a), b, c, d);
     switch (a) {
-    case 0:
+    case ENTRYQUEUE_STANDBY_CANCEL:
       g_entryQueueMgr->SendCancel();
       break;
-    case 1:
+    case ENTRYQUEUE_STANDBY_CLOSE:
       g_windowMgr.CloseWindow(WID_ENTRYQUEUESTANDBYWND);
       break;
     }
@@ -486,7 +497,7 @@ int UIEntryQueueWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std
     case ENTRYQUEUE_BUTTON_INDIVIDUAL:
       if (g_session.GetMapProperty13() == 1) {
         error = MSI_BATTLEFIELD_MSG_NOT_JOINMAP;
-      } else if (g_modeMgr.GetGameMode()->IsActiveSkillEffectId(0x29C)) {
+      } else if (g_modeMgr.GetGameMode()->IsActiveSkillEffectId(EFST_ENTRY_QUEUE_APPLY_DELAY)) {
         error = MSI_BATTLEFIELD_MSG_WAIT_1MM;
       } else {
         if (this->ConfirmApply(LookupMessage(MSI_BATTLEFIELD_DOYOU_SINGLE))) {
@@ -502,7 +513,7 @@ int UIEntryQueueWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std
     case ENTRYQUEUE_BUTTON_PARTY:
       if (g_session.GetMapProperty13() == 1) {
         error = MSI_BATTLEFIELD_MSG_NOT_JOINMAP;
-      } else if (g_modeMgr.GetGameMode()->IsActiveSkillEffectId(0x29C)) {
+      } else if (g_modeMgr.GetGameMode()->IsActiveSkillEffectId(EFST_ENTRY_QUEUE_APPLY_DELAY)) {
         error = MSI_BATTLEFIELD_MSG_WAIT_1MM;
       } else if (g_session.PartyCount() == 0) {
         error = MSI_BATTLEFIELD_MSG_PLZ_PALTYJOIN;
@@ -524,7 +535,7 @@ int UIEntryQueueWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std
     case ENTRYQUEUE_BUTTON_GUILD: {
       GuildInfo* guild = &g_guildInfo;
       if (g_session.GetMapProperty13() != 1) {
-        if (g_modeMgr.GetGameMode()->IsActiveSkillEffectId(0x29C)) {
+        if (g_modeMgr.GetGameMode()->IsActiveSkillEffectId(EFST_ENTRY_QUEUE_APPLY_DELAY)) {
           error = MSI_BATTLEFIELD_MSG_WAIT_1MM;
         } else if (guild->m_guildId < 1) {
           error = MSI_BATTLEFIELD_MSG_PLZ_GUILDJOIN;
@@ -605,11 +616,11 @@ void UIEntryQueueWnd::SelectQueue(EntryQueueInfo* info) {
       sprintf_s(text, sizeof(text), LookupMessage(MSI_BATTLEFIELD_D_VS_D), info->minLevel, info->maxLevel);
       break;
     case 3:
-      if (info->limitType == 1) {
+      if (info->limitType == ENTRYQUEUE_LEVEL_LIMIT_MAX) {
         sprintf_s(text, sizeof(text), LookupMessage(MSI_BATTLEFIELD_LEVELDOWN_D), info->limitValue);
-      } else if (info->limitType == 2) {
+      } else if (info->limitType == ENTRYQUEUE_LEVEL_LIMIT_MIN) {
         sprintf_s(text, sizeof(text), LookupMessage(MSI_BATTLEFIELD_LEVELUP_D), info->limitValue);
-      } else if (info->limitType == 3) {
+      } else if (info->limitType == ENTRYQUEUE_LEVEL_LIMIT_RANGE) {
         sprintf_s(text, sizeof(text), LookupMessage(MSI_BATTLEFIELD_LEVEL_D_D), info->limitValue, info->limitValueEnd);
       } else {
         sprintf_s(text, sizeof(text), LookupMessage(MSI_BATTLEFIELD_LIMITLESS));

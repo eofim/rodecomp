@@ -6,6 +6,7 @@
 #include "Client/Session/Session.h"
 #include "Contents/Actors/GameActor.h"
 #include "Contents/Actors/Pc.h"
+#include "Contents/CombatTypes.h"
 #include "Contents/World/World.h"
 
 #include <algorithm>
@@ -46,7 +47,7 @@ bool CSession::HasTrackedAchievement(int id) const {
 // OFFSET: 0x00E1D850
 // FUNCTION: fn_23852
 int CSession::IsType0Or4(int type) const {
-  if (type == 0 || type == 4) {
+  if (type == DMG_NORMAL || type == DMG_ENDURE) {
     return 1;
   }
   return 0;
@@ -127,4 +128,15 @@ int CSession::IsPetAid(std::uint32_t aid) const {
     return false;
   }
   return aid == this->petGid;
+}
+
+class CommandPairVector : public std::vector<std::pair<const char*, int>> {
+ public:
+  void push_back(const std::pair<const char*, int>& value);
+};
+
+// OFFSET: 0x00E04030
+// FUNCTION: fn_47474
+void CommandPairVector::push_back(const std::pair<const char*, int>& value) {
+  std::vector<std::pair<const char*, int>>::push_back(value);
 }

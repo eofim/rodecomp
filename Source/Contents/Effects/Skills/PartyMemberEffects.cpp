@@ -3,6 +3,7 @@
 #include "Contents/Actors/ActorEnums.h"
 #include "Contents/Effects/Core/EffectActor.h"
 #include "Contents/Effects/Skills/PartyMemberEffects.h"
+#include "Contents/Effects/Skills/WhirlwindEffect.h"
 #include "Client/Application/LaunchInfo.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
@@ -26,16 +27,6 @@ namespace {
 
     /* 11CA8 */ int duration;
     /* 11CAC */ int elapsed;
-  };
-
-  struct CWhirlwindEffect : CRagEffect {
-    CWhirlwindEffect() : duration(250), first(0), second(0) {
-    }
-
-    /* 11CA8 */ int duration;
-    /* 11CAC */ int padding_11CAC;
-    /* 11CB0 */ int first;
-    /* 11CB4 */ int second;
   };
 
   void RecordLaunch(int effectId) {
@@ -112,11 +103,12 @@ bool CRollingCutterRagEffect::OnProcess() {
 CRagEffect* EffectActor::LaunchEffect(int effectId, vector3d deltaPos, float rotation) {
   CRagEffect* effect;
 
+  bool force = false;
   if (effectId == EF_POISONREACT2) {
     this->effectLaunched = 1;
   } else if (effectId < 0) {
     return nullptr;
-  } else if (effectId > 60000) {
+  } else if (effectId > kEffectIdLimit) {
     return nullptr;
   }
 
@@ -126,7 +118,7 @@ CRagEffect* EffectActor::LaunchEffect(int effectId, vector3d deltaPos, float rot
   case EF_ROLLINGCAST:
     effect = new CRollingCutterRagEffect();
     break;
-  case EF_UNK_2444:
+  case EF_KR_CHOP_CHOP_WHIRLWIND:
     effect = new CWhirlwindEffect();
     break;
   default:
@@ -138,7 +130,6 @@ CRagEffect* EffectActor::LaunchEffect(int effectId, vector3d deltaPos, float rot
     return nullptr;
   }
 
-  bool force = false;
   g_session.m_hotkeyScript->Call("IsForceRenderEffect", "d>b", effectId, &force);
   effect->state.forceRender = force;
 

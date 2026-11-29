@@ -50,7 +50,8 @@ namespace GPakEx {
   public:
     /* 0000 */ std::vector<std::uint32_t> m_words;
 
-    // INLINED
+    // OFFSET: 0x0064A1C0
+    // FUNCTION: fn_47483
     ~SecureWordBuffer() { SecureZeroMemory(this->m_words.data(), this->m_words.size() * sizeof(std::uint32_t)); }
 
     // INLINED
@@ -244,7 +245,9 @@ namespace GPakEx {
     public:
       /* 0004 */ SecureWordBuffer m_sTable;
 
-      __declspec(noinline) ~Base() override;
+      // OFFSET: 0x0064A730
+      // FUNCTION: fn_04908
+      __declspec(noinline) ~Base() override = default;
       unsigned int BlockSize() const override;
       unsigned int KeyLength() const override;
       void SetKey(std::span<const std::uint8_t> key) override;
@@ -269,7 +272,9 @@ namespace GPakEx {
     public:
       /* 0004 */ SecureWordBuffer m_sTable;
 
-      __declspec(noinline) ~Base() override;
+      // OFFSET: 0x0064A880
+      // FUNCTION: fn_04909
+      __declspec(noinline) ~Base() override = default;
       unsigned int BlockSize() const override;
       unsigned int KeyLength() const override;
       void SetKey(std::span<const std::uint8_t> key) override;

@@ -12,6 +12,7 @@
 #include "UI/Navigation/UIRoMapWnd.h"
 #include "File/FileEnumeration.h"
 #include "Contents/World/World.h"
+#include "Contents/Actors/ActorEnums.h"
 #include "Contents/Actors/Pc.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Input/Language.h"
@@ -248,7 +249,7 @@ __declspec(noinline) void UIWindow::Resize(int width, int height) {
 // OFFSET: 0x00A82F00
 // FUNCTION: fn_16999
 void UIWindow::RecordResponse(int response, std::intptr_t b, std::intptr_t c, std::intptr_t d) {
-  if (Replay::Instance().state != 2) {
+  if (Replay::Instance().state != REPLAY_STATE_RECORDING) {
     return;
   }
 
@@ -277,7 +278,7 @@ void UIWindow::RecordResponse(int response, std::intptr_t b, std::intptr_t c, st
 // OFFSET: 0x00A82F80
 // FUNCTION: fn_17000
 void UIWindow::RecordDrop(int x, int y, const ModeDragState& drag, int target) {
-  if (Replay::Instance().state != 2) {
+  if (Replay::Instance().state != REPLAY_STATE_RECORDING) {
     return;
   }
 
@@ -318,7 +319,7 @@ void UIWindow::RecordDrop(int x, int y, const ModeDragState& drag, int target) {
 // OFFSET: 0x00A83300
 // FUNCTION: fn_17002
 void UIWindow::RecordValues(int value, int argument1, int argument2, int argument3, int argument4) {
-  if (g_replayAnimationScaling != 0 || Replay::Instance().state != 2) {
+  if (g_replayAnimationScaling != 0 || Replay::Instance().state != REPLAY_STATE_RECORDING) {
     return;
   }
 
@@ -338,7 +339,7 @@ void UIWindow::RecordValues(int value, int argument1, int argument2, int argumen
 // OFFSET: 0x00A83390
 // FUNCTION: fn_45730
 void UIWindow::RecordMessageText(int message, int argument, const char* text) {
-  if (Replay::Instance().state != 2) {
+  if (Replay::Instance().state != REPLAY_STATE_RECORDING) {
     return;
   }
 
@@ -356,7 +357,7 @@ void UIWindow::RecordMessageText(int message, int argument, const char* text) {
 // OFFSET: 0x00A83440
 // FUNCTION: fn_17003
 void UIWindow::RecordText(int event, const char* text) {
-  if (Replay::Instance().state != 2) {
+  if (Replay::Instance().state != REPLAY_STATE_RECORDING) {
     return;
   }
 
@@ -717,7 +718,7 @@ std::vector<unsigned char> UIWindow::GetReplayData() {
 // OFFSET: 0x005C4500
 // FUNCTION: fn_03563
 int UIWindow::GetWindowType() {
-  return 0;
+  return WINDOW_TYPE_BASIC;
 }
 
 // OFFSET: 0x005C7250
@@ -874,14 +875,18 @@ static __forceinline bool MoveWindowHorizontally(bool canMoveLeft, bool canMoveR
   }
 
   if (canMoveLeft) {
-    if (canMoveRight && left > right) {
-      moveRight();
-    } else {
+    if (canMoveRight) {
+      if (left > right) {
+        moveRight();
+        return true;
+      }
       moveLeft();
+      return true;
     }
-  } else {
-    moveRight();
+    moveLeft();
+    return true;
   }
+  moveRight();
   return true;
 }
 
@@ -906,9 +911,9 @@ bool UIWindow::CalculateUIPosNearSide(UIWindow* anchor) {
   int anchorBounds[4];
   screenPosition(this, windowBounds);
   screenPosition(anchor, anchorBounds);
+  anchorBounds[2] = anchorBounds[0] + anchor->geometry.width;
   windowBounds[2] = windowBounds[0] + this->geometry.width;
   windowBounds[3] = windowBounds[1] + this->geometry.height;
-  anchorBounds[2] = anchorBounds[0] + anchor->geometry.width;
   anchorBounds[3] = anchorBounds[1] + anchor->geometry.height;
   if (!WindowBoundsOverlap(windowBounds, anchorBounds)) {
     return false;
@@ -1357,8 +1362,8 @@ void UIWindow::DrawFormattedText(int x, int y, const std::string& text, int widt
     break;
   }
 
-  int offset = 0;
   unsigned char currentBold = bold;
+  int offset = 0;
   const char* current = text.c_str();
   const char* const end = current + std::strlen(current);
 
@@ -1721,6 +1726,30 @@ int UIWindow::FormattedTextWidth(std::string text, int family, int height, unsig
   return total;
 }
 
+// OFFSET: 0x00A7F510
+// FUNCTION: fn_16963
+const std::string UIWindow::DisplayItemTextTag(const std::string& text) {
+  return DisplayTextTag(text, g_itemTagBegin, g_itemTagEnd);
+}
+
+// OFFSET: 0x00A7F580
+// FUNCTION: fn_16964
+const std::string UIWindow::DisplayNavigationTextTag(const std::string& text) {
+  return DisplayTextTag(text, g_naviTagBegin, g_naviTagEnd);
+}
+
+// OFFSET: 0x00A7F5F0
+// FUNCTION: fn_16965
+const std::string UIWindow::DisplayQuestTextTag(const std::string& text) {
+  return DisplayTextTag(text, g_questTagBegin, g_questTagEnd);
+}
+
+// OFFSET: 0x00A7FE50
+// FUNCTION: fn_16967
+const std::string UIWindow::DisplayTipBoxTextTag(const std::string& text) {
+  return DisplayTextTag(text, g_tipBoxTagBegin, g_tipBoxTagEnd);
+}
+
 // OFFSET: 0x00A80880
 // FUNCTION: fn_16977
 std::string UIWindow::FitDisplayText(int width, const char* text, int family, int height, unsigned char bold) {
@@ -1738,7 +1767,7 @@ std::string UIWindow::FitDisplayText(int width, const char* text, int family, in
   display = parser->DisplayNavigationLink(display);
   display = DisplayTextTag(display, g_questTagBegin, g_questTagEnd);
 
-  int extent = this->TextWidth(display.c_str(), 0, family, height, bold, 0);
+  int extent = this->TextWidth(display.c_str(), display.size(), family, height, bold, 0);
   this->TextWidth("...", 3, family, height, bold, 0);
 
   if (width >= extent) {
@@ -1748,25 +1777,24 @@ std::string UIWindow::FitDisplayText(int width, const char* text, int family, in
   std::string fitted(display);
   std::wstring remaining(ATL::CA2WEX<128>(display.c_str(), CP_THREAD_ACP));
 
-  while (width < extent) {
+  do {
     if (remaining.size() <= 1) {
       fitted = std::string(ATL::CW2AEX<128>(remaining.c_str(), CP_THREAD_ACP)) + "...";
       return fitted;
     }
 
-    if (remaining.size() >= 2) {
-      std::size_t length;
-      if ((remaining[remaining.size() - 2] & 0x80) != 0 && (remaining[remaining.size() - 1] & 0x80) != 0) {
-        length = remaining.size() - 2;
-      } else {
-        length = remaining.size() - 1;
-      }
-      remaining.resize(length);
+    const std::size_t length = remaining.size();
+    std::size_t newLength;
+    if ((remaining[length - 2] & 0x80) != 0 && (remaining[length - 1] & 0x80) != 0) {
+      newLength = length - 2;
+    } else {
+      newLength = length - 1;
     }
+    remaining.resize(newLength);
 
     fitted = std::string(ATL::CW2AEX<128>(remaining.c_str(), CP_THREAD_ACP)) + "...";
     extent = this->TextWidth(fitted.c_str(), 0, family, height, bold, 0);
-  }
+  } while (width < extent);
 
   return fitted;
 }
@@ -1775,9 +1803,9 @@ std::string UIWindow::FitDisplayText(int width, const char* text, int family, in
 // FUNCTION: fn_16978
 std::string UIWindow::FitVerticalDisplayText(int height, const char* text, int family, int fontHeight, unsigned char bold) {
   std::string display = DisplayUrlTextTag(text);
-  display = DisplayTextTag(display, g_naviTagBegin, g_naviTagEnd);
+  display = DisplayNavigationTextTag(display);
   display = DisplayTipBoxTextTag(display);
-  display = DisplayTextTag(display, g_itemTagBegin, g_itemTagEnd);
+  display = DisplayItemTextTag(display);
   display = RemoveTextLinkInfo(display);
 
   if (g_windowMgr.chatWnd) {
@@ -1785,30 +1813,30 @@ std::string UIWindow::FitVerticalDisplayText(int height, const char* text, int f
   }
 
   display = g_navigationLinkParser->DisplayNavigationLink(display);
-  display = DisplayTextTag(display, g_questTagBegin, g_questTagEnd);
+  display = DisplayQuestTextTag(display);
 
-  if (this->VerticalTextHeight(display.c_str(), display.size(), family, fontHeight, bold) <= height) {
+  if (height >= this->VerticalTextHeight(display.c_str(), display.size(), family, fontHeight, bold)) {
     return display;
+  } else {
+    const char* begin = display.c_str();
+    std::size_t length = display.size();
+    std::string fitted(display);
+    int extent;
+
+    do {
+      fitted.resize(length);
+      fitted += ".";
+
+      if (CountCharacters(static_cast<WORD>(g_textCodePage), begin, begin + length) <= 1) {
+        break;
+      }
+
+      extent = this->VerticalTextHeight(fitted.c_str(), fitted.size(), family, fontHeight, bold);
+      length = CharPrevExA(static_cast<WORD>(g_textCodePage), begin, begin + length, 0) - begin;
+    } while (height < extent);
+
+    return fitted;
   }
-
-  const char* begin = display.c_str();
-  std::size_t length = display.size();
-  std::string fitted(display);
-  int extent;
-
-  do {
-    fitted.resize(length);
-    fitted += ".";
-
-    if (CountCharacters(static_cast<WORD>(g_textCodePage), begin, begin + length) <= 1) {
-      break;
-    }
-
-    extent = this->VerticalTextHeight(fitted.c_str(), fitted.size(), family, fontHeight, bold);
-    length = CharPrevExA(static_cast<WORD>(g_textCodePage), begin, begin + length, 0) - begin;
-  } while (height < extent);
-
-  return fitted;
 }
 
 // OFFSET: 0x00A81E10
@@ -1959,8 +1987,8 @@ void UIWindow::WrapPixelText(const char* text, std::vector<std::string>& lines, 
 
       if (*current == '^') {
         const unsigned char red = static_cast<unsigned char>(g_hexDigits[current[1]] * 16 + g_hexDigits[current[2]]);
-        const unsigned char green = static_cast<unsigned char>(g_hexDigits[current[3]] * 16 + g_hexDigits[current[4]]);
         const unsigned char blue = static_cast<unsigned char>(g_hexDigits[current[5]] * 16 + g_hexDigits[current[6]]);
+        const unsigned char green = static_cast<unsigned char>(g_hexDigits[current[3]] * 16 + g_hexDigits[current[4]]);
         const std::uint32_t color = red | (green << 8) | (blue << 16);
 
         if (color != 0) {
@@ -2081,7 +2109,7 @@ std::list<int> UIWindow::WrapFormattedText(std::string text, std::list<std::stri
       }
 
       char color[7] = {};
-      strncpy_s(color, sizeof(color), current + 1, 6);
+      strncpy_s(color, current + 1, 6);
       char* parsed = nullptr;
       std::strtol(color, &parsed, 16);
       if (parsed - color == 6) {
@@ -2135,7 +2163,7 @@ int UIWindow::RestoreEditTexts(const unsigned char* data) {
   std::memset(text, 0, sizeof(text));
 
   for (std::list<UIWindow*>::iterator it = this->m_children.begin(); it != end; ++it) {
-    if ((*it)->GetWindowType() != 2) {
+    if ((*it)->GetWindowType() != WINDOW_TYPE_EDIT) {
       continue;
     }
 
@@ -2212,6 +2240,8 @@ static __forceinline bool FitSpriteFrame(const ActionFrame* frame, const CSprRes
   int top = static_cast<int>(static_cast<float>(first->y) * first->scaleY);
   int right = static_cast<int>(static_cast<float>(image->width) * first->scaleX) + left;
   int bottom = static_cast<int>(static_cast<float>(image->height) * first->scaleY) + top;
+  int originX = -left;
+  int originY = -top;
 
   for (int index = 1; index < frame->cellCount; ++index) {
     const SpriteFrameCell* cell = &frame->Cell(index);
@@ -2230,6 +2260,7 @@ static __forceinline bool FitSpriteFrame(const ActionFrame* frame, const CSprRes
     const int cellHeight = static_cast<int>(static_cast<float>(part->height) * cell->scaleY);
     if (left > cellX) {
       left = cellX;
+      originX = -cellX;
     }
 
     if (right < cellX + cellWidth) {
@@ -2238,6 +2269,7 @@ static __forceinline bool FitSpriteFrame(const ActionFrame* frame, const CSprRes
 
     if (top > cellY) {
       top = cellY;
+      originY = -cellY;
     }
 
     if (bottom < cellY + cellHeight) {
@@ -2258,13 +2290,13 @@ static __forceinline bool FitSpriteFrame(const ActionFrame* frame, const CSprRes
 
   *scale = fit;
   if (fit == 1.0) {
-    *x = -left - static_cast<int>(static_cast<float>(width - spanX) * -0.5f);
-    *y = -top - static_cast<int>(static_cast<float>(height - spanY) * -0.5f);
+    *x = originX - static_cast<int>(static_cast<float>(width - spanX) * -0.5f);
+    *y = originY - static_cast<int>(static_cast<float>(height - spanY) * -0.5f);
     return true;
   }
 
-  *x = static_cast<int>(static_cast<float>(-left) * fit);
-  *y = static_cast<int>(static_cast<float>(-top) * *scale);
+  *x = static_cast<int>(static_cast<float>(originX) * fit);
+  *y = static_cast<int>(static_cast<float>(originY) * *scale);
   if (horizontal) {
     *y -= static_cast<int>((static_cast<float>(height) - static_cast<float>(spanY) * *scale) * -0.5f);
   } else {
@@ -2362,7 +2394,7 @@ void UINavigationV4Wnd::DrawMapTexture(int x, int y, int size) {
 // OFFSET: 0x005C45D0
 // FUNCTION: fn_03568
 bool UINavigationV4Wnd::IsListShown() const {
-  return this->minimizeCheck->geometry.state != 0;
+  return this->minimizeCheck->geometry.state != CHECKBOX_UNCHECKED;
 }
 
 // OFFSET: 0x005C4690
@@ -2526,7 +2558,7 @@ void UIPrivateAirplaneWnd::Paint() {
 // OFFSET: 0x005C72A0
 // FUNCTION: fn_03604
 void UINavigationV4Wnd::OnProcess() {
-  if (g_navigationManager.displayMode == 2) {
+  if (g_navigationManager.displayMode == NAVIGATION_DISPLAY_SHARE_MAP) {
     this->Invalidate();
   }
 }
@@ -2553,7 +2585,7 @@ static_assert(sizeof(EditTextsRecord) == 0x1000);
 // OFFSET: 0x00A834E0
 // FUNCTION: fn_17004
 int UIWindow::RecordEditTexts() {
-  if (Replay::Instance().state != 2 || !g_windowMgr.WindowPolicy(6, this->geometry.id)) {
+  if (Replay::Instance().state != REPLAY_STATE_RECORDING || !g_windowMgr.WindowPolicy(6, this->geometry.id)) {
     return 0;
   }
 
@@ -2563,7 +2595,7 @@ int UIWindow::RecordEditTexts() {
   int count = 0;
   const std::list<UIWindow*>::iterator end = this->m_children.end();
   for (std::list<UIWindow*>::iterator it = this->m_children.begin(); it != end; ++it) {
-    if ((*it)->GetWindowType() == 2) {
+    if ((*it)->GetWindowType() == WINDOW_TYPE_EDIT) {
       ++count;
     }
   }
@@ -2575,7 +2607,7 @@ int UIWindow::RecordEditTexts() {
   }
 
   for (std::list<UIWindow*>::iterator it = this->m_children.begin(); it != end; ++it) {
-    if ((*it)->GetWindowType() != 2) {
+    if ((*it)->GetWindowType() != WINDOW_TYPE_EDIT) {
       continue;
     }
 
@@ -2684,7 +2716,7 @@ void UINavigationV4Wnd::OnCreate(int, int) {
   this->minimizeCheck = new UICheckBox();
   this->minimizeCheck->SetSize(110, 12);
   this->minimizeCheck->SetImages("유저인터페이스\\checkbox_1.bmp", "유저인터페이스\\checkbox_0.bmp", "Minimize");
-  this->minimizeCheck->SetChecked(0);
+  this->minimizeCheck->SetChecked(CHECKBOX_UNCHECKED);
   this->minimizeCheck->SetTooltip(LookupMessage(MSI_NAVIGATION_MINI));
   this->AddChild(this->minimizeCheck);
 
@@ -2863,7 +2895,7 @@ void UINavigationV4Wnd::Paint() {
     static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\navigation_interface3\\bg_down.bmp"))), false
   );
 
-  if (g_navigationManager.viewMode == 2 && g_navigationManager.displayMode == 1) {
+  if (g_navigationManager.viewMode == NAVIGATION_VIEW_ROUTE && g_navigationManager.displayMode == NAVIGATION_DISPLAY_ROUTE) {
     this->FillRegion(1, 0x2c, 0x10e, 0x10e, 0xcccccc);
     this->DrawMapTexture(3, 0x2e, 0x10a);
     this->DrawTextAt(10, 0x30, g_navigationManager.destinationTitle.c_str(), 0, 0, 12, 0xffffff, 1, 0);
@@ -2898,7 +2930,7 @@ void UINavigationV4Wnd::Paint() {
     return;
   }
 
-  if (g_navigationManager.displayMode == 2) {
+  if (g_navigationManager.displayMode == NAVIGATION_DISPLAY_SHARE_MAP) {
     this->FillRegion(1, 0x2c, 0x10e, 0x10e, 0xcccccc);
     this->DrawMapTexture(3, 0x2e, 0x10a);
     CNaviInfo* info = static_cast<CNaviInfo*>(g_navigationManager.GetCurrentTarget().object);
@@ -2949,18 +2981,18 @@ void UINavigationV4Wnd::Paint() {
       5, 0x2e, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\navigation_interface3\\bg_dot.bmp"))), false
     );
 
+    const NavigationTarget target = g_navigationManager.GetCurrentTarget();
     int mapY = 0x3c;
     int mapSize = 0x64;
-    const NavigationTarget target = g_navigationManager.GetCurrentTarget();
     int mapX = 0x9b;
-    if (target.type == 2) {
+    if (target.type == NAVIGATION_TARGET_NPC) {
       mapX = 0xe3;
       mapSize = 0x28;
       this->DrawTargetSprite(
         0x93, 0x2d, 0x74, 0x74, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\Anibackground.bmp")))
       );
       mapY = 0x78;
-    } else if (target.type == 3) {
+    } else if (target.type == NAVIGATION_TARGET_MOB) {
       mapX = 0xe3;
       mapSize = 0x28;
       this->DrawActionSprite(
@@ -2973,10 +3005,11 @@ void UINavigationV4Wnd::Paint() {
 
     const int active = g_navigationManager.previewType;
     const int count = static_cast<int>(g_navigationManager.routeLines.size());
-    for (int index = 0; index < count; ++index) {
+    int index = 0;
+    while (index < count) {
       if (g_navigationManager.routeLines[index].kind == active) {
-        const int labelX = g_navigationManager.routeLines[index].x;
-        const int labelY = g_navigationManager.routeLines[index].y;
+        const int labelX = g_navigationManager.routeLines[index].position.first;
+        const int labelY = g_navigationManager.routeLines[index].position.second;
         this->DrawTextAt(labelX + 1, labelY + 1, g_navigationManager.routeLines[index].text.c_str(), 0, 0, 12,
           g_navigationManager.routeLines[index].color, 0, 0
         );
@@ -2984,6 +3017,7 @@ void UINavigationV4Wnd::Paint() {
           g_navigationManager.routeLines[index].shadowColor, 0, 0
         );
       }
+      ++index;
     }
   }
 }
@@ -3021,7 +3055,7 @@ int UINavigationV4Wnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
           result = g_navigationManager.Navigate(target.cell.first, target.cell.second);
         }
         if (result >= 0) {
-          g_navigationManager.displayMode = 1;
+          g_navigationManager.displayMode = NAVIGATION_DISPLAY_ROUTE;
           g_navigationManager.SelectTarget(g_navigationManager.GetSelectedNode());
           if (g_windowMgr.modal) {
             g_windowMgr.modal->RefreshWorldMapMarks();
@@ -3044,7 +3078,7 @@ int UINavigationV4Wnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
         g_navigationManager.ResetCurrentTarget();
         g_navigationManager.LoadTargetPreview();
         this->FillRouteGroups();
-        g_navigationManager.displayMode = 0;
+        g_navigationManager.displayMode = NAVIGATION_DISPLAY_SEARCH;
         if (g_windowMgr.modal) {
           g_windowMgr.modal->RefreshWorldMapLevels();
         }
@@ -3147,23 +3181,24 @@ int UINavigationV4Wnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
       break;
     case ID_CHARGE:
       if (!g_navigationManager.GetSavedTarget().object) {
-        if (g_navigationManager.displayMode == 2) {
-          if (g_navigationManager.viewMode == 2) {
+        if (g_navigationManager.displayMode == NAVIGATION_DISPLAY_SHARE_MAP) {
+          if (g_navigationManager.viewMode == NAVIGATION_VIEW_ROUTE) {
             this->LayoutWithoutDetails();
-            g_navigationManager.displayMode = 1;
+            g_navigationManager.displayMode = NAVIGATION_DISPLAY_ROUTE;
             g_navigationManager.SelectTarget(g_navigationManager.GetSelectedNode());
           } else {
             this->LayoutWithDetails();
-            g_navigationManager.displayMode = 0;
+            g_navigationManager.displayMode = NAVIGATION_DISPLAY_SEARCH;
             g_navigationManager.SelectNodeState();
           }
         }
-      } else if (g_navigationManager.displayMode == 1 || (g_navigationManager.displayMode == 2 && g_navigationManager.viewMode != 2)) {
-        g_navigationManager.displayMode = 0;
+      } else if (g_navigationManager.displayMode == NAVIGATION_DISPLAY_ROUTE ||
+                 (g_navigationManager.displayMode == NAVIGATION_DISPLAY_SHARE_MAP && g_navigationManager.viewMode != NAVIGATION_VIEW_ROUTE)) {
+        g_navigationManager.displayMode = NAVIGATION_DISPLAY_SEARCH;
         g_navigationManager.SelectNodeState();
         this->RefreshLayout();
       } else {
-        g_navigationManager.displayMode = 1;
+        g_navigationManager.displayMode = NAVIGATION_DISPLAY_ROUTE;
         g_navigationManager.SelectTarget(g_navigationManager.GetSelectedNode());
         this->RefreshLayout();
       }
@@ -3171,16 +3206,16 @@ int UINavigationV4Wnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
     case ID_PREVIEW:
       if (g_navigationManager.GetCurrentTargetName().size() != 0) {
         const int type = g_navigationManager.GetCurrentTarget().type;
-        if (type <= 1) {
+        if (type <= NAVIGATION_TARGET_MAP) {
           this->LayoutWithoutDetails();
-          g_navigationManager.displayMode = 2;
+          g_navigationManager.displayMode = NAVIGATION_DISPLAY_SHARE_MAP;
           this->noticeUntil = timeGetTime() + 5000;
         } else {
           const NavigationTarget target = g_navigationManager.GetCurrentTarget();
           CNavi_Object* object = static_cast<CNavi_Object*>(target.object);
           int y = 1000;
           int x = 1000;
-          if (type == 2) {
+          if (type == NAVIGATION_TARGET_NPC) {
             NaviCell cell;
             x = object->GetCell(&cell)->x;
             NaviCell other;
@@ -3191,10 +3226,10 @@ int UINavigationV4Wnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
       }
       break;
     case ID_CLOSE:
-      if (g_navigationManager.viewMode == 2) {
+      if (g_navigationManager.viewMode == NAVIGATION_VIEW_ROUTE) {
         if (g_windowMgr.Confirm(LookupMessage(MSI_NAVIGATION_GOEXIT), 2, true, false, 0, "메시지", 0x118, 0x78, 0) == ID_YES) {
-          g_navigationManager.SetViewMode(1);
-          g_navigationManager.displayMode = 0;
+          g_navigationManager.SetViewMode(NAVIGATION_VIEW_SEARCH);
+          g_navigationManager.displayMode = NAVIGATION_DISPLAY_SEARCH;
           g_navigationManager.ClearSavedTarget();
           g_windowMgr.CloseWindow(WID_NAVIGATIONRUIDEWND);
           this->RefreshLayout();
@@ -3205,7 +3240,7 @@ int UINavigationV4Wnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
           this->SendMsg(nullptr, UM_COMMAND, ID_MINI, 0, 0, 0);
         }
         g_navigationManager.expandedMap = false;
-        g_navigationManager.displayMode = 0;
+        g_navigationManager.displayMode = NAVIGATION_DISPLAY_SEARCH;
         g_navigationManager.Reset(true);
         g_worldViewMgr.ClearMarks();
         g_worldViewMgr.ClearLevels();
@@ -3220,7 +3255,7 @@ int UINavigationV4Wnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
         window->SetSize(0xD0, 0x6E);
         window->Move(static_cast<int>((g_renderer->viewport.width - 0xD0) * 0.5), static_cast<int>((g_renderer->viewport.height - 0x6E) * 0.5));
         g_windowMgr.AddRendered(window);
-        if (g_navigationManager.GetCurrentTargetType() == 2) {
+        if (g_navigationManager.GetCurrentTargetType() == NAVIGATION_TARGET_NPC) {
           window->SendMsg(nullptr, UM_RESOLVE_PLAYER_TAGS, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_PRIVATE_AIRPLANE_WARNNING_SELECT_NPC)), 0, 0, 0);
         }
 
@@ -3246,7 +3281,7 @@ int UINavigationV4Wnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
 
         CGameMode* mode = g_modeMgr.GetGameMode();
         if (mode->scene && g_modeMgr.GetGameMode()->scene->player &&
-            g_modeMgr.GetGameMode()->scene->player->render.state == 3) {
+            g_modeMgr.GetGameMode()->scene->player->render.state == ST_DEAD) {
           window->SendMsg(nullptr, UM_RESOLVE_PLAYER_TAGS, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_PRIVATE_AIRPLANE_FAILED_DEAD_STATE)), 0, 0, 0);
           window->SendMsg(nullptr, UM_REFRESHBUTTON, 0, 0, 0, 0);
         }
@@ -3440,13 +3475,13 @@ void UINavigationRuideWnd::RefreshRoute() {
 // FUNCTION: fn_03616
 std::string UINavigationV4Wnd::ObjectName(int type, void* object) {
   std::string name;
-  if (type == 2) {
+  if (type == NAVIGATION_TARGET_NPC) {
     name.assign(static_cast<CNavi_Object*>(object)->GetName());
-  } else if (type == 3) {
+  } else if (type == NAVIGATION_TARGET_MOB) {
     name.assign(static_cast<CNavi_Object*>(object)->GetName());
-  } else if (type == 1) {
+  } else if (type == NAVIGATION_TARGET_MAP) {
     name.assign(static_cast<CNaviInfo*>(object)->GetName());
-  } else if (type == 0) {
+  } else if (type == NAVIGATION_TARGET_CELL) {
     name.assign(static_cast<CNaviInfo*>(object)->GetName());
   }
 
@@ -3488,13 +3523,13 @@ std::string UINavigationV4Wnd::ObjectLabel(int type, void* object) {
   std::memset(suffix, 0, sizeof(suffix));
   std::string label;
 
-  if (type == 2) {
+  if (type == NAVIGATION_TARGET_NPC) {
     label.assign(static_cast<CNavi_Object*>(object)->GetInfo()->GetName());
     NaviCell first;
     NaviCell second;
     std::sprintf(suffix, " [%d,%d]", static_cast<CNavi_Object*>(object)->GetCell(&second)->x, static_cast<CNavi_Object*>(object)->GetCell(&first)->y);
     label.append(suffix);
-  } else if (type == 3) {
+  } else if (type == NAVIGATION_TARGET_MOB) {
     label.assign(static_cast<CNavi_Object*>(object)->GetInfo()->GetName());
     const int level = static_cast<CNavi_Object*>(object)->GetFlag();
     if (level > 0) {
@@ -3513,9 +3548,9 @@ std::string UINavigationV4Wnd::ObjectLabel(int type, void* object) {
     }
 
     label.append(suffix);
-  } else if (type == 1) {
+  } else if (type == NAVIGATION_TARGET_MAP) {
     label.assign(static_cast<CNaviInfo*>(object)->GetTitle());
-  } else if (type == 0) {
+  } else if (type == NAVIGATION_TARGET_CELL) {
     label.assign(static_cast<CNaviInfo*>(object)->GetTitle());
   }
 
@@ -3545,7 +3580,7 @@ void UINavigationV4Wnd::SelectRoute(int route) {
       text = this->MobName(static_cast<CNavi_Object*>(target.object));
     } else {
       text = this->ObjectLabel(target.type, target.object);
-      if (target.type == 0) {
+      if (target.type == NAVIGATION_TARGET_CELL) {
         char coords[30] = {};
         std::sprintf(coords, " [%d,%d]", target.cell.first, target.cell.second);
         text += coords;
@@ -3553,8 +3588,8 @@ void UINavigationV4Wnd::SelectRoute(int route) {
     }
 
     const int icon = target.type;
-    const char* line = text.c_str();
     UIListBox_NaviSearch* list = this->searchList;
+    const char* line = text.c_str();
     list->icons.push_back(icon);
     list->AddLine(line);
     list->Invalidate();
@@ -3615,7 +3650,7 @@ void UINavigationV4Wnd::FillRouteGroups() {
     NavigationTarget target = g_navigationManager.GetState(g_navigationManager.nodePaths[index][0]);
     const int count = static_cast<int>(g_navigationManager.nodePaths[index].size());
     std::string name = this->ObjectName(target.type, target.object);
-    if (target.type == 0 && !target.name.empty()) {
+    if (target.type == NAVIGATION_TARGET_CELL && !target.name.empty()) {
       name = target.name;
     }
 
@@ -3645,15 +3680,15 @@ void UIWindow::DrawActionSprite(
     return;
   }
 
-  const std::vector<ActionFrame>& frames = action->Animation(0);
-  if (frames.empty()) {
+  const std::vector<ActionFrame>* frames = &action->Animation(0);
+  if (!frames || frames->empty()) {
     return;
   }
 
   int offsetX;
   int offsetY;
   float scale;
-  if (!FitSpriteFrame(&frames[0], sprite, width, height, &offsetX, &offsetY, &scale)) {
+  if (!FitSpriteFrame(&(*frames)[0], sprite, width, height, &offsetX, &offsetY, &scale)) {
     return;
   }
 
@@ -3666,16 +3701,17 @@ void UIWindow::DrawActionSprite(
     this->geometry.surface->Copy(offsetX - image.width / 2 + x, offsetY - image.height / 2 + y, image.width, image.height, image.pixels, true);
   }
 
-  const int count = static_cast<int>(frames.size());
+  const int count = static_cast<int>(frames->size());
   int index = 0;
   if (interval > 0) {
     const float elapsed = static_cast<float>(timeGetTime() % static_cast<unsigned>(interval));
-    const int frame = std::max(static_cast<int>(elapsed * (static_cast<float>(count) / static_cast<float>(interval))), 0);
+    const int scaledFrame = static_cast<int>(elapsed * (static_cast<float>(count) / static_cast<float>(interval)));
+    const int frame = scaledFrame > 0 ? scaledFrame : 0;
     index = count > frame ? frame : count - 1;
   }
 
-  if (frames.size() > static_cast<unsigned>(index)) {
-    this->geometry.surface->DrawScaledSprite(x, y, width, height, sprite, &frames[index], offsetX, offsetY, scale, nullptr);
+  if (frames->size() > static_cast<unsigned>(index)) {
+    this->geometry.surface->DrawScaledSprite(x, y, width, height, sprite, &(*frames)[index], offsetX, offsetY, scale, nullptr);
   }
 }
 
@@ -3688,7 +3724,7 @@ void UINavigationV4Wnd::OnLBtnUp(int x, int y) {
     const int mapY = y - 46;
     if (mapY >= 0 && mapY <= 266) {
       const int mapX = x - 3;
-      if (mapX >= 0 && mapX <= 266 && g_navigationManager.displayMode == 2) {
+      if (mapX >= 0 && mapX <= 266 && g_navigationManager.displayMode == NAVIGATION_DISPLAY_SHARE_MAP) {
         NavigationTarget target = g_navigationManager.GetCurrentTarget();
         CNaviInfo* info = static_cast<CNaviInfo*>(target.object);
         const int width = info->GetCellX();
@@ -3779,7 +3815,7 @@ void UINavigationV4Wnd::RefreshLayout() {
     this->moveButton->Move(-1000, -1000);
   } else {
     this->Resize(272, 338);
-    if (g_navigationManager.displayMode == 0) {
+    if (g_navigationManager.displayMode == NAVIGATION_DISPLAY_SEARCH) {
       this->LayoutWithDetails();
     } else {
       this->LayoutWithoutDetails();
@@ -4151,8 +4187,8 @@ void UINavigationV4Wnd::DrawTargetSprite(int x, int y, int width, int height, co
           frame = &(*accessoryFrames)[accessoryFrame0];
         }
         accessoryFrame0 = 0;
-        const int accessoryX = body->anchors[0].x - frame->anchors[0].x;
         const int accessoryY = body->anchors[0].y - frame->anchors[0].y;
+        const int accessoryX = body->anchors[0].x - frame->anchors[0].x;
         owner->geometry.surface->DrawScaledSprite(x + accessoryX, y + accessoryY, width, height, sprites[2], frame, offsetX, offsetY, scale, nullptr);
       }
     }
@@ -4191,8 +4227,8 @@ void UINavigationV4Wnd::DrawTargetSprite(int x, int y, int width, int height, co
 
         accessoryFrame2 = 0;
         const ActionFrame* frame = &(*accessoryFrames)[accessoryFrame2];
-        const int accessoryX = body->anchors[0].x - frame->anchors[0].x;
         const int accessoryY = body->anchors[0].y - frame->anchors[0].y;
+        const int accessoryX = body->anchors[0].x - frame->anchors[0].x;
         owner->geometry.surface->DrawScaledSprite(x + accessoryX, y + accessoryY, width, height, sprites[4], frame, offsetX, offsetY, scale, nullptr);
       }
     }
@@ -4207,19 +4243,21 @@ int UIWindow::DrawWrappedFormattedText(
   std::list<std::string> lines;
   this->WrapFormattedText(text, &lines, width, family, height, bold);
 
-  if (width == 0) {
-    width = this->FormattedTextWidth(text, 0, 12, 0);
+  int textWidth = width;
+  if (textWidth == 0) {
+    textWidth = this->FormattedTextWidth(text, 0, 12, 0);
   }
 
   int totalHeight = 0;
-  for (auto line = lines.begin(); line != lines.end(); ++line) {
-    this->DrawFormattedText(x, y + totalHeight, *line, width, align, family, height, color, bold);
+  auto line = lines.begin();
+  while (line != lines.end()) {
+    this->DrawFormattedText(x, y + totalHeight, *line, textWidth, align, family, height, color, bold);
+    ++line;
     totalHeight += height;
-    auto nextLine = line;
-    ++nextLine;
-    if (nextLine != lines.end()) {
-      totalHeight += lineSpacing;
+    if (line == lines.end()) {
+      break;
     }
+    totalHeight += lineSpacing;
   }
   return totalHeight;
 }
@@ -4254,19 +4292,7 @@ std::list<int> UIWindow::WrapText(std::string text, std::list<std::string>* line
     }
 
     const char* next = CharNextExA(static_cast<WORD>(g_textCodePage), current, 0);
-    const std::string character(current, next);
-    const char* const measured = character.c_str();
-    int characterWidth = 0;
-    if (measured) {
-      const unsigned bytes = static_cast<unsigned>(std::strlen(measured));
-      if (bytes) {
-        TextContext context(*this->geometry.surface);
-        context.SetFont(family, height, bold, 0);
-        SIZE size;
-        context.Measure(measured, bytes, &size);
-        characterWidth = size.cx;
-      }
-    }
+    const int characterWidth = this->TextWidth(std::string(current, next).c_str(), 0, family, height, bold, 0);
 
     if (width + characterWidth > maxWidth) {
       lines->push_back(line);
@@ -4278,7 +4304,7 @@ std::list<int> UIWindow::WrapText(std::string text, std::list<std::string>* line
     width += characterWidth;
     line.append(current, next - current);
     current = next;
-    if (current == end) {
+    if (end == current) {
       lines->push_back(line);
     }
   }

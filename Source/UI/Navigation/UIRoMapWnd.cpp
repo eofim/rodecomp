@@ -37,6 +37,11 @@
 #include <new>
 #include <vector>
 
+enum FlyingShipRouteType : int {
+  FLYING_SHIP_ROUTE_IZLUDE = 0,
+  FLYING_SHIP_ROUTE_EINBROCH = 1,
+};
+
 // GLOBAL: gl_24799
 CWorldViewMgr g_worldViewMgr;
 
@@ -50,17 +55,17 @@ __declspec(noinline) void SetRoMapMarker(std::string name, const WorldViewArea& 
 // OFFSET: 0x0091BE80
 // FUNCTION: fn_12611
 void SetRoMapMarker(std::string name, const WorldViewArea& area, RoMapMarker& marker) {
-  const int width = area.right - area.left;
-  const int height = area.bottom - area.top;
-  const float centerX = static_cast<float>(width) * g_depthAverageHalf + static_cast<float>(area.left);
-  const float centerY = static_cast<float>(height) * g_depthAverageHalf + static_cast<float>(area.top);
+  const float width = static_cast<float>(area.right - area.left);
+  const float height = static_cast<float>(area.bottom - area.top);
+  const float centerX = width * g_depthAverageHalf + static_cast<float>(area.left);
+  const float centerY = height * g_depthAverageHalf + static_cast<float>(area.top);
 
   marker.name = name;
   marker.area = area;
   marker.center.x = centerX;
   marker.center.y = centerY;
-  marker.width = static_cast<float>(width);
-  marker.height = static_cast<float>(height);
+  marker.width = width;
+  marker.height = height;
 }
 
 // OFFSET: 0x0091CF40
@@ -331,6 +336,7 @@ void UIRoMapWnd::DrawDungeonLinks() {
   const std::uint32_t selectColor = g_worldViewMgr.dungeonSelectColor;
   std::vector<CWorldViewMap*>::iterator it = g_worldViewMgr.CurrentWorld()->maps.begin();
   const std::vector<CWorldViewMap*>::iterator end = g_worldViewMgr.CurrentWorld()->maps.end();
+  const float depthAverageHalf = g_depthAverageHalf;
   for (; it != end; ++it) {
     const CWorldViewMap* map = *it;
     if (map->id >= 100) {
@@ -350,11 +356,11 @@ void UIRoMapWnd::DrawDungeonLinks() {
       width = field->right - field->left;
       height = field->bottom - field->top;
       const int mapWidth = map->right - map->left;
-      const float startX = static_cast<float>(width) * g_depthAverageHalf + static_cast<float>(field->left);
+      const float startX = static_cast<float>(width) * depthAverageHalf + static_cast<float>(field->left);
       const int mapHeight = map->bottom - map->top;
-      const float startY = static_cast<float>(height) * g_depthAverageHalf + static_cast<float>(field->top);
-      const float endX = static_cast<float>(mapWidth) * g_depthAverageHalf + static_cast<float>(map->left);
-      const float endY = static_cast<float>(mapHeight) * g_depthAverageHalf + static_cast<float>(map->top) + 1.0f;
+      const float startY = static_cast<float>(height) * depthAverageHalf + static_cast<float>(field->top);
+      const float endX = static_cast<float>(mapWidth) * depthAverageHalf + static_cast<float>(map->left);
+      const float endY = static_cast<float>(mapHeight) * depthAverageHalf + static_cast<float>(map->top) + 1.0f;
       CTexture* const lineTexture = g_texMgr.Default();
       std::uint32_t color;
       if (isSelected) {
@@ -374,12 +380,12 @@ void UIRoMapWnd::DrawDungeonLinks() {
       x = field->left;
     } else {
       const WorldViewRecord* selected = this->selectedRecord;
+      y = map->top;
+      x = map->left;
+      height = map->bottom - map->top;
       isSelected = selected != nullptr && map->left == selected->left && map->right == selected->right && map->top == selected->top &&
                    map->bottom == selected->bottom;
-      x = map->left;
-      y = map->top;
       width = map->right - map->left;
-      height = map->bottom - map->top;
     }
 
     if (isSelected) {
@@ -718,10 +724,10 @@ UIRoMapWnd::UIRoMapWnd() : UIFrameWnd(0), previewTexture(nullptr) {
   this->m_resetTime = 1;
   this->m_flyingShipRoute.lineTextureName = "유저인터페이스\\worldview_interface\\wv_Airf3.bmp";
   this->m_flyingShipRoute.lineColor = 0xAAFFFFFF;
-  this->m_flyingShipRoute.routeType = 1;
+  this->m_flyingShipRoute.routeType = FLYING_SHIP_ROUTE_EINBROCH;
   this->m_flyingShipRoute2.lineTextureName = "유저인터페이스\\worldview_interface\\wv_Airf3.bmp";
   this->m_flyingShipRoute2.lineColor = 0xAAFFFFFF;
-  this->m_flyingShipRoute2.routeType = 0;
+  this->m_flyingShipRoute2.routeType = FLYING_SHIP_ROUTE_IZLUDE;
   this->m_comboHeight = 0x12;
   this->m_mouseX = 0;
   this->m_mouseY = 0;
@@ -743,12 +749,12 @@ __declspec(noinline) UIRoMapWnd::~UIRoMapWnd() {
 // FUNCTION: fn_12627
 bool CFlyingShipRouteInfo::IsRouteMap(std::string mapName) {
   switch (this->routeType) {
-  case 0:
+  case FLYING_SHIP_ROUTE_IZLUDE:
     if (mapName == "izlude.rsw" || mapName == "ra_fild12.rsw" || mapName == "yuno.rsw") {
       return true;
     }
     break;
-  case 1:
+  case FLYING_SHIP_ROUTE_EINBROCH:
     if (mapName == "einbroch.rsw" || mapName == "lighthalzen.rsw" || mapName == "hugel.rsw" || mapName == "yuno.rsw") {
       return true;
     }
@@ -869,7 +875,7 @@ bool CFlyingShipRouteInfo::UpdateRoute(WorldViewRecord* record) {
     std::string name = record->name;
 
     switch (this->routeType) {
-    case 1:
+    case FLYING_SHIP_ROUTE_EINBROCH:
       if (name == "einbroch.rsw") {
         std::vector<std::string> route;
         route.push_back("einbroch.rsw");
@@ -917,7 +923,7 @@ bool CFlyingShipRouteInfo::UpdateRoute(WorldViewRecord* record) {
       } else {
         return false;
       }
-    case 0: {
+    case FLYING_SHIP_ROUTE_IZLUDE: {
       std::vector<std::string> route;
       if (name == "izlude.rsw") {
         route.push_back("izlude.rsw");
@@ -951,9 +957,9 @@ bool CFlyingShipRouteInfo::UpdateRoute(WorldViewRecord* record) {
 
   if (this->m_moving) {
     this->routeReset = 1;
+    this->routeState = 0;
     this->segmentIndex = 0;
     this->travelledDistance = 0.0f;
-    this->routeState = 0;
   }
   return false;
 }

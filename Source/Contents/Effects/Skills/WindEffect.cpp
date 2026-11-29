@@ -1,4 +1,5 @@
 #include "Contents/Effects/Skills/WindEffect.h"
+#include "Contents/Effects/Core/EffectTypes.h"
 
 #include "Contents/Effects/Core/EffectMemoryMgr.h"
 #include "Contents/Effects/Particles/Particle.h"
@@ -7,6 +8,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+
+namespace {
+  enum WindParticleFade : signed char {
+    WIND_PARTICLE_FADE_IN = 0,
+    WIND_PARTICLE_FADE_OUT = 1,
+  };
+}
 
 // INLINED
 static EffectPoint TransformPoint(const matrix& transform, const EffectPoint& point) {
@@ -19,7 +27,7 @@ static EffectPoint TransformPoint(const matrix& transform, const EffectPoint& po
 
 // OFFSET: 0x00730210
 // FUNCTION: fn_07537
-CWindEffect::CWindEffect() : CEffect(2343) {
+CWindEffect::CWindEffect() : CEffect(EF_WIND_EFFECT) {
 }
 
 // OFFSET: 0x00730410
@@ -54,7 +62,7 @@ void CWindEffect::Init() {
       }
       particle->SetTexture(this->textureName);
       particle->angle = static_cast<float>(segment) * step + static_cast<float>(startAngle);
-      particle->animationState = 0;
+      particle->animationState = WIND_PARTICLE_FADE_IN;
       particle->InitParticleQuad(particle->vertices);
       particle->effectId = this->id;
       particle->columnIndex = segment;
@@ -146,11 +154,11 @@ __forceinline void CWindEffect::UpdateParticle(CParticle* particle) {
   const EffectPoint bottom = TransformPoint(transform, points[0]);
   const EffectPoint top = TransformPoint(transform, points[1]);
   particle->vertices[1].x = top.x;
-  particle->vertices[1].y = top.y;
-  particle->vertices[1].z = top.z;
-  particle->vertices[3].x = bottom.x;
   particle->vertices[3].y = bottom.y;
+  particle->vertices[1].y = top.y;
+  particle->vertices[3].x = bottom.x;
   particle->vertices[3].z = bottom.z;
+  particle->vertices[1].z = top.z;
 
   if (particle->columnIndex != 0) {
     particle->vertices[0].x = this->lastPoints[1].x;
@@ -200,20 +208,20 @@ void CWindEffect::UpdateParticleAlpha(CParticle* particle) {
   }
 
   switch (particle->animationState) {
-  case 0: {
+  case WIND_PARTICLE_FADE_IN: {
     int alpha = particle->alpha + 1;
     if (this->maxAlpha <= alpha) {
       alpha = this->maxAlpha;
-      particle->animationState = 1;
+      particle->animationState = WIND_PARTICLE_FADE_OUT;
     }
     particle->alpha = alpha;
     break;
   }
-  case 1: {
+  case WIND_PARTICLE_FADE_OUT: {
     int alpha = particle->alpha - 1;
     if (alpha <= 0) {
       alpha = 0;
-      particle->animationState = 0;
+      particle->animationState = WIND_PARTICLE_FADE_IN;
     }
     particle->alpha = alpha;
     break;

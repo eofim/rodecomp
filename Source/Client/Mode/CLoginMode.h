@@ -138,7 +138,11 @@ enum TarenLoginFailure : unsigned char {
   TAREN_LOGIN_ACCOUNT_BLOCKED = 5,
   TAREN_LOGIN_SYSTEM_FAILURE = 6,
   TAREN_LOGIN_NOT_ACTIVATED = 7,
+  TAREN_LOGIN_UNKNOWN_8 = 8,
   TAREN_LOGIN_TEENAGER_BLOCKED = 9,
+  TAREN_LOGIN_UNKNOWN_100 = 100,
+  TAREN_LOGIN_BLOCKED_UNTIL = 101,
+  TAREN_LOGIN_UNKNOWN_102 = 102,
 };
 
 enum LoginErrorCode : int {
@@ -290,6 +294,7 @@ public:
   virtual ~CLoginMode();
   void SubD97780(int value);
   void SendKeepalive();
+  void SendExecutableDigest();
   /* 0058 */ int charParams[6];
   /* 0070 */ int characterParameter7;
   /* 0074 */ int characterParameter8;
@@ -340,7 +345,7 @@ public:
   void OnChangeState(int value) override;
 
   void SubD8D4F0(int);
-  void SubD8D500(const char* packet);
+  void Hc_Ack_Change_CharName(const char* packet);
   void SubD90C90(const PasswordModePacket* packet);
   void SubD911C0(const PasswordModePacket* packet);
   int GetMaxCharacterSlot();

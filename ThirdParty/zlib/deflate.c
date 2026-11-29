@@ -195,6 +195,8 @@ local const config configuration_table[10] = {
  * bit values at the expense of memory usage). We slide even when level == 0 to
  * keep the hash table consistent if we switch back to level > 0 later.
  */
+// OFFSET: 0x00E677E0
+// FUNCTION: fn_24959
 local void slide_hash(s)
     deflate_state *s;
 {
@@ -222,6 +224,8 @@ local void slide_hash(s)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66520
+// FUNCTION: fn_24950
 int ZEXPORT deflateInit_(strm, level, version, stream_size)
     z_streamp strm;
     int level;
@@ -234,6 +238,8 @@ int ZEXPORT deflateInit_(strm, level, version, stream_size)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E662E0
+// FUNCTION: fn_24949
 int ZEXPORT deflateInit2_(strm, level, method, windowBits, memLevel, strategy,
                   version, stream_size)
     z_streamp strm;
@@ -409,6 +415,8 @@ local int deflateStateCheck(strm)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66AE0
+// FUNCTION: fn_47539
 int ZEXPORT deflateSetDictionary(strm, dictionary, dictLength)
     z_streamp strm;
     const Bytef *dictionary;
@@ -478,6 +486,8 @@ int ZEXPORT deflateSetDictionary(strm, dictionary, dictLength)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66250
+// FUNCTION: fn_47534
 int ZEXPORT deflateGetDictionary(strm, dictionary, dictLength)
     z_streamp strm;
     Bytef *dictionary;
@@ -500,6 +510,8 @@ int ZEXPORT deflateGetDictionary(strm, dictionary, dictLength)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E669F0
+// FUNCTION: fn_47538
 int ZEXPORT deflateResetKeep(strm)
     z_streamp strm;
 {
@@ -538,6 +550,8 @@ int ZEXPORT deflateResetKeep(strm)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66860
+// FUNCTION: fn_24951
 int ZEXPORT deflateReset(strm)
     z_streamp strm;
 {
@@ -550,6 +564,8 @@ int ZEXPORT deflateReset(strm)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66CD0
+// FUNCTION: fn_47540
 int ZEXPORT deflateSetHeader(strm, head)
     z_streamp strm;
     gz_headerp head;
@@ -561,6 +577,8 @@ int ZEXPORT deflateSetHeader(strm, head)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E666F0
+// FUNCTION: fn_47536
 int ZEXPORT deflatePending(strm, pending, bits)
     unsigned *pending;
     int *bits;
@@ -575,6 +593,8 @@ int ZEXPORT deflatePending(strm, pending, bits)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66770
+// FUNCTION: fn_47537
 int ZEXPORT deflatePrime(strm, bits, value)
     z_streamp strm;
     int bits;
@@ -602,6 +622,8 @@ int ZEXPORT deflatePrime(strm, bits, value)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66550
+// FUNCTION: fn_47535
 int ZEXPORT deflateParams(strm, level, strategy)
     z_streamp strm;
     int level;
@@ -651,6 +673,8 @@ int ZEXPORT deflateParams(strm, level, strategy)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66D40
+// FUNCTION: fn_47541
 int ZEXPORT deflateTune(strm, good_length, max_lazy, nice_length, max_chain)
     z_streamp strm;
     int good_length;
@@ -693,6 +717,8 @@ int ZEXPORT deflateTune(strm, good_length, max_lazy, nice_length, max_chain)
  *
  * Shifts are used to approximate divisions, for speed.
  */
+// OFFSET: 0x00E65E10
+// FUNCTION: fn_47532
 uLong ZEXPORT deflateBound(strm, sourceLen)
     z_streamp strm;
     uLong sourceLen;
@@ -765,6 +791,8 @@ uLong ZEXPORT deflateBound(strm, sourceLen)
  * IN assertion: the stream state is correct and there is enough room in
  * pending_buf.
  */
+// OFFSET: 0x00E67730
+// FUNCTION: fn_24957
 local void putShortMSB(s, b)
     deflate_state *s;
     uInt b;
@@ -779,6 +807,8 @@ local void putShortMSB(s, b)
  * applications may wish to modify it to avoid allocating a large
  * strm->next_out buffer and copying into it. (See also read_buf()).
  */
+// OFFSET: 0x00E67560
+// FUNCTION: fn_24955
 local void flush_pending(strm)
     z_streamp strm;
 {
@@ -812,6 +842,8 @@ local void flush_pending(strm)
     } while (0)
 
 /* ========================================================================= */
+// OFFSET: 0x00E65400
+// FUNCTION: fn_24947
 int ZEXPORT deflate(strm, flush)
     z_streamp strm;
     int flush;
@@ -1127,6 +1159,8 @@ int ZEXPORT deflate(strm, flush)
 }
 
 /* ========================================================================= */
+// OFFSET: 0x00E66160
+// FUNCTION: fn_24948
 int ZEXPORT deflateEnd(strm)
     z_streamp strm;
 {
@@ -1153,6 +1187,8 @@ int ZEXPORT deflateEnd(strm)
  * To simplify the source, this is not supported for 16-bit MSDOS (which
  * doesn't have enough memory anyway to duplicate compression states).
  */
+// OFFSET: 0x00E65F80
+// FUNCTION: fn_47533
 int ZEXPORT deflateCopy(dest, source)
     z_streamp dest;
     z_streamp source;
@@ -1212,6 +1248,8 @@ int ZEXPORT deflateCopy(dest, source)
  * allocating a large strm->next_in buffer and copying from it.
  * (See also flush_pending()).
  */
+// OFFSET: 0x00E67760
+// FUNCTION: fn_24958
 local unsigned read_buf(strm, buf, size)
     z_streamp strm;
     Bytef *buf;
@@ -1275,6 +1313,8 @@ local void lm_init(s)
  *   string (strstart) and its distance is <= MAX_DIST, and prev_length >= 1
  * OUT assertion: the match length is not greater than s->lookahead.
  */
+// OFFSET: 0x00E675B0
+// FUNCTION: fn_24956
 local uInt longest_match(s, cur_match)
     deflate_state *s;
     IPos cur_match;                             /* current match */
@@ -1524,6 +1564,8 @@ local void check_match(s, start, match, length)
  *    performed for at least two bytes (required for the zip translate_eol
  *    option -- not supported here).
  */
+// OFFSET: 0x00E67350
+// FUNCTION: fn_24954
 local void fill_window(s)
     deflate_state *s;
 {
@@ -1687,6 +1729,8 @@ local void fill_window(s)
  * copied. It is most efficient with large input and output buffers, which
  * maximizes the opportunities to have a single copy from next_in to next_out.
  */
+// OFFSET: 0x00E64660
+// FUNCTION: fn_24946
 local block_state deflate_stored(s, flush)
     deflate_state *s;
     int flush;
@@ -1874,6 +1918,8 @@ local block_state deflate_stored(s, flush)
  * new strings in the dictionary only for unmatched strings or for short
  * matches. It is used only for the fast compression options.
  */
+// OFFSET: 0x00E64A70
+// FUNCTION: fn_47530
 local block_state deflate_fast(s, flush)
     deflate_state *s;
     int flush;
@@ -1976,6 +2022,8 @@ local block_state deflate_fast(s, flush)
  * evaluation for matches: a match is finally adopted only if there is
  * no better match at the next window position.
  */
+// OFFSET: 0x00E64E90
+// FUNCTION: fn_47531
 local block_state deflate_slow(s, flush)
     deflate_state *s;
     int flush;
@@ -2107,6 +2155,8 @@ local block_state deflate_slow(s, flush)
  * one.  Do not maintain a hash table.  (It will be regenerated if this run of
  * deflate switches away from Z_RLE.)
  */
+// OFFSET: 0x00E66FD0
+// FUNCTION: fn_24953
 local block_state deflate_rle(s, flush)
     deflate_state *s;
     int flush;
@@ -2181,6 +2231,8 @@ local block_state deflate_rle(s, flush)
  * For Z_HUFFMAN_ONLY, do not look for matches.  Do not maintain a hash table.
  * (It will be regenerated if this run of deflate switches away from Huffman.)
  */
+// OFFSET: 0x00E66DC0
+// FUNCTION: fn_24952
 local block_state deflate_huff(s, flush)
     deflate_state *s;
     int flush;

@@ -19,6 +19,8 @@
    memory, Z_BUF_ERROR if there was not enough room in the output buffer,
    Z_STREAM_ERROR if the level parameter is invalid.
 */
+// OFFSET: 0x00E64330
+// FUNCTION: fn_47528
 int ZEXPORT compress2(dest, destLen, source, sourceLen, level)
     Bytef *dest;
     uLongf *destLen;
@@ -65,6 +67,8 @@ int ZEXPORT compress2(dest, destLen, source, sourceLen, level)
 
 /* ===========================================================================
  */
+// OFFSET: 0x00E64260
+// FUNCTION: fn_24943
 int ZEXPORT compress(dest, destLen, source, sourceLen)
     Bytef *dest;
     uLongf *destLen;
@@ -78,6 +82,8 @@ int ZEXPORT compress(dest, destLen, source, sourceLen)
      If the default memLevel or windowBits for deflateInit() is changed, then
    this function needs to be updated.
  */
+// OFFSET: 0x00E64400
+// FUNCTION: fn_24944
 uLong ZEXPORT compressBound(sourceLen)
     uLong sourceLen;
 {

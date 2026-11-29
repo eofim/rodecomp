@@ -51,11 +51,11 @@ MacroReporterEntry::MacroReporterEntry(std::string name, int id, short reportVal
 // FUNCTION: fn_09832
 UIMacroReporterWnd::UIMacroReporterWnd()
     : UIFrameWnd(0), m_scrollBar(nullptr), m_scrollable(false), scrollBarWidth(13), m_firstRow(0), m_visibleRows(10), activeCheckBox(nullptr),
-      m_reportButton(nullptr), m_mode(0), m_edit(nullptr), reportCount(1), maxReportCount(5), m_state(nullptr), activeOnly(false) {
-  this->m_tabs[0] = nullptr;
-  this->m_tabs[1] = nullptr;
-  this->m_tabs[2] = nullptr;
-  this->m_tabs[3] = nullptr;
+      m_reportButton(nullptr), m_mode(MACRO_REPORT_MODE_CHARACTER), m_edit(nullptr), reportCount(1), maxReportCount(5), m_state(nullptr), activeOnly(false) {
+  this->m_tabs[MACRO_REPORT_MODE_CHARACTER] = nullptr;
+  this->m_tabs[MACRO_REPORT_MODE_CELL] = nullptr;
+  this->m_tabs[MACRO_REPORT_MODE_MAP] = nullptr;
+  this->m_tabs[MACRO_REPORT_MODE_QUIZ] = nullptr;
   this->m_namesValid = false;
   this->m_targetValid = false;
   this->m_nameCount = 0;
@@ -177,7 +177,7 @@ void UIMacroUserInfoWnd::OnCreate(int, int) {
 // OFFSET: 0x007F0EF0
 // FUNCTION: fn_09848
 void UIMacroReporterWnd::Paint() {
-  if (this->m_mode == 0 || this->m_mode == 1) {
+  if (this->m_mode == MACRO_REPORT_MODE_CHARACTER || this->m_mode == MACRO_REPORT_MODE_CELL) {
     if (this->m_entries.size() == 0) {
       UIButton* button = this->m_reportButton;
       button->SetDisabled(1);
@@ -187,7 +187,7 @@ void UIMacroReporterWnd::Paint() {
       button->SetDisabled(0);
       button->Invalidate();
     }
-  } else if (this->m_mode == 2 || this->m_mode == 3) {
+  } else if (this->m_mode == MACRO_REPORT_MODE_MAP || this->m_mode == MACRO_REPORT_MODE_QUIZ) {
     if (this->m_namesValid == 1 && this->m_targetValid == 1) {
       UIButton* button = this->m_reportButton;
       button->SetDisabled(0);
@@ -202,7 +202,7 @@ void UIMacroReporterWnd::Paint() {
   this->DrawTitleBar(true, "", 0);
   this->DrawButtonBar(1, 0, 1);
 
-  if (this->m_mode != 0 && this->m_mode != 1) {
+  if (this->m_mode != MACRO_REPORT_MODE_CHARACTER && this->m_mode != MACRO_REPORT_MODE_CELL) {
     return;
   }
 
@@ -538,7 +538,7 @@ void UIMacroReporterWnd::OnCreate(int, int) {
   this->m_edit->SetText(IntToString(this->reportCount, 0).c_str());
   this->m_edit->SetTooltip(LookupMessage(MSI_MACRO_REPORTER_TOOLTIP_RANGE));
   this->AddChild(this->m_edit);
-  if (this->m_mode != 1) {
+  if (this->m_mode != MACRO_REPORT_MODE_CELL) {
     UIEditCtrl* edit = this->m_edit;
     edit->disabled = 1;
     edit->Invalidate();
@@ -548,6 +548,10 @@ void UIMacroReporterWnd::OnCreate(int, int) {
 }
 
 namespace {
+  enum MacroReportTargetType : std::uint8_t {
+    MACRO_REPORT_TARGET_MAP_LIST = 6,
+  };
+
 #pragma pack(push, 1)
   struct PACKET_CZ_MACRO_REPORT_HEADER {
     /* 0000 */ std::uint16_t packetType;
@@ -614,23 +618,19 @@ int UIMacroReporterWnd::SendMsg(
       break;
 
     case ID_DELETE: {
-      for (auto it = this->m_entries.begin(); it != this->m_entries.end(); ++it) {
-        if (argument2 == it->id) {
-          this->m_entries.erase(it);
-          break;
-        }
+      auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [argument2](const MacroReporterEntry& item) { return argument2 == item.id; });
+      if (entry != this->m_entries.end()) {
+        this->m_entries.erase(entry);
       }
-      for (auto it = this->m_rows.begin(); it != this->m_rows.end(); ++it) {
-        if (sender == it->first) {
-          SetDisabledState(it->first, 1);
-          UIButton* first = it->first;
-          this->m_removedRows.push_back(first);
-          SetDisabledState(it->second, 1);
-          UIButton* second = it->second;
-          this->m_removedRows.push_back(second);
-          this->m_rows.erase(it);
-          break;
-        }
+      auto row = std::find_if(this->m_rows.begin(), this->m_rows.end(), [sender](const std::pair<UIBitmapButton*, UITextButton*>& item) { return sender == item.first; });
+      if (row != this->m_rows.end()) {
+        SetDisabledState(row->first, 1);
+        UIButton* first = row->first;
+        this->m_removedRows.push_back(first);
+        SetDisabledState(row->second, 1);
+        UIButton* second = row->second;
+        this->m_removedRows.push_back(second);
+        this->m_rows.erase(row);
       }
       this->UpdateScrollBar();
       break;
@@ -641,10 +641,10 @@ int UIMacroReporterWnd::SendMsg(
         break;
       }
       this->activeOnly = argument2 != 0;
-      if (this->m_mode == 2 || this->m_mode == 3) {
+      if (this->m_mode == MACRO_REPORT_MODE_MAP || this->m_mode == MACRO_REPORT_MODE_QUIZ) {
         this->m_namesValid = this->ValidateNames(1);
         this->m_targetValid = this->ValidateTarget(1);
-      } else if (this->m_mode == 1 || this->m_mode == 0) {
+      } else if (this->m_mode == MACRO_REPORT_MODE_CHARACTER || this->m_mode == MACRO_REPORT_MODE_CELL) {
         if (argument2) {
           this->geometry.targetAlpha = 128;
           this->geometry.alphaStart = timeGetTime();
@@ -656,7 +656,7 @@ int UIMacroReporterWnd::SendMsg(
       break;
 
     case ID_SEND:
-      if (this->m_mode == 2 || this->m_mode == 3) {
+      if (this->m_mode == MACRO_REPORT_MODE_MAP || this->m_mode == MACRO_REPORT_MODE_QUIZ) {
         this->m_namesValid = this->ValidateNames(1);
         this->m_targetValid = this->ValidateTarget(1);
         if (this->m_namesValid == true && this->m_targetValid == true) {
@@ -664,7 +664,7 @@ int UIMacroReporterWnd::SendMsg(
           strncpy_s(report.header.target, sizeof(report.header.target), this->m_target.c_str(), _TRUNCATE);
           report.header.count = static_cast<std::uint8_t>(this->m_nameCount);
           const int length = this->m_nameCount * 16 + sizeof(report.header);
-          report.header.type = 6;
+          report.header.type = MACRO_REPORT_TARGET_MAP_LIST;
           char buffer[2048];
           std::memset(buffer + sizeof(report.header), 0, sizeof(buffer) - sizeof(report.header));
           if (length > sizeof(buffer)) {
@@ -684,12 +684,12 @@ int UIMacroReporterWnd::SendMsg(
       } else {
         std::vector<unsigned int> accounts;
         for (auto it = this->m_entries.begin(); it != this->m_entries.end(); ++it) {
-          if (std::find(accounts.begin(), accounts.end(), it->id) == accounts.end()) {
+          if (accounts.end() == std::find(accounts.begin(), accounts.end(), it->id)) {
             accounts.push_back(it->id);
           }
         }
         const int result = g_windowMgr
-                             .Confirm(FormatOwnedString(LookupMessage(MSI_MACRO_REPORTER), accounts.size()).c_str(), 2, false, false, 0, "Message", 280, 120, 0);
+                             .Confirm(FormatOwnedString(LookupMessage(MSI_MACRO_REPORTER), accounts.size()).c_str(), 2, false, false, 0, "메시지", 280, 120, 0);
         if (result == ID_NO) {
           break;
         }
@@ -713,21 +713,21 @@ int UIMacroReporterWnd::SendMsg(
       break;
 
     case ID_RADIOBTN: {
-      if (this->activeOnly) {
-        if (this->m_mode == 1 || this->m_mode == 0) {
-          if (argument2 == 2 || argument2 == 3) {
+      if (this->activeOnly == 1) {
+        if (this->m_mode == MACRO_REPORT_MODE_CHARACTER || this->m_mode == MACRO_REPORT_MODE_CELL) {
+          if (argument2 == MACRO_REPORT_MODE_MAP || argument2 == MACRO_REPORT_MODE_QUIZ) {
             this->activeCheckBox->SetChecked(0);
           }
-        } else if (this->m_mode == 2 || this->m_mode == 3) {
-          if (argument2 == 0 || argument2 == 1) {
+        } else if (this->m_mode == MACRO_REPORT_MODE_MAP || this->m_mode == MACRO_REPORT_MODE_QUIZ) {
+          if (argument2 == MACRO_REPORT_MODE_CHARACTER || argument2 == MACRO_REPORT_MODE_CELL) {
             this->activeCheckBox->SetChecked(0);
           }
         }
       }
 
-      if (this->m_mode == 2) {
+      if (this->m_mode == MACRO_REPORT_MODE_MAP) {
         this->ValidateNames(0);
-      } else if (this->m_mode == 3) {
+      } else if (this->m_mode == MACRO_REPORT_MODE_QUIZ) {
         this->ValidateTarget(0);
       }
 
@@ -737,13 +737,13 @@ int UIMacroReporterWnd::SendMsg(
       }
       sender->SendMsg(this, UM_SETSTATE, 1, 0, 0, 0);
 
-      if (this->m_tabs[1] == sender) {
+      if (sender == this->m_tabs[MACRO_REPORT_MODE_CELL]) {
         SetDisabledState(this->m_edit, 0);
       } else {
         SetDisabledState(this->m_edit, 1);
       }
 
-      if (sender == this->m_tabs[0] || sender == this->m_tabs[1]) {
+      if (sender == this->m_tabs[MACRO_REPORT_MODE_CHARACTER] || sender == this->m_tabs[MACRO_REPORT_MODE_CELL]) {
         g_windowMgr.SetFocus(nullptr);
         for (int index = 0; index < this->m_visibleRows; ++index) {
           SetDisabledState(this->m_fields[index], 1);
@@ -785,12 +785,12 @@ int UIMacroReporterWnd::SendMsg(
     break;
 
   case UM_DEFPUSH:
-    if (this->m_mode == 2) {
+    if (this->m_mode == MACRO_REPORT_MODE_MAP) {
       if (sender) {
         const int index = (sender->geometry.y - 56) / 22;
         this->m_names[index] = static_cast<UIEditCtrl*>(sender)->Text();
       }
-    } else if (this->m_mode == 3) {
+    } else if (this->m_mode == MACRO_REPORT_MODE_QUIZ) {
       if (sender && sender == this->m_fields[0]) {
         this->m_target = this->m_fields[0]->Text();
       }
@@ -814,12 +814,7 @@ int UIMacroReporterWnd::SendMsg(
     break;
 
   case UM_TEXT_LBTN_UP: {
-    auto entry = this->m_entries.begin();
-    for (; entry != this->m_entries.end(); ++entry) {
-      if (argument1 == entry->id) {
-        break;
-      }
-    }
+    auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [argument1](const MacroReporterEntry& item) { return argument1 == item.id; });
     if (entry == this->m_entries.end()) {
       break;
     }
@@ -834,9 +829,10 @@ int UIMacroReporterWnd::SendMsg(
     if (!g_windowMgr.CloseWindow(WID_MACROUSERINFOWND)) {
       UIMacroUserInfoWnd* info = static_cast<UIMacroUserInfoWnd*>(g_windowMgr.EnsureWindow(WID_MACROUSERINFOWND));
       info->Move(this->geometry.x + 15, this->geometry.y + row * 22 + 78);
+      const unsigned short job = entry->reportValue;
       std::string name = entry->name;
       info->m_name = name;
-      info->m_message = g_session.GetJobName(entry->reportValue, -1);
+      info->m_message = g_session.GetJobName(job, -1);
       info->Invalidate();
     }
     break;

@@ -239,8 +239,8 @@ int CRendererDX7::SaveJpeg(const char* filename, CBitmapRes* overlay) {
   }
 
   properties.dibWidth = this->viewport.width;
-  properties.dibHeight = this->viewport.height;
   properties.dibBytes = pixels;
+  properties.dibHeight = this->viewport.height;
   properties.dibPadding = ((3 * this->viewport.width + 3) & ~3) - 3 * this->viewport.width;
   properties.jpegFile = filename;
   properties.dibChannels = 3;
@@ -248,13 +248,9 @@ int CRendererDX7::SaveJpeg(const char* filename, CBitmapRes* overlay) {
   properties.jpegWidth = this->viewport.width;
   properties.jpegHeight = this->viewport.height;
 
-  if (ijlWrite(&properties, 8) != 0) {
-    delete[] pixels;
-    return false;
-  }
-
+  const bool saved = ijlWrite(&properties, 8) == 0;
   delete[] pixels;
-  return true;
+  return saved;
 }
 
 // OFFSET: 0x0055E340
@@ -275,16 +271,17 @@ bool CRendererDX7::SaveLogo(std::string filename) {
 
   const int pixelBytes = locked.lPitch / locked.dwWidth;
   const int paddedWidth = locked.lPitch / pixelBytes;
-  const int size = 3 * paddedWidth * locked.dwHeight;
+  const int size = locked.dwHeight * paddedWidth * 3;
   auto* pixels = new unsigned char[size];
   const auto& image = logo->image;
 
   for (DWORD y = 0; y < locked.dwHeight; ++y) {
     const unsigned char* source = static_cast<const unsigned char*>(locked.lpSurface) + y * locked.lPitch;
-    unsigned char* destination = pixels + 3 * paddedWidth * y;
     int remaining = size - 3 * paddedWidth * y;
+    unsigned char* destination = pixels + 3 * paddedWidth * y;
+    int offset = 0;
 
-    for (DWORD x = 0; x < locked.dwWidth && remaining > 0; ++x, destination += 3, remaining -= 3) {
+    for (DWORD x = 0; x < locked.dwWidth && remaining > 0; ++x, destination += 3, remaining -= 3, offset += pixelBytes) {
       if (x >= locked.dwWidth - image.width && y >= locked.dwHeight - image.height) {
         const std::uint32_t* color = &image.pixels[(image.height - locked.dwHeight + y) * image.width + (image.width - locked.dwWidth + x)];
 
@@ -294,7 +291,7 @@ bool CRendererDX7::SaveLogo(std::string filename) {
         }
       }
 
-      const unsigned char* pixel = source + x * pixelBytes;
+      const unsigned char* pixel = source + offset;
 
       if (locked.ddpfPixelFormat.dwRGBBitCount == 16) {
         const std::uint16_t value = *reinterpret_cast<const std::uint16_t*>(pixel);
@@ -336,11 +333,7 @@ bool CRendererDX7::SaveLogo(std::string filename) {
   properties.dibColor = 2;
   properties.jpegHeight = locked.dwHeight;
 
-  if (ijlWrite(&properties, 8) != 0) {
-    delete[] pixels;
-    return false;
-  }
-
+  const bool saved = ijlWrite(&properties, 8) == 0;
   delete[] pixels;
-  return true;
+  return saved;
 }

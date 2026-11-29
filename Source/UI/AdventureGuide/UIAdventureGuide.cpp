@@ -4,6 +4,7 @@
 #include "UI/Window/WindowId.h"
 #include "Contents/AdventureGuide/AdventureGuideMgr.h"
 #include "Contents/Items/ItemInfo.h"
+#include "Contents/Items/ItemType.h"
 #include "Contents/Tables/MessageTable.h"
 #include "Contents/Navigation/NavigationManager.h"
 #include "Contents/Quest/RenewQuestMgr.h"
@@ -12,6 +13,7 @@
 #include "Resource/Sprites/ActionResource.h"
 #include "Resource/Sprites/SpriteResource.h"
 #include "UI/AdventureGuide/UIAdventureGuide.h"
+#include "UI/Navigation/UINavigationV4Wnd.h"
 #include "UI/Lists/UIListBoxTemplate.h"
 #include "Render/Renderer.h"
 #include "UI/Lists/UIVScrollBar.h"
@@ -227,9 +229,10 @@ void CUIAdventureGuide::OnCreate(int width, int height) {
   this->AddChild(this->monster);
 
   this->item = new AdventureGuide::CUIItem();
-  this->item->SetSize(627, 387);
-  this->item->Move(122, 81);
-  this->AddChild(this->item);
+  auto& item = this->item;
+  item->SetSize(627, 387);
+  item->Move(122, 81);
+  this->AddChild(item);
 
   this->tabs = new CUIListBox<AdventureGuide::CUITab>();
   this->tabs->SetSize(106, 372);
@@ -383,7 +386,7 @@ void CUIItem::BindItem(CUIItemInfo* item, const CItemData& data) {
 // FUNCTION: fn_14323
 void __stdcall BindQuestInfo(CUIQuestInfo* owner, const CQuestInfo& data) {
   switch (data.type) {
-  case 1:
+  case ADVENTURE_GUIDE_EPISODE:
     owner->SetTitle(data.id);
     owner->SetViewerLines(data.contents.values);
     owner->title = data.contents.first;
@@ -394,14 +397,14 @@ void __stdcall BindQuestInfo(CUIQuestInfo* owner, const CQuestInfo& data) {
       owner->stampImage->Show(isNew);
     }
     break;
-  case 3:
+  case ADVENTURE_GUIDE_QUEST:
     owner->SetTitle(data.id);
     owner->SetViewerLines(data.contents.values);
     owner->title = data.contents.first;
     owner->SetStatusLine(data.contents.second);
     owner->stampImage->Show(WINDOW_HIDDEN);
     return;
-  case 4:
+  case ADVENTURE_GUIDE_DUNGEON:
     owner->SetTip(data.id);
     owner->SetViewerLines(data.contents.values);
     owner->title = data.contents.first;
@@ -476,9 +479,9 @@ void CUIItemInfo::SetDescription(int type, const std::vector<const char*>& descr
   this->descriptionViewer->Clear();
 
   if (type == ADVENTURE_GUIDE_ITEM) {
-    this->type = 5;
+    this->type = TYPE_WEAPON;
   } else if (type == ADVENTURE_GUIDE_EQUIPMENT) {
-    this->type = 4;
+    this->type = TYPE_ARMOR;
   }
 
   int lines = 0;
@@ -492,13 +495,15 @@ void CUIItemInfo::SetDescription(int type, const std::vector<const char*>& descr
       std::smatch match;
       std::regex pattern("\\^000000");
       std::regex_search(text, match, pattern);
-      while (match.size() > 0) {
-        std::string line = std::string(match.prefix().first, match.prefix().second) + match.str();
-        this->descriptionViewer->AddLine(line);
-        ++lines;
-        text = match.suffix();
-        text.erase(0, text.find_first_not_of(" \r\n\t\v\f"));
-        std::regex_search(text, match, pattern);
+      if (!match.empty()) {
+        while (match.size() > 0) {
+          std::string line = std::string(match.prefix().first, match.prefix().second) + match.str();
+          this->descriptionViewer->AddLine(line);
+          ++lines;
+          text = match.suffix();
+          text.erase(0, text.find_first_not_of(" \r\n\t\v\f"));
+          std::regex_search(text, match, pattern);
+        }
       }
     }
   }
@@ -1017,10 +1022,11 @@ void CUICharacterInfo::OnCreate(int width, int height) {
 // FUNCTION: fn_14003
 void AdventureGuide::CUIItemInfo::OnCreate(int width, int height) {
   this->image = new CUIStaticImage();
-  this->image->SetSize(75, 100);
-  this->image->Move(45, 14);
-  this->image->SetImage(std::string(""));
-  this->AddChild(this->image);
+  auto& image = this->image;
+  image->SetSize(75, 100);
+  image->Move(45, 14);
+  image->SetImage(std::string(""));
+  this->AddChild(image);
 
   this->nameText = new CUIStaticText();
   this->nameText->SetSize(280, 12);
@@ -1333,9 +1339,9 @@ void CUIItemInfo::OnRBtnDown(int, int) {
   info.identified = 1;
   info.identity[0] = this->type;
   int location;
-  if (this->type == 5) {
+  if (this->type == TYPE_WEAPON) {
     location = this->location <= 9 ? 2 : 0x22;
-  } else if (this->type == 4) {
+  } else if (this->type == TYPE_ARMOR) {
     switch (this->location) {
     case GUIDE_EQUIP_HEAD_TOP:
       location = EQP_HEAD_TOP;
@@ -1664,7 +1670,7 @@ void CUIItem::SearchNavigation() {
   if (!window) {
     window = g_windowMgr.EnsureWindow(WID_NAVIGATIONV4WND);
   }
-  window->SendMsg(nullptr, UM_COMMAND, 499, 0, 0, 0);
+  window->SendMsg(nullptr, UM_COMMAND, NAVI_BUTTON_PRIVATE_AIRPLANE, 0, 0, 0);
 }
 
 // OFFSET: 0x009DBCB0
@@ -1691,7 +1697,7 @@ void CUIQuest::SearchNavigation() {
     window = g_windowMgr.EnsureWindow(WID_NAVIGATIONV4WND);
   }
   window->Invalidate();
-  window->SendMsg(nullptr, UM_COMMAND, 499, 0, 0, 0);
+  window->SendMsg(nullptr, UM_COMMAND, NAVI_BUTTON_PRIVATE_AIRPLANE, 0, 0, 0);
 }
 
 }

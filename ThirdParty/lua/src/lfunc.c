@@ -20,6 +20,8 @@
 
 
 
+// OFFSET: 0x0052CB10
+// FUNCTION: fn_01394
 Closure *luaF_newCclosure (lua_State *L, int nelems, Table *e) {
   Closure *c = cast(Closure *, luaM_malloc(L, sizeCclosure(nelems)));
   luaC_link(L, obj2gco(c), LUA_TFUNCTION);
@@ -30,6 +32,8 @@ Closure *luaF_newCclosure (lua_State *L, int nelems, Table *e) {
 }
 
 
+// OFFSET: 0x0052CB50
+// FUNCTION: fn_01395
 Closure *luaF_newLclosure (lua_State *L, int nelems, Table *e) {
   Closure *c = cast(Closure *, luaM_malloc(L, sizeLclosure(nelems)));
   luaC_link(L, obj2gco(c), LUA_TFUNCTION);
@@ -41,6 +45,8 @@ Closure *luaF_newLclosure (lua_State *L, int nelems, Table *e) {
 }
 
 
+// OFFSET: 0x0052CC50
+// FUNCTION: fn_01397
 UpVal *luaF_newupval (lua_State *L) {
   UpVal *uv = luaM_new(L, UpVal);
   luaC_link(L, obj2gco(uv), LUA_TUPVAL);
@@ -50,6 +56,8 @@ UpVal *luaF_newupval (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052C910
+// FUNCTION: fn_01389
 UpVal *luaF_findupval (lua_State *L, StkId level) {
   global_State *g = G(L);
   GCObject **pp = &L->openupval;
@@ -86,6 +94,8 @@ static void unlinkupval (UpVal *uv) {
 }
 
 
+// OFFSET: 0x0052CA80
+// FUNCTION: fn_01392
 void luaF_freeupval (lua_State *L, UpVal *uv) {
   if (uv->v != &uv->u.value)  /* is it open? */
     unlinkupval(uv);  /* remove from open list */
@@ -93,6 +103,8 @@ void luaF_freeupval (lua_State *L, UpVal *uv) {
 }
 
 
+// OFFSET: 0x0052C860
+// FUNCTION: fn_01388
 void luaF_close (lua_State *L, StkId level) {
   UpVal *uv;
   global_State *g = G(L);
@@ -112,6 +124,8 @@ void luaF_close (lua_State *L, StkId level) {
 }
 
 
+// OFFSET: 0x0052CBB0
+// FUNCTION: fn_01396
 Proto *luaF_newproto (lua_State *L) {
   Proto *f = luaM_new(L, Proto);
   luaC_link(L, obj2gco(f), LUA_TPROTO);
@@ -138,6 +152,8 @@ Proto *luaF_newproto (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052C9F0
+// FUNCTION: fn_01391
 void luaF_freeproto (lua_State *L, Proto *f) {
   luaM_freearray(L, f->code, f->sizecode, Instruction);
   luaM_freearray(L, f->p, f->sizep, Proto *);
@@ -149,6 +165,8 @@ void luaF_freeproto (lua_State *L, Proto *f) {
 }
 
 
+// OFFSET: 0x0052C9B0
+// FUNCTION: fn_01390
 void luaF_freeclosure (lua_State *L, Closure *c) {
   int size = (c->c.isC) ? sizeCclosure(c->c.nupvalues) :
                           sizeLclosure(c->l.nupvalues);
@@ -160,6 +178,8 @@ void luaF_freeclosure (lua_State *L, Closure *c) {
 ** Look for n-th local variable at line `line' in function `func'.
 ** Returns NULL if not found.
 */
+// OFFSET: 0x0052CAC0
+// FUNCTION: fn_01393
 const char *luaF_getlocalname (const Proto *f, int local_number, int pc) {
   int i;
   for (i = 0; i<f->sizelocvars && f->locvars[i].startpc <= pc; i++) {

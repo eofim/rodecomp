@@ -33,7 +33,7 @@ struct PrimitivePoolAccess : RenderPrimitivePool {
 // OFFSET: 0x00AD5A70
 // FUNCTION: fn_17825
 void CMode::DrawActionSprite(
-  int x, int y, const CActRes* action, const CSprRes* sprite, int animation, int frame, float scale, float angle, std::uint32_t color, std::uint16_t flags
+  int x, int y, const CActRes* action, const CSprRes* sprite, int animation, int frame, float scale, float angle, std::uint32_t color, int flags
 ) {
   if (!action || !sprite) {
     return;
@@ -84,14 +84,14 @@ void CMode::DrawActionSprite(
       const float sine = ClientSine(degrees);
       const float originX = static_cast<float>(x);
       const float originY = static_cast<float>(y);
-      x0 = cosine * scaledLeft - sine * top + originX;
-      y0 = sine * scaledLeft + cosine * top + originY;
+      y3 = cosine * bottom + sine * scaledLeft + originY;
+      x3 = cosine * scaledLeft - sine * bottom + originX;
+      y2 = cosine * bottom + sine * scaledRight + originY;
+      x2 = cosine * scaledRight - sine * bottom + originX;
       x1 = cosine * scaledRight - sine * top + originX;
       y1 = sine * scaledRight + cosine * top + originY;
-      x2 = cosine * scaledRight - sine * bottom + originX;
-      y2 = cosine * bottom + sine * scaledRight + originY;
-      x3 = cosine * scaledLeft - sine * bottom + originX;
-      y3 = cosine * bottom + sine * scaledLeft + originY;
+      y0 = sine * scaledLeft + cosine * top + originY;
+      x0 = cosine * scaledLeft - sine * top + originX;
     } else {
       float first = scaledLeft;
       float second = right;
@@ -102,9 +102,9 @@ void CMode::DrawActionSprite(
 
       const float originX = static_cast<float>(x);
       const float originY = static_cast<float>(y);
-      x0 = x2 = first + originX;
       y0 = y1 = originY + top;
       x1 = x3 = scaleX * second + originX;
+      x0 = x2 = first + originX;
       y2 = y3 = originY + bottom;
     }
 

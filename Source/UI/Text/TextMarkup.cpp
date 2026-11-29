@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include <utility>
+#include <string_view>
 
 namespace {
   // INLINED
@@ -117,8 +118,9 @@ std::string UIWindow::ExpandTextEscapes(const std::string& text) {
 // OFFSET: 0x00A7EDC0
 // FUNCTION: fn_16961
 std::string UIWindow::RemoveTextColors(const char* text) {
-  const char* end = text + std::char_traits<char>::length(text);
-  const char* current = text;
+  const std::string_view view(text);
+  const char* end = view.data() + view.size();
+  const char* current = view.data();
   std::string result;
 
   while (current < end) {
@@ -133,24 +135,6 @@ std::string UIWindow::RemoveTextColors(const char* text) {
   }
 
   return result;
-}
-
-// OFFSET: 0x00A7F510
-// FUNCTION: fn_16963
-const std::string UIWindow::DisplayItemTextTag(const std::string& text) {
-  return DisplayTextTag(text, g_itemTagBegin, g_itemTagEnd);
-}
-
-// OFFSET: 0x00A7F580
-// FUNCTION: fn_16964
-const std::string UIWindow::DisplayNavigationTextTag(const std::string& text) {
-  return DisplayTextTag(text, g_naviTagBegin, g_naviTagEnd);
-}
-
-// OFFSET: 0x00A7F5F0
-// FUNCTION: fn_16965
-const std::string UIWindow::DisplayQuestTextTag(const std::string& text) {
-  return DisplayTextTag(text, g_questTagBegin, g_questTagEnd);
 }
 
 // OFFSET: 0x00A7F660
@@ -182,12 +166,6 @@ const std::string UIWindow::DisplayTextTag(const std::string& source, const std:
   } while (position != -1);
 
   return result + text;
-}
-
-// OFFSET: 0x00A7FE50
-// FUNCTION: fn_16967
-const std::string UIWindow::DisplayTipBoxTextTag(const std::string& text) {
-  return DisplayTextTag(text, g_tipBoxTagBegin, g_tipBoxTagEnd);
 }
 
 // OFFSET: 0x00A7FEC0
@@ -244,11 +222,11 @@ void UIWindow::ExtractTextLinks(const std::string& source, const std::string& be
 
   do {
     const int content = position + static_cast<int>(begin.size());
-    std::string tail(text, content);
+    std::string tail = text.substr(content);
     const int close = static_cast<int>(tail.find(end.data(), 0, end.size()));
 
     if (close == -1) {
-      position = content;
+      position = close;
     } else {
       std::string display = tail.substr(0, close);
       const int info = static_cast<int>(display.find(g_infoTagBegin.data(), 0, g_infoTagBegin.size()));

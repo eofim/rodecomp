@@ -361,7 +361,7 @@ void UISerachStoreInfoWnd::OnMouseHover(int x, int y) {
           text = text.substr(0, end);
         }
 
-        g_modeMgr.currentMode->SetCursorAction(2);
+        g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_BUTTON);
       }
     } else {
       text = item.DisplayName(0);
@@ -415,8 +415,8 @@ void UIHotKeyWnd::Paint() {
       const int textWidth = this->TextWidth(info.text.c_str(), 0, 0, 12, 0, 0);
       const int textX = (keyColumnWidth - textWidth) / 2;
       const int column = visibleRow / this->m_rowsPerPage;
-      const int rowY = this->m_rowHeight * (visibleRow % this->m_rowsPerPage) + this->m_verticalMargin + this->m_tabHeight + this->m_titleHeight;
       const int halfWidth = this->geometry.width / 2;
+      const int rowY = this->m_rowHeight * (visibleRow % this->m_rowsPerPage) + this->m_verticalMargin + this->m_tabHeight + this->m_titleHeight;
 
       const int backgroundX = column ? this->geometry.width - keyColumnWidth - this->m_horizontalMargin
                                      : halfWidth - keyColumnWidth;
@@ -435,7 +435,8 @@ void UIHotKeyWnd::Paint() {
 
       const std::string fitted = this->FitDisplayText(130, info.description.c_str(), 0, 12, 0);
       const int fittedWidth = this->TextWidth(fitted.c_str(), 0, 0, 12, 0, 0);
-      const int indent = (this->geometry.width / 2 - this->m_horizontalMargin - this->m_keyColumnWidth - fittedWidth) / 2;
+      const int indentBase = this->geometry.width / 2 - this->m_horizontalMargin - this->m_keyColumnWidth;
+      const int indent = (indentBase - fittedWidth) / 2;
       this->DrawTextAt(indent + keyX, rowY + 5, fitted.c_str(), 0, 0, 12, 0, 0, 0);
       this->DrawTextAt(textX + backgroundX, rowY + 5, info.text.c_str(), 0, 0, 12, 0, 0, 0);
 
@@ -598,8 +599,8 @@ bool UIHotKeyWnd::AssignSelectedHotkey(int mode) {
         info.text = "";
         this->SetHotkey(this->m_tab, entry.index, info);
       } else {
-        info.key1 = g_windowMgr.keyCode;
         info.key2 = g_windowMgr.modifierKey;
+        info.key1 = g_windowMgr.keyCode;
         const char* text = nullptr;
         if (g_session.m_hotkeyScript->Call("GetKeyDes", "dd>s", g_windowMgr.keyCode, g_windowMgr.modifierKey, &text) && text) {
           info.text = text;
@@ -612,9 +613,9 @@ bool UIHotKeyWnd::AssignSelectedHotkey(int mode) {
     }
   }
 
-  if (mode == 2) {
+  if (mode == HOTKEY_ASSIGN_INCOMPLETE) {
     this->m_balloon->SetText(LookupMessage(MSI_HOTKEYWND_NOTICE2), 0x3C);
-  } else if (mode == 3) {
+  } else if (mode == HOTKEY_ASSIGN_INVALID) {
     this->m_balloon->SetText(LookupMessage(MSI_HOTKEYWND_NOTICE3), 0x3C);
   }
   {

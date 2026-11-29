@@ -33,6 +33,8 @@
 static const char *getfuncname (lua_State *L, CallInfo *ci, const char **name);
 
 
+// OFFSET: 0x0052A640
+// FUNCTION: fn_01344
 static int currentpc (lua_State *L, CallInfo *ci) {
   if (!isLua(ci)) return -1;  /* function is not a Lua function? */
   if (ci == L->ci)
@@ -41,6 +43,8 @@ static int currentpc (lua_State *L, CallInfo *ci) {
 }
 
 
+// OFFSET: 0x0052A5E0
+// FUNCTION: fn_01343
 static int currentline (lua_State *L, CallInfo *ci) {
   int pc = currentpc(L, ci);
   if (pc < 0)
@@ -53,6 +57,8 @@ static int currentline (lua_State *L, CallInfo *ci) {
 /*
 ** this function can be called asynchronous (e.g. during a signal)
 */
+// OFFSET: 0x0052AE60
+// FUNCTION: fn_01361
 LUA_API int lua_sethook (lua_State *L, lua_Hook func, int mask, int count) {
   if (func == NULL || mask == 0) {  /* turn off hooks? */
     mask = 0;
@@ -81,6 +87,8 @@ LUA_API int lua_gethookcount (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052ADE0
+// FUNCTION: fn_01360
 LUA_API int lua_getstack (lua_State *L, int level, lua_Debug *ar) {
   int status;
   CallInfo *ci;
@@ -109,14 +117,16 @@ static Proto *getluaproto (CallInfo *ci) {
 }
 
 
+// OFFSET: 0x0052A690
+// FUNCTION: fn_01345
 static const char *findlocal (lua_State *L, CallInfo *ci, int n) {
   const char *name;
   Proto *fp = getluaproto(ci);
   if (fp && (name = luaF_getlocalname(fp, n, currentpc(L, ci))) != NULL)
-    return name;  /* is a local variable in a Lua function */
+    return name;
   else {
     StkId limit = (ci == L->ci) ? L->top : (ci+1)->func;
-    if (limit - ci->base >= n && n > 0)  /* is 'n' inside 'ci' stack? */
+    if (limit - ci->base >= n && n > 0)
       return "(*temporary)";
     else
       return NULL;
@@ -124,6 +134,8 @@ static const char *findlocal (lua_State *L, CallInfo *ci, int n) {
 }
 
 
+// OFFSET: 0x0052AD90
+// FUNCTION: fn_01359
 LUA_API const char *lua_getlocal (lua_State *L, const lua_Debug *ar, int n) {
   CallInfo *ci = L->base_ci + ar->i_ci;
   const char *name = findlocal(L, ci, n);
@@ -135,6 +147,8 @@ LUA_API const char *lua_getlocal (lua_State *L, const lua_Debug *ar, int n) {
 }
 
 
+// OFFSET: 0x0052AE90
+// FUNCTION: fn_01362
 LUA_API const char *lua_setlocal (lua_State *L, const lua_Debug *ar, int n) {
   CallInfo *ci = L->base_ci + ar->i_ci;
   const char *name = findlocal(L, ci, n);
@@ -190,6 +204,8 @@ static void collectvalidlines (lua_State *L, Closure *f) {
 }
 
 
+// OFFSET: 0x0052A2E0
+// FUNCTION: fn_01341
 static int auxgetinfo (lua_State *L, const char *what, lua_Debug *ar,
                     Closure *f, CallInfo *ci) {
   int status = 1;
@@ -214,21 +230,23 @@ static int auxgetinfo (lua_State *L, const char *what, lua_Debug *ar,
       case 'n': {
         ar->namewhat = (ci) ? getfuncname(L, ci, &ar->name) : NULL;
         if (ar->namewhat == NULL) {
-          ar->namewhat = "";  /* not found */
+          ar->namewhat = "";
           ar->name = NULL;
         }
         break;
       }
       case 'L':
-      case 'f':  /* handled by lua_getinfo */
+      case 'f':
         break;
-      default: status = 0;  /* invalid option */
+      default: status = 0;
     }
   }
   return status;
 }
 
 
+// OFFSET: 0x0052AC50
+// FUNCTION: fn_01358
 LUA_API int lua_getinfo (lua_State *L, const char *what, lua_Debug *ar) {
   int status;
   Closure *f = NULL;
@@ -301,6 +319,8 @@ int luaG_checkopenop (Instruction i) {
 }
 
 
+// OFFSET: 0x0052A580
+// FUNCTION: fn_01342
 static int checkArgMode (const Proto *pt, int r, enum OpArgMask mode) {
   switch (mode) {
     case OpArgN: check(r == 0); break;
@@ -314,6 +334,8 @@ static int checkArgMode (const Proto *pt, int r, enum OpArgMask mode) {
 }
 
 
+// OFFSET: 0x0052AEF0
+// FUNCTION: fn_01363
 static Instruction symbexec (const Proto *pt, int lastpc, int reg) {
   int pc;
   int last;  /* stores position of last instruction that changed `reg' */
@@ -481,11 +503,15 @@ static Instruction symbexec (const Proto *pt, int lastpc, int reg) {
 /* }====================================================== */
 
 
+// OFFSET: 0x0052A8F0
+// FUNCTION: fn_01349
 int luaG_checkcode (const Proto *pt) {
   return (symbexec(pt, pt->sizecode, NO_REG) != 0);
 }
 
 
+// OFFSET: 0x0052A880
+// FUNCTION: fn_01347
 static const char *kname (Proto *p, int c) {
   if (ISK(c) && ttisstring(&p->k[INDEXK(c)]))
     return svalue(&p->k[INDEXK(c)]);
@@ -494,6 +520,8 @@ static const char *kname (Proto *p, int c) {
 }
 
 
+// OFFSET: 0x0052A720
+// FUNCTION: fn_01346
 static const char *getobjname (lua_State *L, CallInfo *ci, int stackpos,
                                const char **name) {
   if (isLua(ci)) {  /* a Lua function? */
@@ -578,6 +606,8 @@ void luaG_typeerror (lua_State *L, const TValue *o, const char *op) {
 }
 
 
+// OFFSET: 0x0052A960
+// FUNCTION: fn_01350
 void luaG_concaterror (lua_State *L, StkId p1, StkId p2) {
   if (ttisstring(p1) || ttisnumber(p1)) p1 = p2;
   lua_assert(!ttisstring(p1) && !ttisnumber(p1));

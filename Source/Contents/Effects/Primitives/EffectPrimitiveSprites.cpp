@@ -63,9 +63,10 @@ __declspec(safebuffers) void CEffectPrim::RenderLaunchEffects(matrix&) {
     vec4.z = rx * g_sinTable[315];
     this->Tei_TowardScreen(vec1, vec2, vec3, vec4, this->state.slots[0].alphaT, this->state.slots[1].alphaT);
 
-    const float baseX = slot.vecBPre.x;
-    const float baseY = slot.vecBPre.y;
-    const float baseZ = slot.vecBPre.z;
+    auto& vecBPre = slot.vecBPre;
+    const float baseX = vecBPre.x;
+    const float baseY = vecBPre.y;
+    const float baseZ = vecBPre.z;
     vec1 = vector3d{baseX + vec1.x, baseY + vec1.y, baseZ + vec1.z};
     vec2 = vector3d{baseX + vec2.x, baseY + vec2.y, baseZ + vec2.z};
     vec3 = vector3d{baseX + vec3.x, baseY + vec3.y, baseZ + vec3.z};
@@ -74,15 +75,13 @@ __declspec(safebuffers) void CEffectPrim::RenderLaunchEffects(matrix&) {
     if (vec1.y <= 0.0f && slot.process < 300 && static_cast<int>(slot.height[13]) > 0) {
       if (slot.flag1[0] == 0) {
         if (static_cast<float>(g_session.m_aid) == slot.height[10]) {
-          CGameMode* gameMode = g_modeMgr.GetGameMode();
-          CRagEffect* effect = gameMode->scene->player->LaunchEffect(EF_SOULLIGHT2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
+          CRagEffect* effect = g_modeMgr.GetGameMode()->scene->player->LaunchEffect(EF_SOULLIGHT2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
           if (effect) {
             vector3d position{baseX, baseY, baseZ};
             effect->SendMsg(nullptr, AM_SETPOS, 0, reinterpret_cast<int>(&position), 0, 0, 0, 0);
           }
         } else {
-          CGameMode* gameMode = g_modeMgr.GetGameMode();
-          if (auto* actor = gameMode->scene->GetGameActorByAID(static_cast<std::uint32_t>(slot.height[10]))) {
+          if (auto* actor = g_modeMgr.GetGameMode()->scene->GetGameActorByAID(static_cast<std::uint32_t>(slot.height[10]))) {
             CRagEffect* effect = actor->LaunchEffect(EF_SOULLIGHT2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
             if (effect) {
               vector3d position{baseX, baseY, baseZ};
@@ -92,15 +91,13 @@ __declspec(safebuffers) void CEffectPrim::RenderLaunchEffects(matrix&) {
         }
       } else {
         if (static_cast<float>(g_session.m_aid) == slot.height[10]) {
-          CGameMode* gameMode = g_modeMgr.GetGameMode();
-          CRagEffect* effect = gameMode->scene->player->LaunchEffect(EF_SOULLIGHT3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
+          CRagEffect* effect = g_modeMgr.GetGameMode()->scene->player->LaunchEffect(EF_SOULLIGHT3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
           if (effect) {
             vector3d position{baseX, baseY, baseZ};
             effect->SendMsg(nullptr, AM_SETPOS, 0, reinterpret_cast<int>(&position), 0, 0, 0, 0);
           }
         } else {
-          CGameMode* gameMode = g_modeMgr.GetGameMode();
-          if (auto* actor = gameMode->scene->GetGameActorByAID(static_cast<std::uint32_t>(slot.height[10]))) {
+          if (auto* actor = g_modeMgr.GetGameMode()->scene->GetGameActorByAID(static_cast<std::uint32_t>(slot.height[10]))) {
             CRagEffect* effect = actor->LaunchEffect(EF_SOULLIGHT3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
             if (effect) {
               vector3d position{baseX, baseY, baseZ};
@@ -201,7 +198,7 @@ static __declspec(safebuffers) __forceinline void DrawTrailSpriteQuad(
 void CEffectPrim::RenderSegmentSpriteTrail(matrix& wtm) {
   CSprRes* sprite = this->GetSprite();
   CActRes* action = this->GetActRes();
-  const unsigned short alpha = static_cast<unsigned short>(this->state.alpha);
+  const unsigned short alpha = static_cast<int>(this->state.alpha);
 
   for (int ec = 0; ec < 4; ++ec) {
     if (this->state.slots[ec].life <= 0 || !(this->state.alpha > 0.0f)) {
@@ -227,8 +224,8 @@ void CEffectPrim::RenderSegmentSpriteTrail(matrix& wtm) {
 
         const SpriteRleImage* image = sprite->images[cell.imageType][cell.image];
         const double scale = record.scale;
-        const float top = static_cast<float>(cell.y * scale * cell.scaleY * distanceScale + screenY);
         const float bottom = static_cast<float>(((static_cast<short>(image->doubleHeight) + 1) * image->height + cell.y) * scale * cell.scaleY * distanceScale + screenY);
+        const float top = static_cast<float>(cell.y * scale * cell.scaleY * distanceScale + screenY);
         if (top >= static_cast<float>(g_renderer->viewport.height) || bottom <= 0.0f) {
           continue;
         }
@@ -249,23 +246,24 @@ void CEffectPrim::RenderSegmentSpriteTrail(matrix& wtm) {
           }
         }
 
-        const std::uint32_t red = cell.colorChannels.red;
         const std::uint32_t green = cell.colorChannels.green;
+        const std::uint32_t red = cell.colorChannels.red;
         const std::uint32_t blue = cell.colorChannels.blue;
         const std::uint8_t alphaByte = static_cast<unsigned char>(alpha);
-        const std::uint32_t color = (((((alphaByte << 8) + red) << 8) + green) << 8) + blue;
         const float angle = static_cast<float>(cell.rotation) + this->state.roll;
+        const std::uint32_t color = (((((alphaByte << 8) + red) << 8) + green) << 8) + blue;
         DrawTrailSpriteQuad(*this, this->state.slots[ec].vecBPre, top, left, bottom, right, screenY, depth, 0.0001f, angle, color, image, sprite->palette, 0x101);
 
-        const std::uint32_t paleGlow = (alpha << 24) + 0x64FF64;
-        const std::uint32_t brightGlow = (alpha << 24) + 0x0AFF0A;
+        const std::uint32_t paleGlow = (static_cast<std::uint32_t>(alpha) << 24) + 0x64FF64;
+        const std::uint32_t brightGlow = (static_cast<std::uint32_t>(alpha) << 24) + 0x0AFF0A;
         DrawTrailSpriteQuad(
           *this, this->state.slots[ec].vecBPre, top, left, bottom, right, screenY, depth, 0.0002f, angle, this->state.slots[ec].flag1[0] == 2 ? brightGlow : paleGlow, image,
           sprite->palette, 5, g_effectIconOuterRadius
         );
 
-        const std::uint8_t halfAlphaByte = static_cast<unsigned char>(static_cast<short>(alpha) / 2);
-        const std::uint32_t halfColor = (((((halfAlphaByte << 8) + red) << 8) + green) << 8) + blue;
+        const short signedAlpha = static_cast<short>(alpha);
+        const int halfAlpha = signedAlpha / 2;
+        const std::uint32_t halfColor = (((((static_cast<std::uint32_t>(halfAlpha) << 8) + red) << 8) + green) << 8) + blue;
         DrawTrailSpriteQuad(*this, this->state.slots[ec].vecBNow, top, left, bottom, right, screenY, depth, 0.0001f, angle, halfColor, image, sprite->palette, 0x101);
         DrawTrailSpriteQuad(
           *this, this->state.slots[ec].vecBNow, top, left, bottom, right, screenY, depth, 0.0002f, angle, this->state.slots[ec].flag1[0] == 2 ? brightGlow : paleGlow, image,

@@ -7,9 +7,12 @@
 #include <cstdint>
 #include <functional>
 
+extern float g_gageThreshold;
+
 class UIGage : public UIWindow {
 public:
   UIGage();
+  ~UIGage() override;
   bool CanHitTest() override;
   __declspec(noinline) void SetColor(std::uint32_t color);
 
@@ -19,6 +22,7 @@ public:
 class UIPcGage : public UIGage {
 public:
   UIPcGage();
+  ~UIPcGage() override;
   void Paint() override;
   __declspec(noinline) void SetValues(int current, int maximum);
   void SetLimits(int first, int second);

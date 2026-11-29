@@ -121,8 +121,11 @@ bool ResourceMgr::Exists(const char* name) {
   char normalized[260] = {};
   strncpy_s(normalized, sizeof(normalized), name, _TRUNCATE);
 
-  for (char* c = normalized; *c; ++c) {
-    *c = g_lowercaseTable[static_cast<unsigned char>(*c)];
+  char* current = normalized;
+  char character = *current++;
+  while (character) {
+    current[-1] = g_lowercaseTable[static_cast<unsigned char>(character)];
+    character = *current++;
   }
 
   const char* dot = ReverseFindChar(normalized, '.');
@@ -152,8 +155,11 @@ __forceinline CRes* ResourceMgr::LoadNamed(const char* name) {
     char normalized[260] = {};
     StringFormat(normalized, sizeof(normalized), _TRUNCATE, "%s", name);
 
-    for (char* c = normalized; *c; ++c) {
-      *c = g_lowercaseTable[static_cast<unsigned char>(*c)];
+    char* c = normalized;
+    char ch = *c++;
+    while (ch) {
+      c[-1] = g_lowercaseTable[static_cast<unsigned char>(ch)];
+      ch = *c++;
     }
 
     const char* dot = ReverseFindChar(normalized, '.');

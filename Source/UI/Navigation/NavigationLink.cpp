@@ -1,3 +1,5 @@
+#include <atlbase.h>
+#include <statreg.h>
 #include "UI/Window/WindowId.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Navigation/NavigationLink.h"
@@ -278,39 +280,39 @@ std::string NavigationLinkParser::ExpandMessages(std::string text) {
     const std::size_t begin = FindParserTag(work, g_parserMessageTag);
     if (begin == std::string::npos) {
       break;
-    }
-
-    work = work.substr(begin + std::strlen(g_parserMessageTag.c_str()));
-    const std::size_t end = FindParserTag(work, g_parserMessageCloseTag);
-    if (end == std::string::npos) {
-      break;
-    }
-
-    work = work.substr(0, end);
-    int messageId;
-    if (FindParserTag(work, g_parserMessageIdPrefix) != std::string::npos) {
-      messageId = FindMessageId(work.c_str());
     } else {
-      messageId = std::atoi(work.c_str());
-    }
+      work = work.substr(begin + std::strlen(g_parserMessageTag.c_str()));
+      const std::size_t end = FindParserTag(work, g_parserMessageCloseTag);
+      if (end == std::string::npos) {
+        break;
+      } else {
+        work = work.substr(0, end);
+        int messageId;
+        if (FindParserTag(work, g_parserMessageIdPrefix) != std::string::npos) {
+          messageId = FindMessageId(work.c_str());
+        } else {
+          messageId = std::atoi(work.c_str());
+        }
 
-    const std::string message = this->FormatMessageArguments(work, messageId);
-    work.clear();
-    if (expanded.empty()) {
-      work = text;
-    } else {
-      work = expanded;
-    }
-    const std::string head = work.substr(0, begin);
-    const std::size_t close = FindParserTag(work, g_parserMessageCloseTag);
-    const std::string tail = work.substr(close + std::strlen(g_parserMessageCloseTag.c_str()));
-    expanded.clear();
-    expanded += head;
-    expanded += message;
-    expanded += tail;
+        const std::string message = this->FormatMessageArguments(work, messageId);
+        work.clear();
+        if (expanded.empty()) {
+          work = text;
+        } else {
+          work = expanded;
+        }
+        const std::string head = work.substr(0, begin);
+        const std::size_t close = FindParserTag(work, g_parserMessageCloseTag);
+        const std::string tail = work.substr(close + std::strlen(g_parserMessageCloseTag.c_str()));
+        expanded.clear();
+        expanded += head;
+        expanded += message;
+        expanded += tail;
 
-    if (FindParserTag(expanded, g_parserMessageTag) == std::string::npos) {
-      return expanded;
+        if (FindParserTag(expanded, g_parserMessageTag) == std::string::npos) {
+          return expanded;
+        }
+      }
     }
   }
 
@@ -741,8 +743,8 @@ CCreateLineInfo::CCreateLineInfo(
 )
     : m_align(align), m_newSegment(true), m_height(0) {
   if (parent && (this->m_parent = parent, text)) {
-    this->m_text = text;
     this->m_width = width;
+    this->m_text = text;
     this->m_lineSpacing = lineSpacing;
     this->m_defaultColor = style.color;
     this->m_color = style.color;
@@ -816,10 +818,10 @@ int CCreateLineInfo::LayoutEmotion(int x, const std::string& text) {
   int id = -1;
 
   if (std::regex_search(text, match, std::regex("^\\^e\\[(\\d{1,3})\\](\\[\\d\\])*"))) {
-    const std::string number = match[1].str();
+    const std::string number = match[1];
     id = std::stoi(number);
   } else if (std::regex_search(text, match, std::regex("^\\^e\\[(\\d{1,3}\\s*,\\s*\\d{1,3})\\](\\[\\d\\])*"))) {
-    const std::string numbers = match[1].str();
+    const std::string numbers = match[1];
     const std::vector<std::string> parts = Split(numbers, ",");
     if (parts.size() == 2) {
       group = std::stoi(parts[0]);
@@ -832,11 +834,10 @@ int CCreateLineInfo::LayoutEmotion(int x, const std::string& text) {
   if (id >= 0) {
     int loops = 0;
     if (match[2].matched == true) {
-      const std::string tail = match[2].str();
+      const std::string tail = match[2];
       std::smatch loopMatch;
       if (std::regex_search(tail, loopMatch, std::regex("^\\[(\\d)\\]")) == true) {
-        const std::string count = loopMatch[1].str();
-        loops = std::atoi(count.c_str());
+        loops = std::atoi(static_cast<std::string>(loopMatch[1]).c_str());
       }
     }
 
@@ -934,7 +935,7 @@ int CCreateLineInfo::LayoutItemImage(int x, const std::string& text) {
     return x;
   }
 
-  UIWindow* image = this->CreateItemImageWindow(match[1].str());
+  UIWindow* image = this->CreateItemImageWindow(match[1]);
   if (!image) {
     return x;
   }
@@ -1331,7 +1332,7 @@ int CCreateLineInfo::ParseEmotion(int index) {
 
   this->AddSegment(LINE_SEGMENT_EMOTION);
   {
-    const std::string matched = match[0].str();
+    const std::string matched = match[0];
     this->AppendText(matched);
   }
   this->m_newSegment = true;
@@ -1464,7 +1465,7 @@ int CCreateLineInfo::ParseItemImage(int index) {
 
   this->AddSegment(LINE_SEGMENT_ITEM_IMAGE);
   {
-    const std::string matched = match[0].str();
+    const std::string matched = match[0];
     this->AppendText(matched);
   }
 
@@ -1797,13 +1798,14 @@ void UIItemImage::OnRBtnDown(int, int) {
 // OFFSET: 0x00832000
 // FUNCTION: fn_10406
 bool NavigationLinkParser::HasUnownedItemLink(std::string text) {
-  if (!_mbsstr(reinterpret_cast<const unsigned char*>(text.c_str()), reinterpret_cast<const unsigned char*>(g_itemLinkTag.c_str()))) {
+  if (!_mbsstr(reinterpret_cast<const unsigned char*>(text.c_str()), reinterpret_cast<const unsigned char*>(g_parserItemLinkTag.c_str()))) {
     return false;
   }
 
   std::string work = text;
   int offset = 0;
 
+  bool result = false;
   for (;;) {
     std::string link("");
     if (!this->ExtractInnerItemLink(work, link, offset, text.c_str())) {
@@ -1812,21 +1814,23 @@ bool NavigationLinkParser::HasUnownedItemLink(std::string text) {
 
     const int itemId = ItemLinkMessageId(link);
     const bool isTip = link.substr(0, 6) == "00000T";
-    if (isTip && itemId <= g_itemTagOwner->maxTipId) {
-      offset += static_cast<int>(link.size() + g_itemLinkTag.size() + g_itemLinkCloseTag.size());
+    if (isTip && g_itemTagOwner->maxTipId >= itemId) {
+      offset += static_cast<int>(link.size() + g_parserItemLinkTag.size() + g_parserItemLinkCloseTag.size());
       continue;
     }
 
     const bool unowned = !(g_session.LookupClientItem(itemId, 0).identity[1] > 0 || g_session.HasItemId(itemId) ||
                            g_session.HasItem1740Number(itemId));
     if (!unowned) {
-      offset += static_cast<int>(link.size() + g_itemLinkTag.size() + g_itemLinkCloseTag.size());
+      offset += static_cast<int>(link.size() + g_parserItemLinkTag.size() + g_parserItemLinkCloseTag.size());
       continue;
     }
 
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_MSG_IS_ILLEGAL_TAG_MSG)), 0xFF, 0, 0, 0);
-    return true;
+    result = true;
+    break;
   }
+  return result;
 }
 
 // OFFSET: 0x00836D40
@@ -1870,7 +1874,7 @@ void OpenTextButtonNavigation(UITextButton* button) {
     int code = std::atoi(button->GetLine(4).c_str());
     if (code == -222) {
       std::string tag = "$$DB ";
-      if (mode != 3) {
+      if (mode != NAVIGATION_SEARCH_MOB) {
         tag.clear();
       }
 

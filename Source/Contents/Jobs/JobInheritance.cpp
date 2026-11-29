@@ -8,6 +8,7 @@
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Mode/CMode.h"
 #include "Client/Mode/CGameMode.h"
+#include "Client/Mode/GameModeEnums.h"
 #include "Contents/ClientState.h"
 #include "Contents/Items/ItemDescription.h"
 #include "Contents/Items/ItemType.h"
@@ -40,8 +41,12 @@
 #include "Contents/Effects/Core/RagEffect.h"
 #include "Resource/World/TerrainResource.h"
 #include "Utility/Math/AffineMatrix.h"
+#include "Contents/Camera/Camera.h"
 
 #include "Resource/MSGSTRINGID.h"
+#include "Contents/Actors/Resources/BodyResources.h"
+#include "Utility/Cipher/EncryptedName.h"
+#include "Utility/Cipher/Obfuscate.h"
 #include "UI/Items/UIItemParamChangeDisplayWnd.h"
 #include <cstring>
 #include <list>
@@ -259,7 +264,8 @@ bool CSession::HasJobShieldSprite(int job, int shield) const {
   case JT_TROUBADOUR:
   case JT_TROUVERE:
   case JT_HYPER_NOVICE:
-    if (shield == 1) {
+    switch (shield) {
+    case SHIELD_GUARD:
       return true;
     }
     return false;
@@ -283,10 +289,10 @@ bool CSession::HasJobShieldSprite(int job, int shield) const {
   case JT_DRAGON_KNIGHT_CHICKEN:
   case JT_IMPERIAL_GUARD_CHICKEN:
     switch (shield) {
-    case 1:
-    case 2:
-    case 3:
-    case 4:
+    case SHIELD_GUARD:
+    case SHIELD_BUCKLER:
+    case SHIELD_SHIELD:
+    case SHIELD_MIRRORSHIELD:
       return true;
     }
     return false;
@@ -335,8 +341,8 @@ bool CSession::HasJobShieldSprite(int job, int shield) const {
   case JT_BIOLO:
   case JT_ABYSS_CHASER:
     switch (shield) {
-    case 1:
-    case 2:
+    case SHIELD_GUARD:
+    case SHIELD_BUCKLER:
       return true;
     }
     return false;
@@ -373,10 +379,10 @@ bool CSession::HasJobShieldSprite(int job, int shield) const {
   case JT_DO_SUMMONER_B:
   case JT_SPIRIT_HANDLER:
     switch (shield) {
-    case 1:
-    case 2:
-    case 3:
-    case 4:
+    case SHIELD_GUARD:
+    case SHIELD_BUCKLER:
+    case SHIELD_SHIELD:
+    case SHIELD_MIRRORSHIELD:
       return true;
     }
     return false;
@@ -386,9 +392,9 @@ bool CSession::HasJobShieldSprite(int job, int shield) const {
   case JT_KARNOS_B:
   case JT_ALITEA:
     switch (shield) {
-    case 1:
-    case 2:
-    case 4:
+    case SHIELD_GUARD:
+    case SHIELD_BUCKLER:
+    case SHIELD_MIRRORSHIELD:
       return true;
     }
     return false;
@@ -757,8 +763,8 @@ __declspec(noinline) int CSession::IsPlayerJob(int job) const {
 // OFFSET: 0x00E19110
 // FUNCTION: fn_23835
 int CSession::InheritedJob(int job) {
-  job = this->m_hotkeyScript->TableInteger("JobInheritTable", 0, reinterpret_cast<const void*>(job));
-  const int replacement = this->m_hotkeyScript->TableInteger("JOB_INHERIT_LIST2", 0, reinterpret_cast<const void*>(job));
+  job = this->m_hotkeyScript->TableInteger("JobInheritTable", LUA_TABLE_KEY_INTEGER, reinterpret_cast<const void*>(job));
+  const int replacement = this->m_hotkeyScript->TableInteger("JOB_INHERIT_LIST2", LUA_TABLE_KEY_INTEGER, reinterpret_cast<const void*>(job));
   return replacement != -1 ? replacement : job;
 }
 
@@ -880,9 +886,9 @@ bool CSession::IsJobWeaponAllowed(int job, int slot, std::int64_t weapon) const 
   case JT_SOUL_REAPER_B:
   case JT_ARCH_MAGE:
   case JT_SOUL_ASCETIC:
-    if (view == W_DAGGER && slot == 1) {
+    if (view == W_DAGGER && slot == SEX_MALE) {
       result = true;
-    } else if ((view == W_STAFF || view == W_2HSTAFF) && slot == 0) {
+    } else if ((view == W_STAFF || view == W_2HSTAFF) && slot == SEX_FEMALE) {
       result = true;
     }
     break;
@@ -902,12 +908,12 @@ bool CSession::IsJobWeaponAllowed(int job, int slot, std::int64_t weapon) const 
   case JT_SUPERNOVICE2_B:
   case JT_HYPER_NOVICE:
     switch (slot) {
-    case 0:
+    case SEX_FEMALE:
       if (view == W_DAGGER) {
         result = true;
       }
       break;
-    case 1:
+    case SEX_MALE:
       switch (view) {
       case W_1HSWORD:
       case W_2HSWORD:
@@ -1687,7 +1693,7 @@ int CSession::SetFlag(int value) {
 // OFFSET: 0x00DFB490
 // FUNCTION: fn_23582
 bool CSession::IsScreenShakeActive() {
-  return g_screenShakeDuration != 0 && g_screenShakeMode == 2;
+  return g_screenShakeDuration != 0 && g_screenShakeMode == SCREEN_SHAKE_ILLUSION;
 }
 
 // OFFSET: 0x00E25DD0
@@ -2152,8 +2158,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     break;
   case AC_SHOWER: {
     CGameMode* mode = g_modeMgr.GetGameMode();
-    vector3d* sourcePosition = &source->render.position;
-    mode->SpawnArrowEffectToPosition(sourcePosition, &target->render.position, 18.0f);
+    mode->SpawnArrowEffectToPosition(&source->render.position, &target->render.position, 18.0f);
     int column;
     int row;
     mode->WorldCell(target->render.position.x, target->render.position.z, column, row);
@@ -2162,11 +2167,12 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
       float x;
       float z;
       mode->CellCenter(offsets[index][0] + column, offsets[index][1] + row, x, z);
+      const float height = mode->scene->terrain->Height(x, z);
       vector3d position;
       position.x = x;
-      position.y = mode->scene->terrain->Height(x, z);
+      position.y = height;
       position.z = z;
-      mode->SpawnArrowEffectToPosition(sourcePosition, &position, 18.0f);
+      mode->SpawnArrowEffectToPosition(&source->render.position, &position, 18.0f);
     }
     break;
   }
@@ -2223,7 +2229,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     break;
   case AM_ACIDTERROR:
     if (g_modeMgr.GetGameMode() != nullptr) {
-      g_modeMgr.GetGameMode()->LaunchTargetEffect(0x12A, source, target, -1);
+      g_modeMgr.GetGameMode()->LaunchTargetEffect(EF_THROWITEM, source, target, -1);
     }
     break;
   case TF_SPRINKLESAND:
@@ -2231,7 +2237,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     break;
   case TF_THROWSTONE:
     if (g_modeMgr.GetGameMode() != nullptr) {
-      g_modeMgr.GetGameMode()->LaunchTargetEffect(0x134, source, target, -1);
+      g_modeMgr.GetGameMode()->LaunchTargetEffect(EF_THROWITEM3, source, target, -1);
     }
     break;
   case RG_INTIMIDATE:
@@ -2272,7 +2278,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     target->LaunchEffect(EF_HEAL3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
   case MO_EXTREMITYFIST:
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     g_soundMgr->PlayWave("effect\\mon_아수라 패황권.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     target->LaunchEffect(EF_TEIHIT1X, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
@@ -2314,22 +2320,22 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
   }
   case NJ_SYURIKEN:
     if (g_modeMgr.GetGameMode() != nullptr) {
-      g_modeMgr.GetGameMode()->LaunchTargetEffect(0x265, source, target, -1);
+      g_modeMgr.GetGameMode()->LaunchTargetEffect(EF_THROWITEM7, source, target, -1);
     }
     break;
   case NJ_KUNAI:
     if (g_modeMgr.GetGameMode() != nullptr) {
-      g_modeMgr.GetGameMode()->LaunchTargetEffect(0x266, source, target, -1);
+      g_modeMgr.GetGameMode()->LaunchTargetEffect(EF_THROWITEM8, source, target, -1);
     }
     break;
   case NJ_HUUMA:
     if (g_modeMgr.GetGameMode() != nullptr) {
-      g_modeMgr.GetGameMode()->LaunchTargetEffect(0x267, source, target, -1);
+      g_modeMgr.GetGameMode()->LaunchTargetEffect(EF_THROWITEM9, source, target, -1);
     }
     break;
   case NJ_ZENYNAGE:
     if (g_modeMgr.GetGameMode() != nullptr) {
-      g_modeMgr.GetGameMode()->LaunchTargetEffect(0x268, source, target, -1);
+      g_modeMgr.GetGameMode()->LaunchTargetEffect(EF_THROWITEM10, source, target, -1);
     }
     break;
   case NJ_KOUENKA:
@@ -2577,7 +2583,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     break;
   case AS_VENOMKNIFE:
     if (g_modeMgr.GetGameMode() != nullptr) {
-      g_modeMgr.GetGameMode()->LaunchTargetEffect(0x258, source, target, -1);
+      g_modeMgr.GetGameMode()->LaunchTargetEffect(EF_THROWITEM6, source, target, -1);
     }
     break;
   case RK_HUNDREDSPEAR:
@@ -2638,7 +2644,11 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
       effectId += 0xA3;
     }
     g_effectMgr->Spawn(source->render.accountId, effectId, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
-    g_effectMgr->Spawn(target->render.accountId, g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF) ? 0x5C5 : 0x522, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+    if (g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF)) {
+      g_effectMgr->Spawn(target->render.accountId, EF_MINEFFECT_CROSSRIPPERSLASHER, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+    } else {
+      g_effectMgr->Spawn(target->render.accountId, EF_NEW_CROSSRIPPERSLASHER, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+    }
     effect = source->LaunchEffect(EF_STIN6, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     if (effect) {
       vector3d position = vector3d{0.0f, static_cast<float>(target->render.accountId), 0.0f};
@@ -2719,8 +2729,8 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     g_soundMgr->PlayWave("arrowstorm.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     const int effectId = g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF) ? 0x5B1 : 0x50D;
     g_effectMgr->Spawn(target->render.accountId, effectId, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
-    const int arrowEffectId = effectId + 1;
     vector3d position{0.0f, 0.0f, 0.0f};
+    const int arrowEffectId = effectId + 1;
     for (int delay = 600; delay < 1200; delay += 200) {
       CEffect* arrow = g_effectMgr->Spawn(target->render.accountId, arrowEffectId, position, 0, -1, 0, 0);
       if (arrow) {
@@ -2733,7 +2743,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     source->LaunchEffect(EF_CONCENTRATION2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
   case RK_CRUSHSTRIKE:
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     target->LaunchEffect(EF_M07, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     g_soundMgr->PlayWave("_enemy_hit_wind2.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     break;
@@ -2777,7 +2787,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
       spot.x = rotation.values[0] * radius + rotation.values[3] * 0.0f + rotation.values[6] * 0.0f + rotation.values[9] + spot.x;
       spot.y = rotation.values[1] * radius + rotation.values[4] * 0.0f + rotation.values[7] * 0.0f + rotation.values[10] + spot.y;
       spot.z = rotation.values[2] * radius + rotation.values[5] * 0.0f + rotation.values[8] * 0.0f + rotation.values[11] + spot.z;
-      const int delay = std::max(std::rand() % 10, 0) * 50;
+      const int delay = std::max(0, std::rand() % 10) * 50;
       CEffect* spawned = g_effectMgr->Spawn(0, EF_NEW_JUDEX_LIGHT, spot, 0, -1, 0, 0);
       if (spawned) {
         spawned->SetDelay(delay);
@@ -2898,7 +2908,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     source->LaunchEffect(EF_PRESSURE2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
   case LG_TRAMPLE:
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     source->LaunchEffect(EF_GROUNDSHAKE2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     g_soundMgr->PlayWave("effect\\LG_TRAMPLE.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     break;
@@ -3034,7 +3044,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     if (effect) {
       vector3d position = target->render.position;
       effect->SendMsg(nullptr, AM_SETPOS, 0, reinterpret_cast<int>(&position), 0, 0, 0, 0);
-      g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+      g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     }
     target->LaunchEffect(EF_SPINEDBODY2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     g_soundMgr->PlayWave("effect\\LG_EARTHDRIVE.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -3119,20 +3129,24 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     break;
   }
   case NC_PILEBUNKER:
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     g_soundMgr->PlayWave("effect\\맹호경파산.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     break;
-  case NC_AXETORNADO: {
-    const bool minEffect = g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF);
-    const int castEffect = minEffect ? EF_MINEFFECT_AXETORNADO : EF_NEW_AXETORNADO;
-    const int bottomEffect = minEffect ? EF_MINEFFECT_AXETORNADO_BOTTOM : EF_NEW_AXETORNADO_BOTTOM;
-    if (g_effectMgr->Find(source->render.accountId, castEffect)) {
-      return;
+  case NC_AXETORNADO:
+    if (g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF)) {
+      if (g_effectMgr->Find(source->render.accountId, EF_MINEFFECT_AXETORNADO)) {
+        return;
+      }
+      g_effectMgr->Spawn(source->render.accountId, EF_MINEFFECT_AXETORNADO, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+      g_effectMgr->Spawn(source->render.accountId, EF_MINEFFECT_AXETORNADO_BOTTOM, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+    } else {
+      if (g_effectMgr->Find(source->render.accountId, EF_NEW_AXETORNADO)) {
+        return;
+      }
+      g_effectMgr->Spawn(source->render.accountId, EF_NEW_AXETORNADO, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+      g_effectMgr->Spawn(source->render.accountId, EF_NEW_AXETORNADO_BOTTOM, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
     }
-    g_effectMgr->Spawn(source->render.accountId, castEffect, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
-    g_effectMgr->Spawn(source->render.accountId, bottomEffect, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
-    break;
-  }
+    return;
   case NC_POWERSWING: {
     float angle = g_modeMgr.GetGameMode()->CameraDesiredYaw() + source->render.angle;
     if (angle >= 360.0f) {
@@ -3169,7 +3183,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
     g_soundMgr->PlayWave("effect\\SR_DRAGONCOMBO.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     break;
   case SR_TIGERCANNON:
-    g_effectMgr->Spawn(source->render.accountId, g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF) ? 0x5FC : 0x52B, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+    g_effectMgr->Spawn(source->render.accountId, g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF) ? EF_MINEFFECT_TIGERCANNON : EF_NEW_TIGERCANNON, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
     target->LaunchEffect(EF_TEIHIT1T, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     g_soundMgr->PlayWave("effect\\SR_TIGERCANNON.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     break;
@@ -3225,7 +3239,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
   case SU_SV_STEMSPEAR:
     g_effectMgr->Spawn(0, EF_SU_SV_STEMSPEAR, source->render.position, 0, -1, 0, 0);
     g_effectMgr->Spawn(
-      source->render.accountId, 0x44C, source->render.position, target->render.accountId, -1, 0, 0
+      source->render.accountId, EF_SU_SV_STEMSPEAR_EFFECT, source->render.position, target->render.accountId, -1, 0, 0
     );
     break;
   case MT_A_MACHINE: {
@@ -3242,7 +3256,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
   }
   case SU_SVG_SPIRIT:
     g_effectMgr->Spawn(
-      source->render.accountId, 0x468, source->render.position, target->render.accountId, -1, 0, 0
+      source->render.accountId, EF_SU_SVG_SPIRIT_EFFECT, source->render.position, target->render.accountId, -1, 0, 0
     );
     g_effectMgr->Spawn(
       target->render.accountId, EF_SU_SVG_SPIRIT, target->render.position, target->render.accountId, -1, 0, 0
@@ -3313,7 +3327,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
       vector3d position = target->render.position;
       effect->SendMsg(nullptr, AM_SETPOS, 0, reinterpret_cast<int>(&position), 0, 0, 0, 0);
     }
-    break;
+    return;
   case EL_WATER_SCREW:
     target->LaunchEffect(EF_SPR_LIGHTPRINT3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
@@ -3391,7 +3405,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
   case EL_UPHEAVAL:
     g_soundMgr->PlayWave("effect\\wizard_earthspike.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     source->LaunchEffect(EF_GUMGANG9, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     target->LaunchEffect(EF_EL_UPHEAVAL, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
   case EL_GUST:
@@ -3407,7 +3421,7 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
   case EL_WILD_STORM:
     g_soundMgr->PlayWave("effect\\EF_LightBolt3.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     source->LaunchEffect(EF_GUMGANG8, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     target->LaunchEffect(EF_EL_WILD_STORM, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
   case EL_PYROTECHNIC:
@@ -3423,8 +3437,344 @@ void CSession::PlaySkillEffect(int skillId, int level, CGameActor* source, CGame
   case EL_TROPIC:
     g_soundMgr->PlayWave("effect\\EF_FireArrow1.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     source->LaunchEffect(EF_GUMGANG7, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     target->LaunchEffect(EF_EL_TROPIC, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
+  default:
+    return;
   }
+}
+
+// OFFSET: 0x00E31E30
+// FUNCTION: fn_24178
+void CSession::InitJobSpriteNames() {
+  std::vector<const char*>& jobSpriteNames = this->m_jobSpriteNames;
+  jobSpriteNames.resize(28053, OBFUSCATE_ARRAY("초보자\\초보자", 0x114901C7E37F6D49ULL, char).Text());
+  jobSpriteNames[0] = OBFUSCATE_ARRAY("초보자\\초보자", 0xDF8117FF49CFF551ULL, char).Text();
+  jobSpriteNames[1] = OBFUSCATE_ARRAY("검사\\검사", 0xADC51BF9C98B413DULL, char).Text();
+  jobSpriteNames[2] = OBFUSCATE_ARRAY("마법사\\마법사", 0x51BB39B763BBBD8DULL, char).Text();
+  jobSpriteNames[3] = OBFUSCATE_ARRAY("궁수\\궁수", 0x87E3D1C50D572DEFULL, char).Text();
+  jobSpriteNames[4] = OBFUSCATE_ARRAY("성직자\\성직자", 0x3FA3AFA7035DE3FFULL, char).Text();
+  jobSpriteNames[5] = OBFUSCATE_ARRAY("상인\\상인", 0xDB27CB557D038759ULL, char).Text();
+  jobSpriteNames[6] = OBFUSCATE_ARRAY("도둑\\도둑", 0xB3E307A5F753D5E3ULL, char).Text();
+  jobSpriteNames[7] = OBFUSCATE_ARRAY("기사\\기사", 0x192D654D29337BE5ULL, char).Text();
+  jobSpriteNames[8] = OBFUSCATE_ARRAY("프리스트\\프리스트", 0xB7AFBD2FD9FD7501ULL, char).Text();
+  jobSpriteNames[9] = OBFUSCATE_ARRAY("위저드\\위저드", 0x79E915E9AF6F55DDULL, char).Text();
+  jobSpriteNames[10] = OBFUSCATE_ARRAY("제철공\\제철공", 0x674D9F3975573D41ULL, char).Text();
+  jobSpriteNames[11] = OBFUSCATE_ARRAY("헌터\\헌터", 0x6BDF334F2BFDAD51ULL, char).Text();
+  jobSpriteNames[12] = OBFUSCATE_ARRAY("어세신\\어세신", 0x136F2F9915D1DBCFULL, char).Text();
+  jobSpriteNames[13] = OBFUSCATE_ARRAY("페코페코_기사\\페코페코_기사", 0x0B23D10F2F49D72BULL, char).Text();
+  jobSpriteNames[14] = OBFUSCATE_ARRAY("크루세이더\\크루세이더", 0x1767DDE18D779D8BULL, char).Text();
+  jobSpriteNames[15] = OBFUSCATE_ARRAY("몽크\\몽크", 0xC1BB8111EDD183E1ULL, char).Text();
+  jobSpriteNames[16] = OBFUSCATE_ARRAY("세이지\\세이지", 0xC5B1BBCD9BC9C997ULL, char).Text();
+  jobSpriteNames[17] = OBFUSCATE_ARRAY("로그\\로그", 0x01CB4F1DF9D3F931ULL, char).Text();
+  jobSpriteNames[18] = OBFUSCATE_ARRAY("연금술사\\연금술사", 0x49D33529F1556333ULL, char).Text();
+  jobSpriteNames[19] = OBFUSCATE_ARRAY("바드\\바드", 0x792FFD1325418FB5ULL, char).Text();
+  jobSpriteNames[20] = OBFUSCATE_ARRAY("무희\\무희", 0xF15F8785CDE369BFULL, char).Text();
+  jobSpriteNames[21] = OBFUSCATE_ARRAY("신페코크루세이더\\신페코크루세이더", 0xE33F2FF779878559ULL, char).Text();
+  jobSpriteNames[23] = OBFUSCATE_ARRAY("초보자\\초보자", 0xD5A78DB38D8DAFABULL, char).Text();
+  jobSpriteNames[22] = OBFUSCATE_ARRAY("결혼\\결혼", 0x0399459DAF454F0FULL, char).Text();
+  jobSpriteNames[26] = OBFUSCATE_ARRAY("결혼\\결혼", 0xFFABE3D5D1BBEF73ULL, char).Text();
+  jobSpriteNames[27] = OBFUSCATE_ARRAY("결혼\\결혼", 0xA597A7E7492B39D5ULL, char).Text();
+  jobSpriteNames[28] = OBFUSCATE_ARRAY("결혼\\결혼", 0x0B8745519B1F95D7ULL, char).Text();
+  jobSpriteNames[29] = OBFUSCATE_ARRAY("결혼\\결혼", 0xC70319B5EB61598FULL, char).Text();
+  jobSpriteNames[30] = OBFUSCATE_ARRAY("결혼\\결혼", 0x271B45771F83DD9FULL, char).Text();
+  jobSpriteNames[24] = OBFUSCATE_ARRAY("건너\\건너", 0x8783C33941E15117ULL, char).Text();
+  jobSpriteNames[25] = OBFUSCATE_ARRAY("닌자\\닌자", 0x0F61499B4973EB5DULL, char).Text();
+  jobSpriteNames[164] = OBFUSCATE_ARRAY("닌자\\닌자", 0xB127A19D775BF751ULL, char).Text();
+  jobSpriteNames[167] = OBFUSCATE_ARRAY("소울링커\\소울링커", 0xA31F69E7EFED01C9ULL, char).Text();
+  jobSpriteNames[165] = OBFUSCATE_ARRAY("건너\\건너", 0xB7A96F8701BB4B6BULL, char).Text();
+  jobSpriteNames[166] = OBFUSCATE_ARRAY("검사\\검사", 0x659975C121557D3DULL, char).Text();
+  jobSpriteNames[168] = OBFUSCATE_ARRAY("제철공\\제철공", 0xBFF5C517A1A77F59ULL, char).Text();
+  jobSpriteNames[169] = OBFUSCATE_ARRAY("상인\\상인", 0xAD6153019F93A527ULL, char).Text();
+  jobSpriteNames[170] = OBFUSCATE_ARRAY("제네릭\\제네릭", 0x85E1F5A7A5755B7FULL, char).Text();
+  jobSpriteNames[171] = OBFUSCATE_ARRAY("연금술사\\연금술사", 0x454D31872BB3EDCBULL, char).Text();
+  jobSpriteNames[172] = OBFUSCATE_ARRAY("궁수\\궁수", 0x81F58DED5D470D01ULL, char).Text();
+  jobSpriteNames[173] = OBFUSCATE_ARRAY("권성\\권성", 0x5DE7712FAB613F75ULL, char).Text();
+  jobSpriteNames[174] = OBFUSCATE_ARRAY("초보자\\초보자", 0x41CFCB831F6B6B91ULL, char).Text();
+  jobSpriteNames[175] = OBFUSCATE_ARRAY("몽크\\몽크", 0x3789496BE3E1D141ULL, char).Text();
+  jobSpriteNames[176] = OBFUSCATE_ARRAY("성직자\\성직자", 0x0F97E779A933D917ULL, char).Text();
+  jobSpriteNames[177] = OBFUSCATE_ARRAY("슈라\\슈라", 0xD1056FF94D4D2773ULL, char).Text();
+  jobSpriteNames[178] = OBFUSCATE_ARRAY("초보자\\초보자", 0x4331A17F33095FEBULL, char).Text();
+  jobSpriteNames[179] = OBFUSCATE_ARRAY("아크비숍\\아크비숍", 0x4B755DB19953E311ULL, char).Text();
+  jobSpriteNames[180] = OBFUSCATE_ARRAY("마법사\\마법사", 0xBD2BA1C11B01E73BULL, char).Text();
+  jobSpriteNames[181] = OBFUSCATE_ARRAY("세이지\\세이지", 0xED15938D333D2DB9ULL, char).Text();
+  jobSpriteNames[182] = OBFUSCATE_ARRAY("소서러\\소서러", 0xC9712D676B5B3943ULL, char).Text();
+  jobSpriteNames[183] = OBFUSCATE_ARRAY("워록\\워록", 0x9B0F234DEFDF7593ULL, char).Text();
+  jobSpriteNames[184] = OBFUSCATE_ARRAY("위저드\\위저드", 0xD98F5345098D630DULL, char).Text();
+  jobSpriteNames[185] = OBFUSCATE_ARRAY("세이지\\세이지", 0x7F2DFFC1ABE91F2BULL, char).Text();
+  jobSpriteNames[186] = OBFUSCATE_ARRAY("위저드\\위저드", 0xFD69A9B3F311818DULL, char).Text();
+  jobSpriteNames[187] = OBFUSCATE_ARRAY("연금술사\\연금술사", 0xD9452D81E5CD99C1ULL, char).Text();
+  jobSpriteNames[188] = OBFUSCATE_ARRAY("제철공\\제철공", 0xADADEB4DF7813B55ULL, char).Text();
+  jobSpriteNames[189] = OBFUSCATE_ARRAY("몽크\\몽크", 0xB195637DAFCB0D59ULL, char).Text();
+  jobSpriteNames[190] = OBFUSCATE_ARRAY("어세신\\어세신", 0xD7A749EB27D5BF6DULL, char).Text();
+  jobSpriteNames[191] = OBFUSCATE_ARRAY("도둑\\도둑", 0x9569C9C7E70909AFULL, char).Text();
+  jobSpriteNames[192] = OBFUSCATE_ARRAY("로그\\로그", 0xB19D1FA9116F39D3ULL, char).Text();
+  jobSpriteNames[193] = OBFUSCATE_ARRAY("로그\\로그", 0x4191BB5531FD3999ULL, char).Text();
+  jobSpriteNames[194] = OBFUSCATE_ARRAY("로그\\로그", 0xF715514F5961B75BULL, char).Text();
+  jobSpriteNames[195] = OBFUSCATE_ARRAY("어세신\\어세신", 0x2F8B0F37118D157FULL, char).Text();
+  jobSpriteNames[196] = OBFUSCATE_ARRAY("어세신\\어세신", 0xAD075B8DB599F1CDULL, char).Text();
+  jobSpriteNames[197] = OBFUSCATE_ARRAY("무희\\무희", 0x2FE993D1DDE1F197ULL, char).Text();
+  jobSpriteNames[198] = OBFUSCATE_ARRAY("민스트럴\\민스트럴", 0x39FF7FB50DEB998FULL, char).Text();
+  jobSpriteNames[199] = OBFUSCATE_ARRAY("바드\\바드", 0xB7FD8F670FC7B96BULL, char).Text();
+  jobSpriteNames[200] = OBFUSCATE_ARRAY("헌터\\헌터", 0xE7978FB5A94DD7FDULL, char).Text();
+  jobSpriteNames[201] = OBFUSCATE_ARRAY("무희\\무희", 0x4941FD9F21BBB9FDULL, char).Text();
+  jobSpriteNames[202] = OBFUSCATE_ARRAY("무희\\무희", 0x35E5656B5DEDCD75ULL, char).Text();
+  jobSpriteNames[203] = OBFUSCATE_ARRAY("바드\\바드", 0xF14F79170939C7F1ULL, char).Text();
+  jobSpriteNames[204] = OBFUSCATE_ARRAY("헌터\\헌터", 0xA5FD29D7AB6DC59FULL, char).Text();
+  jobSpriteNames[205] = OBFUSCATE_ARRAY("태권소년\\태권소년", 0xD97D5DBDBB2F2709ULL, char).Text();
+  jobSpriteNames[206] = OBFUSCATE_ARRAY("프리스트\\프리스트", 0xED796785D1DF137FULL, char).Text();
+  jobSpriteNames[207] = OBFUSCATE_ARRAY("프리스트\\프리스트", 0x83EFBFBB37EDBDBDULL, char).Text();
+  jobSpriteNames[208] = OBFUSCATE_ARRAY("초보자\\초보자", 0xBF2B4B31397FF5A7ULL, char).Text();
+  jobSpriteNames[209] = OBFUSCATE_ARRAY("검사\\검사", 0xDD3913D5D7F97BE1ULL, char).Text();
+  jobSpriteNames[210] = OBFUSCATE_ARRAY("마법사\\마법사", 0x050505679903579BULL, char).Text();
+  jobSpriteNames[211] = OBFUSCATE_ARRAY("궁수\\궁수", 0x03772763F96D9DA5ULL, char).Text();
+  jobSpriteNames[212] = OBFUSCATE_ARRAY("성직자\\성직자", 0x0B7109397F6B1387ULL, char).Text();
+  jobSpriteNames[213] = OBFUSCATE_ARRAY("상인\\상인", 0x23BBD58F8B5FF5C9ULL, char).Text();
+  jobSpriteNames[214] = OBFUSCATE_ARRAY("헌터\\헌터", 0xC517FB932D95BB6DULL, char).Text();
+  jobSpriteNames[215] = OBFUSCATE_ARRAY("어세신\\어세신", 0x9949BFD527532943ULL, char).Text();
+  jobSpriteNames[216] = OBFUSCATE_ARRAY("몽크\\몽크", 0xCD8F077123FB7D6FULL, char).Text();
+  jobSpriteNames[217] = OBFUSCATE_ARRAY("세이지\\세이지", 0x13E33FA1A591AB67ULL, char).Text();
+  jobSpriteNames[218] = OBFUSCATE_ARRAY("로그\\로그", 0x17A9E5BF39AD4737ULL, char).Text();
+  jobSpriteNames[219] = OBFUSCATE_ARRAY("연금술사\\연금술사", 0x758F1D0B4F7705B9ULL, char).Text();
+  jobSpriteNames[220] = OBFUSCATE_ARRAY("바드\\바드", 0x891B232D09451965ULL, char).Text();
+  jobSpriteNames[221] = OBFUSCATE_ARRAY("무희\\무희", 0x637B959D55771F69ULL, char).Text();
+  jobSpriteNames[222] = OBFUSCATE_ARRAY("초보자\\초보자", 0xD1413DBB01CD8B51ULL, char).Text();
+  jobSpriteNames[223] = OBFUSCATE_ARRAY("워록\\워록", 0x75ADC57D87EFBD8FULL, char).Text();
+  jobSpriteNames[224] = OBFUSCATE_ARRAY("아크비숍\\아크비숍", 0x2BAD156DE3E1F9D9ULL, char).Text();
+  jobSpriteNames[225] = OBFUSCATE_ARRAY("어세신\\어세신", 0xF161095D0DE18F95ULL, char).Text();
+  jobSpriteNames[226] = OBFUSCATE_ARRAY("소서러\\소서러", 0xEDC74F6D13DF71EFULL, char).Text();
+  jobSpriteNames[227] = OBFUSCATE_ARRAY("민스트럴\\민스트럴", 0xA12DAB392545D72FULL, char).Text();
+  jobSpriteNames[228] = OBFUSCATE_ARRAY("무희\\무희", 0x6BA1C1132F033B75ULL, char).Text();
+  jobSpriteNames[229] = OBFUSCATE_ARRAY("슈라\\슈라", 0x2FEB8739E5975BD1ULL, char).Text();
+  jobSpriteNames[230] = OBFUSCATE_ARRAY("제네릭\\제네릭", 0x33133B977BCD03CDULL, char).Text();
+  jobSpriteNames[232] = OBFUSCATE_ARRAY("로그\\로그", 0x6FE153231D879777ULL, char).Text();
+  jobSpriteNames[233] = OBFUSCATE_ARRAY("초보자\\초보자", 0x39A39F87DD5F535BULL, char).Text();
+  jobSpriteNames[234] = OBFUSCATE_ARRAY("검사\\검사", 0xEF6D1D893F2B2DC5ULL, char).Text();
+  jobSpriteNames[235] = OBFUSCATE_ARRAY("마법사\\마법사", 0x234977DDB54BC71DULL, char).Text();
+  jobSpriteNames[236] = OBFUSCATE_ARRAY("궁수\\궁수", 0xE52DF30DCBAF7125ULL, char).Text();
+  jobSpriteNames[237] = OBFUSCATE_ARRAY("성직자\\성직자", 0xCFF3899D95AF355FULL, char).Text();
+  jobSpriteNames[238] = OBFUSCATE_ARRAY("상인\\상인", 0x9171997D6963C9F7ULL, char).Text();
+  jobSpriteNames[239] = OBFUSCATE_ARRAY("도둑\\도둑", 0x4F99DF03C3EF31B7ULL, char).Text();
+  jobSpriteNames[231] = OBFUSCATE_ARRAY("도둑\\도둑", 0x8D1D0FF1AF2B13F7ULL, char).Text();
+  jobSpriteNames[51] = OBFUSCATE_ARRAY("초보자\\초보자", 0xB39FA7917BCFBB8DULL, char).Text();
+  jobSpriteNames[52] = OBFUSCATE_ARRAY("검사\\검사", 0x2DCB7567394DC1ABULL, char).Text();
+  jobSpriteNames[53] = OBFUSCATE_ARRAY("마법사\\마법사", 0x4F637DC51307B759ULL, char).Text();
+  jobSpriteNames[54] = OBFUSCATE_ARRAY("궁수\\궁수", 0x452FEF0D7FC95565ULL, char).Text();
+  jobSpriteNames[55] = OBFUSCATE_ARRAY("성직자\\성직자", 0x9FED7DA189490D5DULL, char).Text();
+  jobSpriteNames[56] = OBFUSCATE_ARRAY("상인\\상인", 0x839B27DF8F5967B3ULL, char).Text();
+  jobSpriteNames[57] = OBFUSCATE_ARRAY("도둑\\도둑", 0xF3CB6F7711A71B6DULL, char).Text();
+  jobSpriteNames[58] = OBFUSCATE_ARRAY("기사\\기사", 0x2D51E3B7236175EDULL, char).Text();
+  jobSpriteNames[59] = OBFUSCATE_ARRAY("프리스트\\프리스트", 0x0F41EBBDA32D1B17ULL, char).Text();
+  jobSpriteNames[60] = OBFUSCATE_ARRAY("위저드\\위저드", 0xFBD599E117C547C1ULL, char).Text();
+  jobSpriteNames[61] = OBFUSCATE_ARRAY("제철공\\제철공", 0x176F138D5DD7F365ULL, char).Text();
+  jobSpriteNames[62] = OBFUSCATE_ARRAY("헌터\\헌터", 0x793F370985ED674FULL, char).Text();
+  jobSpriteNames[63] = OBFUSCATE_ARRAY("어세신\\어세신", 0xE55723712993051DULL, char).Text();
+  jobSpriteNames[64] = OBFUSCATE_ARRAY("페코페코_기사\\페코페코_기사", 0x7115D9F973F913C9ULL, char).Text();
+  jobSpriteNames[65] = OBFUSCATE_ARRAY("크루세이더\\크루세이더", 0xCB1D253B7FE1F563ULL, char).Text();
+  jobSpriteNames[66] = OBFUSCATE_ARRAY("몽크\\몽크", 0x7941D76335CFA14FULL, char).Text();
+  jobSpriteNames[67] = OBFUSCATE_ARRAY("세이지\\세이지", 0x7321C3814F8799E1ULL, char).Text();
+  jobSpriteNames[68] = OBFUSCATE_ARRAY("로그\\로그", 0x7DE349D717D7F123ULL, char).Text();
+  jobSpriteNames[69] = OBFUSCATE_ARRAY("연금술사\\연금술사", 0x0F15B16B5BAFD57FULL, char).Text();
+  jobSpriteNames[70] = OBFUSCATE_ARRAY("바드\\바드", 0x9B5B959B954D9333ULL, char).Text();
+  jobSpriteNames[71] = OBFUSCATE_ARRAY("무희\\무희", 0x17FFC98B398FAF61ULL, char).Text();
+  jobSpriteNames[72] = OBFUSCATE_ARRAY("신페코크루세이더\\신페코크루세이더", 0x078143534999254DULL, char).Text();
+  jobSpriteNames[73] = OBFUSCATE_ARRAY("초보자\\초보자", 0xAFA5617F178B6185ULL, char).Text();
+  jobSpriteNames[74] = OBFUSCATE_ARRAY("검사\\검사", 0xE50B2935073DD3E9ULL, char).Text();
+  jobSpriteNames[75] = OBFUSCATE_ARRAY("마법사\\마법사", 0x3F5315DFE32B4FAFULL, char).Text();
+  jobSpriteNames[76] = OBFUSCATE_ARRAY("궁수\\궁수", 0x33832D4D3FDFBDBFULL, char).Text();
+  jobSpriteNames[77] = OBFUSCATE_ARRAY("성직자\\성직자", 0x7D750DADBDE9C3F1ULL, char).Text();
+  jobSpriteNames[78] = OBFUSCATE_ARRAY("상인\\상인", 0xED5143E7C1B39315ULL, char).Text();
+  jobSpriteNames[79] = OBFUSCATE_ARRAY("도둑\\도둑", 0xFF7D83CB791339D9ULL, char).Text();
+  jobSpriteNames[80] = OBFUSCATE_ARRAY("기사\\기사", 0x31956551B311FD95ULL, char).Text();
+  jobSpriteNames[81] = OBFUSCATE_ARRAY("프리스트\\프리스트", 0x393D916561BDC391ULL, char).Text();
+  jobSpriteNames[82] = OBFUSCATE_ARRAY("위저드\\위저드", 0x955D4DF94DE9BB07ULL, char).Text();
+  jobSpriteNames[83] = OBFUSCATE_ARRAY("제철공\\제철공", 0x8741152D8FB34B4FULL, char).Text();
+  jobSpriteNames[84] = OBFUSCATE_ARRAY("헌터\\헌터", 0xB739073FE921AD6FULL, char).Text();
+  jobSpriteNames[85] = OBFUSCATE_ARRAY("어세신\\어세신", 0xC399B7091589B50BULL, char).Text();
+  jobSpriteNames[86] = OBFUSCATE_ARRAY("페코페코_기사\\페코페코_기사", 0x7FC1015DFFCF6D19ULL, char).Text();
+  jobSpriteNames[87] = OBFUSCATE_ARRAY("크루세이더\\크루세이더", 0x0753A7E1EFA9E139ULL, char).Text();
+  jobSpriteNames[88] = OBFUSCATE_ARRAY("몽크\\몽크", 0x7FCD77F9C7CBD14DULL, char).Text();
+  jobSpriteNames[89] = OBFUSCATE_ARRAY("세이지\\세이지", 0xCB3FBD4183DB8323ULL, char).Text();
+  jobSpriteNames[90] = OBFUSCATE_ARRAY("로그\\로그", 0x3B915119EFD523EFULL, char).Text();
+  jobSpriteNames[91] = OBFUSCATE_ARRAY("연금술사\\연금술사", 0x5B8F49AF09390D1BULL, char).Text();
+  jobSpriteNames[92] = OBFUSCATE_ARRAY("바드\\바드", 0x3F557BE333F95F6DULL, char).Text();
+  jobSpriteNames[93] = OBFUSCATE_ARRAY("무희\\무희", 0x474DC581D5E98357ULL, char).Text();
+  jobSpriteNames[94] = OBFUSCATE_ARRAY("구페코크루세이더\\구페코크루세이더", 0x01FF9313695DD9DFULL, char).Text();
+  jobSpriteNames[95] = OBFUSCATE_ARRAY("초보자\\초보자", 0x1BF915E1F37DFDFDULL, char).Text();
+  jobSpriteNames[96] = OBFUSCATE_ARRAY("태권소년\\태권소년", 0x49C3759B77DBD3C1ULL, char).Text();
+  jobSpriteNames[97] = OBFUSCATE_ARRAY("권성\\권성", 0x6DED3DD1CF75AD9BULL, char).Text();
+  jobSpriteNames[98] = OBFUSCATE_ARRAY("권성\\권성", 0x91E147EBBD47C39FULL, char).Text();
+  jobSpriteNames[99] = OBFUSCATE_ARRAY("소울링커\\소울링커", 0xD1538513DF975701ULL, char).Text();
+  jobSpriteNames[100] = OBFUSCATE_ARRAY("성직자\\성직자", 0xA1A55B4D1597EDD3ULL, char).Text();
+  jobSpriteNames[101] = OBFUSCATE_ARRAY("기사\\기사", 0x4F1791FB1503C713ULL, char).Text();
+  jobSpriteNames[102] = OBFUSCATE_ARRAY("세이지\\세이지", 0x7D993F650D2785FFULL, char).Text();
+  jobSpriteNames[104] = OBFUSCATE_ARRAY("룬나이트\\룬나이트", 0x61FF87ED7BF39BE1ULL, char).Text();
+  jobSpriteNames[110] = OBFUSCATE_ARRAY("룬나이트\\룬나이트", 0x151F77EBEBBB2147ULL, char).Text();
+  jobSpriteNames[130] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x2D394DBD0F332733ULL, char).Text();
+  jobSpriteNames[131] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x69D345DB950F336DULL, char).Text();
+  jobSpriteNames[159] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0xC7912587FFF31B71ULL, char).Text();
+  jobSpriteNames[138] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x2D3B15774149D5DDULL, char).Text();
+  jobSpriteNames[139] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x9B17C9EFDBB39F2FULL, char).Text();
+  jobSpriteNames[140] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x0BEB63A5C905B3A7ULL, char).Text();
+  jobSpriteNames[141] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x8B3FEB5B8BD5C3C3ULL, char).Text();
+  jobSpriteNames[142] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x8F1B5BFD5F6175B5ULL, char).Text();
+  jobSpriteNames[143] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x078333BB9725B7C9ULL, char).Text();
+  jobSpriteNames[144] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0xF5657D1F3DE5CDC7ULL, char).Text();
+  jobSpriteNames[145] = OBFUSCATE_ARRAY("페코페코_룬나이트\\페코페코_룬나이트", 0x69FD1D9733D3CFC1ULL, char).Text();
+  jobSpriteNames[107] = OBFUSCATE_ARRAY("아크비숍\\아크비숍", 0xF7530137154D8FE5ULL, char).Text();
+  jobSpriteNames[113] = OBFUSCATE_ARRAY("아크비숍\\아크비숍", 0x8B65CD61012B5931ULL, char).Text();
+  jobSpriteNames[105] = OBFUSCATE_ARRAY("워록\\워록", 0x17359BF953C367B3ULL, char).Text();
+  jobSpriteNames[111] = OBFUSCATE_ARRAY("워록\\워록", 0x2FF3C5036D070127ULL, char).Text();
+  jobSpriteNames[108] = OBFUSCATE_ARRAY("미케닉\\미케닉", 0x93E7A3A1F587CDC5ULL, char).Text();
+  jobSpriteNames[114] = OBFUSCATE_ARRAY("미케닉\\미케닉", 0xC52FB5FBB94FF917ULL, char).Text();
+  jobSpriteNames[136] = OBFUSCATE_ARRAY("마도기어\\마도기어", 0x812BE72BCD5707B7ULL, char).Text();
+  jobSpriteNames[137] = OBFUSCATE_ARRAY("마도기어\\마도기어", 0x59278F63D79F3DA1ULL, char).Text();
+  jobSpriteNames[162] = OBFUSCATE_ARRAY("마도기어\\마도기어", 0x1D6D75EDE7CD311FULL, char).Text();
+  jobSpriteNames[106] = OBFUSCATE_ARRAY("레인져\\레인져", 0x3375B1C7DBB5FD55ULL, char).Text();
+  jobSpriteNames[112] = OBFUSCATE_ARRAY("레인져\\레인져", 0x0F0F8B6B8F9D19D1ULL, char).Text();
+  jobSpriteNames[134] = OBFUSCATE_ARRAY("레인져늑대\\레인져늑대", 0xD98F03A52D35636DULL, char).Text();
+  jobSpriteNames[135] = OBFUSCATE_ARRAY("레인져늑대\\레인져늑대", 0x31D7C1EDA345E36DULL, char).Text();
+  jobSpriteNames[161] = OBFUSCATE_ARRAY("레인져늑대\\레인져늑대", 0xD3755DD95F47A909ULL, char).Text();
+  jobSpriteNames[109] = OBFUSCATE_ARRAY("길로틴크로스\\길로틴크로스", 0x490FFB43A12F0DB9ULL, char).Text();
+  jobSpriteNames[115] = OBFUSCATE_ARRAY("길로틴크로스\\길로틴크로스", 0x3FAF85D995034FD7ULL, char).Text();
+  jobSpriteNames[116] = OBFUSCATE_ARRAY("로얄가드\\로얄가드", 0x73D1674B61DF7B0BULL, char).Text();
+  jobSpriteNames[123] = OBFUSCATE_ARRAY("로얄가드\\로얄가드", 0x91651D81F559F971ULL, char).Text();
+  jobSpriteNames[132] = OBFUSCATE_ARRAY("신페코로얄가드\\신페코로얄가드", 0x072D2D872D259D5BULL, char).Text();
+  jobSpriteNames[133] = OBFUSCATE_ARRAY("신페코로얄가드\\신페코로얄가드", 0x875FCDF1E7A1795FULL, char).Text();
+  jobSpriteNames[160] = OBFUSCATE_ARRAY("신페코로얄가드\\신페코로얄가드", 0xB96B77B7255F8569ULL, char).Text();
+  jobSpriteNames[120] = OBFUSCATE_ARRAY("슈라\\슈라", 0x9BE3EF737387AD79ULL, char).Text();
+  jobSpriteNames[127] = OBFUSCATE_ARRAY("슈라\\슈라", 0x4755C1355575FD37ULL, char).Text();
+  jobSpriteNames[117] = OBFUSCATE_ARRAY("소서러\\소서러", 0x11CB35636377DD07ULL, char).Text();
+  jobSpriteNames[124] = OBFUSCATE_ARRAY("소서러\\소서러", 0x79DF094DD9616575ULL, char).Text();
+  jobSpriteNames[122] = OBFUSCATE_ARRAY("로그\\로그", 0x9D8F2D37BFFD61B7ULL, char).Text();
+  jobSpriteNames[129] = OBFUSCATE_ARRAY("로그\\로그", 0x5DAD2D25D9259B93ULL, char).Text();
+  jobSpriteNames[121] = OBFUSCATE_ARRAY("제네릭\\제네릭", 0x1F1D51274373C1FDULL, char).Text();
+  jobSpriteNames[128] = OBFUSCATE_ARRAY("제네릭\\제네릭", 0x3D371F5B0F7F9327ULL, char).Text();
+  jobSpriteNames[119] = OBFUSCATE_ARRAY("원더러\\원더러", 0x6BF729E30729CF29ULL, char).Text();
+  jobSpriteNames[126] = OBFUSCATE_ARRAY("원더러\\원더러", 0xC5995F4B9FE96B89ULL, char).Text();
+  jobSpriteNames[118] = OBFUSCATE_ARRAY("민스트럴\\민스트럴", 0x610F7DD1EFC1C91BULL, char).Text();
+  jobSpriteNames[125] = OBFUSCATE_ARRAY("민스트럴\\민스트럴", 0x5F93A1C3A7AD7537ULL, char).Text();
+  jobSpriteNames[146] = OBFUSCATE_ARRAY("룬나이트\\룬나이트", 0x097389157345A787ULL, char).Text();
+  jobSpriteNames[147] = OBFUSCATE_ARRAY("워록\\워록", 0x732B390D63FD47D7ULL, char).Text();
+  jobSpriteNames[148] = OBFUSCATE_ARRAY("레인져\\레인져", 0xB7A76BF9CD41F99FULL, char).Text();
+  jobSpriteNames[149] = OBFUSCATE_ARRAY("아크비숍\\아크비숍", 0xE3FB23537D2785BFULL, char).Text();
+  jobSpriteNames[150] = OBFUSCATE_ARRAY("미케닉\\미케닉", 0x1FDB81175D1557E3ULL, char).Text();
+  jobSpriteNames[151] = OBFUSCATE_ARRAY("길로틴크로스\\길로틴크로스", 0xB3CF9BEB7963DB89ULL, char).Text();
+  jobSpriteNames[152] = OBFUSCATE_ARRAY("로얄가드\\로얄가드", 0x8BBF792B47E72173ULL, char).Text();
+  jobSpriteNames[153] = OBFUSCATE_ARRAY("소서러\\소서러", 0xDD69EDFFA18F537DULL, char).Text();
+  jobSpriteNames[154] = OBFUSCATE_ARRAY("민스트럴\\민스트럴", 0x71A509DB43792991ULL, char).Text();
+  jobSpriteNames[155] = OBFUSCATE_ARRAY("원더러\\원더러", 0xFB2BC75769E777D3ULL, char).Text();
+  jobSpriteNames[156] = OBFUSCATE_ARRAY("슈라\\슈라", 0x038535BB092533B7ULL, char).Text();
+  jobSpriteNames[157] = OBFUSCATE_ARRAY("제네릭\\제네릭", 0x9B9D51AD3515F779ULL, char).Text();
+  jobSpriteNames[158] = OBFUSCATE_ARRAY("로그\\로그", 0xB5D7B5AF4FEDFF57ULL, char).Text();
+  jobSpriteNames[240] = OBFUSCATE_ARRAY("초보자\\초보자", 0x67DD5BAB1919D9D1ULL, char).Text();
+  {
+    jobSpriteNames[241] = OBFUSCATE_ARRAY_TEXT("초보자\\초보자", 0xB5F3F779237315F3ULL, char);
+  }
+  jobSpriteNames[242] = PoringSuperNovice2SpriteName().Text();
+  jobSpriteNames[243] = PoringSuperNovice2BabySpriteName().Text();
+  jobSpriteNames[244] = SheepPriestBabySpriteName().Text();
+  jobSpriteNames[245] = FoxWizardBabySpriteName().Text();
+  jobSpriteNames[246] = PigBlacksmithBabySpriteName().Text();
+  jobSpriteNames[247] = PigMechanicSpriteName().Text();
+  jobSpriteNames[255] = PigMechanicBabySpriteName().Text();
+  jobSpriteNames[248] = OstrichRangerSpriteName().Text();
+  jobSpriteNames[256] = OstrichRangerBabySpriteName().Text();
+  jobSpriteNames[249] = LionKnightSpriteName().Text();
+  jobSpriteNames[257] = LionKnightBabySpriteName().Text();
+  jobSpriteNames[250] = LionKnightHighSpriteName().Text();
+  jobSpriteNames[251] = LionRoyalGuardSpriteName().Text();
+  jobSpriteNames[258] = LionRoyalGuardBabySpriteName().Text();
+  jobSpriteNames[252] = LionRuneKnightSpriteName().Text();
+  jobSpriteNames[259] = LionRuneKnightBabySpriteName().Text();
+  jobSpriteNames[253] = LionCrusaderSpriteName().Text();
+  jobSpriteNames[260] = LionCrusaderBabySpriteName().Text();
+  jobSpriteNames[254] = LionCrusaderHighSpriteName().Text();
+  jobSpriteNames[261] = KagerouSpriteName().Text();
+  jobSpriteNames[262] = OboroSpriteName().Text();
+  jobSpriteNames[263] = FrogKagerouSpriteName().Text();
+  jobSpriteNames[264] = FrogOboroSpriteName().Text();
+  jobSpriteNames[265] = RebellionSpriteName().Text();
+  jobSpriteNames[268] = DoramSummonerSpriteName().Text();
+  jobSpriteNames[269] = DoramCartSummonerSpriteName().Text();
+  jobSpriteNames[270] = DoramSummonerBabySpriteName().Text();
+  jobSpriteNames[271] = DoramCartSummonerBabySpriteName().Text();
+  jobSpriteNames[272] = NinjaBabySpriteName().Text();
+  jobSpriteNames[280] = FrogNinjaBabySpriteName().Text();
+  jobSpriteNames[273] = KagerouBabySpriteName().Text();
+  jobSpriteNames[274] = OboroBabySpriteName().Text();
+  jobSpriteNames[281] = FrogKagerouBabySpriteName().Text();
+  jobSpriteNames[282] = FrogOboroBabySpriteName().Text();
+  jobSpriteNames[275] = TaekwonBabySpriteName().Text();
+  jobSpriteNames[283] = PoringTaekwonBabySpriteName().Text();
+  jobSpriteNames[276] = StarGladiatorBabySpriteName().Text();
+  jobSpriteNames[288] = StarGladiator2BabySpriteName().Text();
+  jobSpriteNames[284] = PoringStarGladiatorBabySpriteName().Text();
+  jobSpriteNames[277] = SoulLinkerBabySpriteName().Text();
+  jobSpriteNames[285] = FrogSoulLinkerBabySpriteName().Text();
+  jobSpriteNames[278] = OBFUSCATE_ARRAY("건너\\건너", 0x0789EBC9F5C1C59FULL, char).Text();
+  jobSpriteNames[286] = OBFUSCATE_ARRAY("건너\\건너", 0x451FD72783630709ULL, char).Text();
+  jobSpriteNames[279] = OBFUSCATE_ARRAY("rebellion\\rebellion", 0x3B6D9BFD27A7C7F7ULL, char).Text();
+  jobSpriteNames[287] = OBFUSCATE_ARRAY("rebellion\\rebellion", 0xA15B555BE9CD2B81ULL, char).Text();
+  jobSpriteNames[289] = OBFUSCATE_ARRAY("성제\\성제", 0x73C32959FDFFA51BULL, char).Text();
+  jobSpriteNames[290] = OBFUSCATE_ARRAY("소울리퍼\\소울리퍼", 0xB3F1A10745C1F105ULL, char).Text();
+  jobSpriteNames[291] = OBFUSCATE_ARRAY("성제\\성제", 0xD9115915B1919533ULL, char).Text();
+  jobSpriteNames[292] = OBFUSCATE_ARRAY("소울리퍼\\소울리퍼", 0x7959FFBF652D07BFULL, char).Text();
+  jobSpriteNames[293] = OBFUSCATE_ARRAY("성제\\성제", 0x99157F159BB99BD9ULL, char).Text();
+  jobSpriteNames[294] = OBFUSCATE_ARRAY("성제\\성제", 0x31E3CF9D358D8705ULL, char).Text();
+  jobSpriteNames[295] = OBFUSCATE_ARRAY("성제\\성제", 0xA55B7BEF3D7377E3ULL, char).Text();
+  jobSpriteNames[296] = OBFUSCATE_ARRAY("소울리퍼\\소울리퍼", 0xF5496753BDE7C5BDULL, char).Text();
+  jobSpriteNames[297] = OBFUSCATE_ARRAY("성제\\성제", 0x79A58B0F2173CF49ULL, char).Text();
+  jobSpriteNames[298] = OBFUSCATE_ARRAY("소울리퍼\\소울리퍼", 0x6B3917C939150B9BULL, char).Text();
+  jobSpriteNames[307] = OBFUSCATE_ARRAY("WINDHAWK\\WINDHAWK", 0x795787B7779D19DBULL, char).Text();
+  jobSpriteNames[328] = OBFUSCATE_ARRAY("WINDHAWK\\WOLF_WINDHAWK", 0xF9B1EF9F7961EFF5ULL, char).Text();
+  jobSpriteNames[320] = OBFUSCATE_ARRAY("WINDHAWK\\WINDHAWK_RIDING", 0x29AB0B59651BDFD5ULL, char).Text();
+  jobSpriteNames[313] = OBFUSCATE_ARRAY("TROUBADOUR\\TROUBADOUR", 0xD97DC927AFE911F1ULL, char).Text();
+  jobSpriteNames[326] = OBFUSCATE_ARRAY("TROUBADOUR\\TROUBADOUR_RIDING", 0x07A7D947CF7323BFULL, char).Text();
+  jobSpriteNames[314] = OBFUSCATE_ARRAY("TROUVERE\\TROUVERE", 0x47B7BF55EB471557ULL, char).Text();
+  jobSpriteNames[327] = OBFUSCATE_ARRAY("TROUVERE\\TROUVERE_RIDING", 0x8BA52B970DD531ADULL, char).Text();
+  jobSpriteNames[305] = OBFUSCATE_ARRAY("ARCH_MAGE\\ARCH_MAGE", 0x2F2103792383718BULL, char).Text();
+  jobSpriteNames[318] = OBFUSCATE_ARRAY("ARCH_MAGE\\ARCH_MAGE_RIDING", 0xCFB9671DEF4BD9E7ULL, char).Text();
+  jobSpriteNames[311] = OBFUSCATE_ARRAY("ELEMETAL_MASTER\\ELEMETAL_MASTER", 0x4349ADE96FEB27E5ULL, char).Text();
+  jobSpriteNames[324] = OBFUSCATE_ARRAY("ELEMETAL_MASTER\\ELEMETAL_MASTER_RIDING", 0x999F5191852D2F6BULL, char).Text();
+  jobSpriteNames[306] = OBFUSCATE_ARRAY("CARDINAL\\CARDINAL", 0x35F59F6F3DD1C965ULL, char).Text();
+  jobSpriteNames[319] = OBFUSCATE_ARRAY("CARDINAL\\CARDINAL_RIDING", 0xC1FD95811D1F4FA1ULL, char).Text();
+  jobSpriteNames[312] = OBFUSCATE_ARRAY("INQUISITOR\\INQUISITOR", 0xBF0F412941076FADULL, char).Text();
+  jobSpriteNames[325] = OBFUSCATE_ARRAY("INQUISITOR\\INQUISITOR_RIDING", 0xD7BBEB2DDB295D11ULL, char).Text();
+  jobSpriteNames[309] = OBFUSCATE_ARRAY("BIOLO\\BIOLO", 0xB59BADC5B365617DULL, char).Text();
+  jobSpriteNames[322] = OBFUSCATE_ARRAY("BIOLO_RIDING\\BIOLO_RIDING", 0x8DFF0B4B67D9FDE1ULL, char).Text();
+  jobSpriteNames[303] = OBFUSCATE_ARRAY("MEISTER\\MEISTER", 0x91E7A7DFA58F9B6BULL, char).Text();
+  jobSpriteNames[316] = OBFUSCATE_ARRAY("MEISTER_RIDING\\MEISTER_RIDING", 0x77D925073D6F19B9ULL, char).Text();
+  jobSpriteNames[329] = OBFUSCATE_ARRAY("MEISTER_MADOGEAR\\MEISTER_MADOGEAR1", 0xAFF9332FD397533FULL, char).Text();
+  jobSpriteNames[304] = OBFUSCATE_ARRAY("SHADOW_CROSS\\SHADOW_CROSS", 0xA1DFCDAD555BB16DULL, char).Text();
+  jobSpriteNames[317] = OBFUSCATE_ARRAY("SHADOW_CROSS\\SHADOW_CROSS_RIDING", 0x7DC10333F96DE3E7ULL, char).Text();
+  jobSpriteNames[310] = OBFUSCATE_ARRAY("ABYSS_CHASER\\ABYSS_CHASER", 0x194F8339AF753FADULL, char).Text();
+  jobSpriteNames[323] = OBFUSCATE_ARRAY("ABYSS_CHASER\\ABYSS_CHASER_RIDING", 0x51372B6F4BA14B23ULL, char).Text();
+  jobSpriteNames[302] = OBFUSCATE_ARRAY("DRAGON_KNIGHT\\DRAGON_KNIGHT", 0xE9FBAB53D5A1BB17ULL, char).Text();
+  jobSpriteNames[315] = OBFUSCATE_ARRAY("DRAGON_KNIGHT_RIDING\\DRAGON_KNIGHT_RIDING", 0x1F79132B518FD389ULL, char).Text();
+  jobSpriteNames[330] = OBFUSCATE_ARRAY("DRAGON_KNIGHT_CHICKEN\\DRAGON_KNIGHT_CHICKEN", 0xB70319D3A78D39CDULL, char).Text();
+  jobSpriteNames[308] = OBFUSCATE_ARRAY("IMPERIAL_GUARD\\IMPERIAL_GUARD", 0xA5C5D1A3B9457B53ULL, char).Text();
+  jobSpriteNames[321] = OBFUSCATE_ARRAY("IMPERIAL_GUARD_RIDING\\IMPERIAL_GUARD_RIDING", 0x8F61434F0F79DDD7ULL, char).Text();
+  jobSpriteNames[JT_IMPERIAL_GUARD_CHICKEN_SPRITE] = OBFUSCATE_ARRAY("IMPERIAL_GUARD_CHICKEN\\IMPERIAL_GUARD_CHICKEN", 0x4B670715D543C1C3ULL, char).Text();
+  jobSpriteNames[352] = OBFUSCATE_ARRAY("SKY_EMPEROR\\SKY_EMPEROR", 0x61F59D5D41E76519ULL, char).Text();
+  jobSpriteNames[366] = OBFUSCATE_ARRAY("SKY_EMPEROR\\SKY_EMPEROR", 0x4B1D078937DB892BULL, char).Text();
+  jobSpriteNames[359] = OBFUSCATE_ARRAY("SKY_EMPEROR\\SKY_EMPEROR_RIDING", 0x7155E5EF0DFB0D03ULL, char).Text();
+  jobSpriteNames[353] = OBFUSCATE_ARRAY("SOUL_ASCETIC\\SOUL_ASCETIC", 0xD51953E763B94747ULL, char).Text();
+  jobSpriteNames[360] = OBFUSCATE_ARRAY("SOUL_ASCETIC\\SOUL_ASCETIC_RIDING", 0x17FB0F6BFF3BE93FULL, char).Text();
+  jobSpriteNames[354] = OBFUSCATE_ARRAY("SHINKIRO\\SHINKIRO", 0x91DF1F5D3B014D45ULL, char).Text();
+  jobSpriteNames[361] = OBFUSCATE_ARRAY("SHINKIRO\\SHINKIRO_RIDING", 0x2529F16B0375530DULL, char).Text();
+  jobSpriteNames[355] = OBFUSCATE_ARRAY("SHIRANUI\\SHIRANUI", 0x2F371DDDADDD53CFULL, char).Text();
+  jobSpriteNames[362] = OBFUSCATE_ARRAY("SHIRANUI\\SHIRANUI_RIDING", 0x0D7FA94DD32361A9ULL, char).Text();
+  jobSpriteNames[356] = NightWatchBodyPath2().Text();
+  jobSpriteNames[363] = NightWatchRidingBodyPath2().Text();
+  jobSpriteNames[357] = HyperNoviceBodyPath2().Text();
+  jobSpriteNames[364] = HyperNoviceRidingBodyPath2().Text();
+  jobSpriteNames[358] = SpiritHandlerBodyPath2().Text();
+  jobSpriteNames[365] = SpiritHandlerRidingBodyPath2().Text();
+  jobSpriteNames[401] = DruidBodyPath3().Text();
+  jobSpriteNames[402] = DruidBodyPath4().Text();
+  jobSpriteNames[403] = KarnosBodyPath3().Text();
+  jobSpriteNames[404] = KarnosBodyPath4().Text();
+  jobSpriteNames[405] = AliteaBodyPath2().Text();
 }

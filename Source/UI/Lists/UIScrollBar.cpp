@@ -11,6 +11,7 @@
 #include "UI/Window/UIWindowMgr.h"
 #include "UI/Lists/UIScrollBar.h"
 #include "UI/Lists/UIScrollBarVariants.h"
+#include "UI/Lists/ScrollBarState.h"
 #include "Contents/Items/ItemDescription.h"
 #include "Resource/Bitmap/TextureNames.h"
 #include "UI/Buttons/UIButton.h"
@@ -66,8 +67,8 @@ UIListBoxTitle::UIListBoxTitle() {
 UIScrollBar::UIScrollBar() : UIWindow(0), arrowLength(13) {
   this->maximum = 0;
   this->position = 0;
-  this->vertical = 1;
-  this->state = 0;
+  this->vertical = SCROLLBAR_VERTICAL;
+  this->state = SCROLLBAR_STATE_NORMAL;
   this->pressX = 0;
   this->pressY = 0;
   this->dragAmount = 0;
@@ -109,12 +110,12 @@ void UIScrollBar::Resize(int width, int height) {
   this->Invalidate();
 
   switch (this->vertical) {
-  case 0:
+  case SCROLLBAR_HORIZONTAL:
     height = this->thickness;
     UIWindow::Resize(width, height);
     this->OnSize(width, height);
     break;
-  case 1:
+  case SCROLLBAR_VERTICAL:
     width = this->thickness;
     break;
   }
@@ -137,10 +138,10 @@ bool UIScrollBar::IsTransmitMouseInput() {
 int UIScrollBar::ThumbLength() {
   int length = this->geometry.height;
   switch (this->vertical) {
-  case 0:
+  case SCROLLBAR_HORIZONTAL:
     length = this->geometry.width;
     break;
-  case 1:
+  case SCROLLBAR_VERTICAL:
     length = this->geometry.height;
     break;
   }
@@ -168,10 +169,10 @@ int UIScrollBar::Position() {
 int UIScrollBar::Travel() {
   int length = this->geometry.height;
   switch (this->vertical) {
-  case 0:
+  case SCROLLBAR_HORIZONTAL:
     length = this->geometry.width;
     break;
-  case 1:
+  case SCROLLBAR_VERTICAL:
     length = this->geometry.height;
     break;
   }
@@ -204,7 +205,7 @@ int UIScrollBar::Part(int x, int y) {
   }
 
   switch (this->vertical) {
-  case 0:
+  case SCROLLBAR_HORIZONTAL:
     if (x < this->arrowLength) {
       return 0;
     }
@@ -218,7 +219,7 @@ int UIScrollBar::Part(int x, int y) {
       return 3;
     }
     return 4;
-  case 1:
+  case SCROLLBAR_VERTICAL:
     if (y < this->arrowLength) {
       return 0;
     }
@@ -252,7 +253,7 @@ void UIScrollBar::OnLBtnDown(int x, int y) {
   this->dragAmount = 0;
 
   switch (this->vertical) {
-  case 0:
+  case SCROLLBAR_HORIZONTAL:
     switch (part) {
     case SB_UPBTN:
       this->parent->SendMsg(this, UM_SCROLLHORZ, -this->horizontalStep, 0, 0, 0);
@@ -262,7 +263,7 @@ void UIScrollBar::OnLBtnDown(int x, int y) {
       break;
     case SB_THUMB:
       g_windowMgr.SetCapture(this);
-      this->state = 6;
+      this->state = SCROLLBAR_STATE_THUMB_PRESSED;
       break;
     case SB_DNPAGE:
       this->parent->SendMsg(this, UM_SCROLLHORZPAGEDOWN, 0, 0, 0, 0);
@@ -272,7 +273,7 @@ void UIScrollBar::OnLBtnDown(int x, int y) {
       break;
     }
     break;
-  case 1:
+  case SCROLLBAR_VERTICAL:
     switch (part) {
     case SB_UPBTN:
       this->parent->SendMsg(this, UM_SCROLLVERT, -this->verticalStep, 0, 0, 0);
@@ -282,7 +283,7 @@ void UIScrollBar::OnLBtnDown(int x, int y) {
       break;
     case SB_THUMB:
       g_windowMgr.SetCapture(this);
-      this->state = 6;
+      this->state = SCROLLBAR_STATE_THUMB_PRESSED;
       break;
     case SB_DNPAGE:
       this->parent->SendMsg(this, UM_SCROLLVERTPAGEDOWN, 0, 0, 0, 0);
@@ -325,18 +326,18 @@ void UIScrollBar::OnMouseMove(int x, int y) {
 
   switch (this->Part(x, y)) {
   case SB_UPBTN:
-    this->state = 1;
+    this->state = SCROLLBAR_STATE_UP_HOVER;
     break;
   case SB_THUMB:
-    this->state = 3;
+    this->state = SCROLLBAR_STATE_THUMB_HOVER;
     break;
   case SB_NULL:
   case SB_UPPAGE:
   case SB_DNPAGE:
-    this->state = 0;
+    this->state = SCROLLBAR_STATE_NORMAL;
     break;
   case SB_DNBTN:
-    this->state = 2;
+    this->state = SCROLLBAR_STATE_DOWN_HOVER;
     break;
   default:
     break;
@@ -348,7 +349,7 @@ void UIScrollBar::OnMouseMove(int x, int y) {
 
   if (g_windowMgr.Capture() == this && this->parent) {
     switch (this->vertical) {
-    case 0: {
+    case SCROLLBAR_HORIZONTAL: {
       const int delta = (x - this->pressX) * (this->maximum + 1) / this->Travel() - this->dragAmount;
 
       if (delta != 0) {
@@ -356,7 +357,7 @@ void UIScrollBar::OnMouseMove(int x, int y) {
       }
       break;
     }
-    case 1: {
+    case SCROLLBAR_VERTICAL: {
       const int delta = (y - this->pressY) * (this->maximum + 1) / this->Travel() - this->dragAmount;
 
       if (delta != 0) {
@@ -412,10 +413,10 @@ void UIScrollBar::Paint() {
   }
 
   switch (this->vertical) {
-  case 0: {
-    if (this->state == 1) {
+  case SCROLLBAR_HORIZONTAL: {
+    if (this->state == SCROLLBAR_STATE_UP_HOVER) {
       this->DrawBitmap(1, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll1left.bmp"))), false);
-    } else if (this->state == 4) {
+    } else if (this->state == SCROLLBAR_STATE_UP_PRESSED) {
       this->DrawBitmap(1, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll1left.bmp"))), false);
     } else {
       this->DrawBitmap(1, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll1left.bmp"))), false);
@@ -429,9 +430,9 @@ void UIScrollBar::Paint() {
       this->DrawBitmap(this->geometry.width - this->arrowLength - 13, 0, middle, false);
     }
     this->FillRegion(this->geometry.width - this->arrowLength, 0, 13, this->geometry.height, 0xFFFF00FFu);
-    if (this->state == 2) {
+    if (this->state == SCROLLBAR_STATE_DOWN_HOVER) {
       this->DrawBitmap(this->geometry.width - this->arrowLength - 1, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll1right.bmp"))), true);
-    } else if (this->state == 5) {
+    } else if (this->state == SCROLLBAR_STATE_DOWN_PRESSED) {
       this->DrawBitmap(this->geometry.width - this->arrowLength - 1, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll1right.bmp"))), true);
     } else {
       this->DrawBitmap(this->geometry.width - this->arrowLength - 1, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll1right.bmp"))), true);
@@ -447,10 +448,10 @@ void UIScrollBar::Paint() {
     }
     break;
   }
-  case 1: {
-    if (this->state == 1) {
+  case SCROLLBAR_VERTICAL: {
+    if (this->state == SCROLLBAR_STATE_UP_HOVER) {
       this->DrawBitmap(0, 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll0up.bmp"))), false);
-    } else if (this->state == 4) {
+    } else if (this->state == SCROLLBAR_STATE_UP_PRESSED) {
       this->DrawBitmap(0, 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll0up.bmp"))), false);
     } else {
       this->DrawBitmap(0, 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll0up.bmp"))), false);
@@ -464,9 +465,9 @@ void UIScrollBar::Paint() {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength - 13, middle, false);
     }
     this->FillRegion(0, this->geometry.height - this->arrowLength, this->geometry.width, 13, 0xFFFF00FFu);
-    if (this->state == 2) {
+    if (this->state == SCROLLBAR_STATE_DOWN_HOVER) {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength - 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll0down.bmp"))), true);
-    } else if (this->state == 5) {
+    } else if (this->state == SCROLLBAR_STATE_DOWN_PRESSED) {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength - 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll0down.bmp"))), true);
     } else {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength - 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\scroll0down.bmp"))), true);
@@ -493,11 +494,11 @@ void UIScrollBar::Configure(int x, int y, int vertical, int length) {
   int width;
   int height;
   switch (vertical) {
-  case 0:
+  case SCROLLBAR_HORIZONTAL:
     width = length;
     height = this->thickness;
     break;
-  case 1:
+  case SCROLLBAR_VERTICAL:
     width = this->thickness;
     height = length;
     break;
@@ -728,13 +729,13 @@ void UIChatHisBox::PlaceNaviLinks(int line) {
 // FUNCTION: fn_11272
 void UIEditCtrl_Custom::DrawLabel(int x, int y, const char* text) {
   const std::uint32_t outline = this->secondColor;
-  const unsigned char bold = this->labelBold;
-  const std::uint32_t color = this->textColor;
   if (outline == 0xFFFFFFFF) {
-    this->DrawTextAt(x, y, text, 0, 0, 12, color, bold, 0);
+    this->DrawTextAt(x, y, text, 0, 0, 12, this->textColor, this->labelBold, 0);
     return;
   }
 
+  const unsigned char bold = this->labelBold;
+  const std::uint32_t color = this->textColor;
   TextContext context(*this->geometry.surface);
   context.SetFont(0, 12, bold, 0);
   context.SetColor(color);
@@ -1177,7 +1178,7 @@ void UIChatHisBox::ShiftNaviLinks() {
     bool removed = false;
     for (unsigned int index = 0; index < row->size(); ++index) {
       UINaviLinkButton* button = (*row)[index];
-      if (button->geometry.id == 438) {
+      if (button->geometry.id == ID_NAVI_LINK) {
         button->line -= half;
         if (button->line < 0) {
           removed = true;
@@ -1599,7 +1600,11 @@ int UITreeView::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::int
   case UM_CHANGE_TVITEM_TEXT:
     if (b == 0) {
       this->editNode = reinterpret_cast<UITreeNode*>(a);
-      this->edit->maximum = std::min(c, 361);
+      UIEditCtrl* edit = this->edit;
+      edit->maximum = c;
+      if (edit->maximum > 361) {
+        edit->maximum = 361;
+      }
       this->edit->SetText(this->editNode->name);
       g_windowMgr.SetFocus(this->edit);
       this->Invalidate();
@@ -1894,7 +1899,11 @@ bool UIItemTagCtrl::RemoveInvalidTag(std::list<ItemTagRecord>::iterator& entry) 
       atCursor = false;
     } else {
       remaining = remaining.substr(found + bytes);
-      absolute += (absolute == found ? 0 : found) + bytes;
+      if (absolute != found) {
+        absolute += found + bytes;
+      } else {
+        absolute += bytes;
+      }
       found = static_cast<int>(remaining.find(fitted));
       continue;
     }
@@ -1906,10 +1915,10 @@ bool UIItemTagCtrl::RemoveInvalidTag(std::list<ItemTagRecord>::iterator& entry) 
         remaining = this->taggedText.substr(0, absolute);
       }
       int end = absolute;
-      if (after.find(">") == std::string::npos) {
-        end += bytes;
-      } else {
+      if (after.find(">") != std::string::npos) {
         end += bytes + 1;
+      } else {
+        end += bytes;
       }
       remaining += this->taggedText.substr(end);
       g_serverLanguage->ReplaceInput(remaining.c_str());
@@ -1950,6 +1959,12 @@ std::string g_itemLinkTagEnd = "</ITEML>";
 std::string g_naviLinkTagBegin = "<NAVIL>";
 // GLOBAL: gl_24659
 std::string g_naviLinkTagEnd = "</NAVIL>";
+// STRING: st_16864
+static const char linkOpenTag[] = "<";
+// STRING: st_16865
+static const char linkCloseTag[] = ">";
+// STRING: st_03267
+static const char titleLinkPrefix[] = "00000T";
 
 // OFFSET: 0x00882460
 // FUNCTION: fn_11305
@@ -1961,8 +1976,8 @@ std::string UIChatHisBox::RenderItemLinks(const char* lineText, std::string& sou
   std::string remaining = source;
   std::string result = "";
   unsigned previous = 0;
-  unsigned position = 0;
   std::vector<UIItemTagButton*> buttons;
+  unsigned position = 0;
 
   for (;;) {
     std::string encoded = "";
@@ -2062,8 +2077,8 @@ std::string UIChatHisBox::RenderItemLinks(const char* lineText, std::string& sou
 // OFFSET: 0x00883460
 // FUNCTION: fn_11306
 std::string UIChatHisBox::RenderNavigationLinks(const char* text, std::string& source) {
-  if (_mbsstr(reinterpret_cast<const unsigned char*>(text), reinterpret_cast<const unsigned char*>("<")) == nullptr &&
-      _mbsstr(reinterpret_cast<const unsigned char*>(text), reinterpret_cast<const unsigned char*>(">")) == nullptr) {
+  if (_mbsstr(reinterpret_cast<const unsigned char*>(text), reinterpret_cast<const unsigned char*>(linkOpenTag)) == nullptr &&
+      _mbsstr(reinterpret_cast<const unsigned char*>(text), reinterpret_cast<const unsigned char*>(linkCloseTag)) == nullptr) {
     const std::size_t position = source.find(text);
     if (position != std::string::npos) {
       source = source.substr(position + std::strlen(text));
@@ -2095,10 +2110,10 @@ std::string UIChatHisBox::RenderNavigationLinks(const char* text, std::string& s
     NavigationLinkParser* const parser = g_navigationLinkParser;
     const std::string name = parser->FormatNavigationLink(link, false);
     std::string label("");
-    label += "<";
+    label += linkOpenTag;
     const int width = this->geometry.width / 2;
     label += this->FitTextToWidth(name, width);
-    label += ">";
+    label += linkCloseTag;
 
     std::string tail;
     const std::string line(text);
@@ -2110,7 +2125,7 @@ std::string UIChatHisBox::RenderNavigationLinks(const char* text, std::string& s
     UINaviLinkButton* button = new (std::nothrow) UINaviLinkButton();
     button->link = link;
     button->Configure(label.c_str(), 0x82F2E1, 0, 12, 0, 0);
-    if (name.size() > label.size() - 2) {
+    if (label.size() - 2 < name.size()) {
       button->SetTooltip(name.c_str());
     }
     button->m_hoverColor = 0x82F2E1;
@@ -2215,7 +2230,7 @@ void UIChatHisBox::RewrapLinkLines(std::vector<std::string>& wrapped, int mode) 
 
 // OFFSET: 0x0089DC30
 // FUNCTION: fn_11598
-void UIChatHisBox::AddItemLinkLine(const char* text, std::uint32_t& color, int& mode) {
+void UIChatHisBox::AddItemLinkLine(const char* text, std::uint32_t& color, int mode) {
   if (!_mbsstr(reinterpret_cast<const unsigned char*>(text), reinterpret_cast<const unsigned char*>(g_itemLinkTagBegin.c_str())) ||
       !_mbsstr(reinterpret_cast<const unsigned char*>(text), reinterpret_cast<const unsigned char*>(g_itemLinkTagEnd.c_str()))) {
     this->UIListBox::AddLine(text);
@@ -2224,14 +2239,14 @@ void UIChatHisBox::AddItemLinkLine(const char* text, std::uint32_t& color, int& 
 
   std::vector<std::string> wrapped;
   const std::string converted = this->Convert(text);
-  this->WrapLinkText(reinterpret_cast<int>(&mode), &wrapped, converted);
-  this->RewrapLinkLines(wrapped, reinterpret_cast<int>(&mode));
+  this->WrapLinkText(mode, &wrapped, converted);
+  this->RewrapLinkLines(wrapped, mode);
   std::string source = text;
   for (unsigned int line = 0; line < wrapped.size(); ++line) {
     wrapped[line] = this->RenderItemLinks(wrapped[line].c_str(), source);
     if (line > 0) {
       this->lineColors.push_back(color);
-      this->history.push_back(std::string());
+      this->history.push_back("");
     }
     this->UIListBox::AddLine(wrapped[line].c_str());
   }
@@ -2239,17 +2254,16 @@ void UIChatHisBox::AddItemLinkLine(const char* text, std::uint32_t& color, int& 
 
 // OFFSET: 0x0089E0F0
 // FUNCTION: fn_11599
-void UIChatHisBox::AddNavigationLinkLine(const char* text, std::uint32_t& color, int& mode) {
-  NavigationLinkParser* const parser = g_navigationLinkParser;
-  if (!parser->HasLink(text)) {
+void UIChatHisBox::AddNavigationLinkLine(const char* text, std::uint32_t& color, int mode) {
+  if (!GetNavigationLinkParser()->HasLink(text)) {
     this->UIListBox::AddLine(text);
     return;
   }
 
   std::vector<std::string> wrapped;
-  std::string display = parser->DisplayNavigationLink(text);
-  this->WrapLinkText(reinterpret_cast<int>(&mode), &wrapped, display);
-  this->RewrapLinkLines(wrapped, reinterpret_cast<int>(&mode));
+  std::string display = GetNavigationLinkParser()->DisplayNavigationLink(text);
+  this->WrapLinkText(mode, &wrapped, display);
+  this->RewrapLinkLines(wrapped, mode);
   std::string source = text;
   for (unsigned int line = 0; line < wrapped.size(); ++line) {
     wrapped[line] = this->RenderNavigationLinks(wrapped[line].c_str(), source);

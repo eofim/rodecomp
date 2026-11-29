@@ -20,7 +20,7 @@ static int ClampedRandom(int range) {
 
 // OFFSET: 0x00B67310
 // FUNCTION: fn_19065
-CHealEffect::CHealEffect() : CEffect(-1) {
+CHealEffect::CHealEffect() : CEffect(EF_NONE) {
   this->spawnTick = 0;
 }
 
@@ -293,12 +293,12 @@ void CHealEffect::UpdateParticleVertices(CParticle* particle) {
 
   particle->vertices[0].x = corner3.x;
   particle->vertices[0].y = corner3.y;
-  particle->vertices[0].z = corner3.z;
   particle->vertices[1].x = corner0.x;
+  particle->vertices[0].z = corner3.z;
   particle->vertices[1].y = corner0.y;
   particle->vertices[1].z = corner0.z;
-  particle->vertices[2].x = corner2.x;
   particle->vertices[2].y = corner2.y;
+  particle->vertices[2].x = corner2.x;
   particle->vertices[2].z = corner2.z;
   particle->vertices[3].x = corner1.x;
   particle->vertices[3].y = corner1.y;
@@ -403,7 +403,7 @@ void CHealEffect::SpawnParticles() {
       this->AddSparks(HEAL_PARTICLE_HEAL4_DOWN);
     }
     break;
-  case EF_UNK_1113:
+  case EF_HEAL_PURPLE:
     if (this->spawnTick == 0) {
       this->AddColumn(HEAL_PARTICLE_PURPLE);
     }
@@ -411,7 +411,7 @@ void CHealEffect::SpawnParticles() {
       this->AddSparks(HEAL_PARTICLE_PURPLE);
     }
     break;
-  case EF_UNK_1143:
+  case EF_HEAL_CYAN:
     if (this->spawnTick == 0) {
       this->AddColumn(HEAL_PARTICLE_CYAN);
     }
@@ -419,7 +419,7 @@ void CHealEffect::SpawnParticles() {
       this->AddSparks(HEAL_PARTICLE_CYAN);
     }
     break;
-  case EF_UNK_1144:
+  case EF_HEAL_YELLOW:
     if (this->spawnTick == 0) {
       this->AddColumn(HEAL_PARTICLE_YELLOW);
     }
@@ -583,12 +583,17 @@ void CHealEffect::ProcessCone(CParticle* particle) {
 template <bool kCacheFrames>
 static __forceinline void UpdateSparkParticle(CParticle* particle, int effectId) {
   const int cachedFrames = particle->elapsedFrames;
-  particle->angleParameter += particle->angleParameter - 5 >= 0 ? -5 : 355;
+  if constexpr (kCacheFrames) {
+    volatile int step = -5;
+    particle->angleParameter += particle->angleParameter - 5 >= 0 ? step : 355;
+  } else {
+    particle->angleParameter += particle->angleParameter - 5 >= 0 ? -5 : 355;
+  }
 
   int alpha = particle->alpha;
   if ((kCacheFrames ? cachedFrames : particle->elapsedFrames) <= 10) {
     alpha += 15;
-  } else if (effectId != 312) {
+  } else if (effectId != EF_HEAL) {
     const int segment = particle->columnIndex;
     if ((5 - segment) * 7 == (kCacheFrames ? cachedFrames : particle->elapsedFrames) ||
         36 - segment * 7 == (kCacheFrames ? cachedFrames : particle->elapsedFrames)) {

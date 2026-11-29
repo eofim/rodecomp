@@ -58,7 +58,7 @@ CMsgEffect::CMsgEffect() {
   this->render.curMotion = 0;
   this->render.flatDepth = 1;
   this->m_value = 0;
-  this->m_type = 0;
+  this->m_type = MET_JUST_ANIMATE;
   this->m_finished = 0;
   this->travelDistance = 0.0f;
   this->m_baseY = 1.0f;
@@ -118,53 +118,64 @@ static float MsgEffectElapsedFrames(CMsgEffect* effect) {
   return effect->GetElapsedFrames();
 }
 
+enum DamageDriftDirection : int {
+  DAMAGE_DRIFT_NEGATIVE_X_POSITIVE_Z = 0,
+  DAMAGE_DRIFT_NEGATIVE_X_NEGATIVE_Z = 2,
+  DAMAGE_DRIFT_POSITIVE_X_NEGATIVE_Z = 4,
+  DAMAGE_DRIFT_POSITIVE_X_POSITIVE_Z = 6,
+};
+
+enum MsgEffectRenderState : int {
+  MSGEFFECT_STATE_RED_EMOTION = 10000,
+};
+
 // INLINED
 __forceinline static float MsgEffectDriftDirection(CMsgEffect* effect) {
   float dirX = effect->m_drift.x;
   const int skinMode = g_session.m_damageSkinMode;
   if (effect->m_drift.x == 0.0f && effect->m_owner != nullptr) {
-    if (skinMode == 0) {
+    if (skinMode == DAMAGE_SKIN_DRIFT_OWNER_FACING) {
       const int angle = static_cast<int>(effect->m_owner->render.angle);
       int dir;
       if (angle >= 0 && angle < 90) {
-        dir = 0;
+        dir = DAMAGE_DRIFT_NEGATIVE_X_POSITIVE_Z;
       } else if (angle >= 90 && angle < 180) {
-        dir = 2;
+        dir = DAMAGE_DRIFT_NEGATIVE_X_NEGATIVE_Z;
       } else if (angle >= 180 && angle < 270) {
-        dir = 4;
+        dir = DAMAGE_DRIFT_POSITIVE_X_NEGATIVE_Z;
       } else {
-        dir = 6;
+        dir = DAMAGE_DRIFT_POSITIVE_X_POSITIVE_Z;
       }
       switch (dir) {
-        case 0:
+        case DAMAGE_DRIFT_NEGATIVE_X_POSITIVE_Z:
           dirX = -0.8f;
           effect->m_drift.x = -0.8f;
           effect->m_drift.z = 0.8f;
           break;
-        case 2:
+        case DAMAGE_DRIFT_NEGATIVE_X_NEGATIVE_Z:
           dirX = -0.8f;
           effect->m_drift.x = -0.8f;
           effect->m_drift.z = -0.8f;
           break;
-        case 4:
+        case DAMAGE_DRIFT_POSITIVE_X_NEGATIVE_Z:
           dirX = 0.8f;
           effect->m_drift.x = 0.8f;
           effect->m_drift.z = -0.8f;
           break;
-        case 6:
+        case DAMAGE_DRIFT_POSITIVE_X_POSITIVE_Z:
           dirX = 0.8f;
           effect->m_drift.x = 0.8f;
           effect->m_drift.z = 0.8f;
           break;
       }
     } else {
-      if (skinMode == 1) {
+      if (skinMode == DAMAGE_SKIN_DRIFT_POSITIVE_X) {
         effect->m_drift.x = 0.8f;
         effect->m_drift.z = -0.8f;
-      } else if (skinMode == 2) {
+      } else if (skinMode == DAMAGE_SKIN_DRIFT_CENTER) {
         effect->m_drift.x = 0.01f;
         effect->m_drift.z = 0.01f;
-      } else if (skinMode == 3) {
+      } else if (skinMode == DAMAGE_SKIN_DRIFT_NEGATIVE_X) {
         effect->m_drift.x = -0.8f;
         effect->m_drift.z = -0.8f;
       }
@@ -208,11 +219,11 @@ __forceinline static void MsgEffectDrift(CMsgEffect* effect, float elapsed) {
 }
 
 // INLINED
-__forceinline static void MsgEffectDriftCached(CMsgEffect* effect, float elapsed) {
+__forceinline static void MsgEffectDriftStepped(CMsgEffect* effect, float elapsed) {
   const float dirX = MsgEffectDriftDirection(effect);
-  const float dirZ = effect->m_drift.z;
-  effect->render.position.x = dirX * (elapsed / 3.0f) + effect->m_velocity.x + dirX * 3.0f;
-  effect->render.position.z = dirZ * (elapsed / 3.0f) + effect->m_velocity.z + dirZ * 3.0f;
+  const float step = elapsed / 3.0f;
+  effect->render.position.x = dirX * step + effect->m_velocity.x + dirX * 3.0f;
+  effect->render.position.z = effect->m_drift.z * step + effect->m_velocity.z + effect->m_drift.z * 3.0f;
   MsgEffectDriftHeight(effect, elapsed);
 }
 
@@ -261,7 +272,7 @@ bool CMsgEffect::OnProcess() {
     case MET_NUMBER_CRITICAL:
       elapsed = MsgEffectElapsedFrames(this);
       this->render.previousAnimation = this->render.animation;
-      MsgEffectDriftCached(this, elapsed);
+      MsgEffectDrift(this, elapsed);
       if (this->render.scale > 1.3f) {
         this->render.scale = this->m_scale - elapsed * 0.24f;
       } else if (this->render.scale < 1.3f) {
@@ -300,7 +311,7 @@ bool CMsgEffect::OnProcess() {
     case MET_NUMBER_HALF:
       elapsed = MsgEffectElapsedFrames(this);
       this->render.previousAnimation = this->render.animation;
-      MsgEffectDrift(this, elapsed);
+      MsgEffectDriftStepped(this, elapsed);
       if (this->render.scale > 1.2f) {
         this->render.scale = this->m_scale - elapsed * 0.24f;
       } else if (this->render.scale < 1.2f) {
@@ -392,7 +403,7 @@ bool CMsgEffect::OnProcess() {
     case MET_CRITICAL_EFFECT: {
       elapsed = MsgEffectElapsedFrames(this);
       this->render.previousAnimation = this->render.animation;
-      MsgEffectDrift(this, elapsed);
+      MsgEffectDriftStepped(this, elapsed);
       if (this->render.scale > 1.0f) {
         this->render.scale = this->m_scale - elapsed * 0.24f * 0.6f;
       } else if (this->render.scale < 1.0f) {
@@ -410,14 +421,14 @@ bool CMsgEffect::OnProcess() {
       return true;
     }
 
-    case 0x1C:
-    case 0x1D:
-    case 0x1E:
+    case MET_UNKNOWN_28:
+    case MET_UNKNOWN_29:
+    case MET_UNKNOWN_30:
     case MET_SHIELD_EFFECT:
     case MET_COSTUME_BODY_EFFECT:
-    case 0x22:
-    case 0x23:
-    case 0x24: {
+    case MET_QUEST_MARKER_6:
+    case MET_QUEST_MARKER_7:
+    case MET_QUEST_MARKER_10: {
       CActRes* action = this->GetActRes();
       elapsed = MsgEffectElapsedFrames(this);
       const int frames = static_cast<int>(action->FrameCount(this->render.previousAnimation));
@@ -440,7 +451,7 @@ bool CMsgEffect::OnProcess() {
       }
       const float motion = elapsed / this->render.speed;
       this->render.curMotion = static_cast<int>(motion) % frames;
-      if (this->m_type == MET_EMOTION && this->render.state == 10000) {
+      if (this->m_type == MET_EMOTION && this->render.state == MSGEFFECT_STATE_RED_EMOTION) {
         this->render.curMotion = 15;
         const ActionFrame& frame = action->Frame(this->render.previousAnimation, 15);
         const_cast<SpriteFrameCell&>(frame.cells[0]).mirrored = 0;
@@ -591,7 +602,7 @@ bool CSkill::OnProcess() {
     if (this->m_effect) {
       int duration = this->m_effect->GetDuration();
       this->m_effect->SetStateDuration(duration + 21);
-      g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+      g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     }
     break;
 
@@ -604,7 +615,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_BENEDICTIO: {
-    const unsigned interval = EffectLifetime(0x5B) - 8;
+    const unsigned interval = EffectLifetime(EF_BENEDICTIO) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_BENEDICTIO, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -839,7 +850,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_FIREPILLAR_ACTIVE: {
-    const unsigned interval = EffectLifetime(0x61) - 8;
+    const unsigned interval = EffectLifetime(EF_FIREPILLARBOMB) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_FIREPILLARBOMB, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -871,7 +882,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_QUAGMIRE: {
-    const unsigned interval = EffectLifetime(0x5F) - 20;
+    const unsigned interval = EffectLifetime(EF_QUAGMIRE) - 20;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       if (g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF)) {
@@ -884,7 +895,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_WARP_ACTIVE: {
-    const unsigned interval = EffectLifetime(0x13C) - 8;
+    const unsigned interval = EffectLifetime(EF_READYPORTAL2) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_READYPORTAL2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -893,7 +904,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_WARP_WAITING: {
-    const unsigned interval = EffectLifetime(0x13D) - 8;
+    const unsigned interval = EffectLifetime(EF_PORTAL2) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_PORTAL2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -902,7 +913,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_DIMENSIONDOOR: {
-    const unsigned interval = EffectLifetime(0x339) - 8;
+    const unsigned interval = EffectLifetime(EF_FORESTLIGHT6) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_FORESTLIGHT6, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -911,7 +922,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_CHAOSPANIC: {
-    const unsigned interval = EffectLifetime(0x33B) - 8;
+    const unsigned interval = EffectLifetime(EF_BOTTOM_ANI) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_BOTTOM_ANI, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -920,7 +931,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_MAELSTROM: {
-    const unsigned interval = EffectLifetime(0x33C) - 8;
+    const unsigned interval = EffectLifetime(EF_BOTTOM_MAELSTROM) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_BOTTOM_MAELSTROM, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -929,7 +940,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_REVERBERATION: {
-    const unsigned interval = EffectLifetime(0x358) - 8;
+    const unsigned interval = EffectLifetime(EF_BOT_REVERB) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_BOT_REVERB, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -939,7 +950,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_NETHERWORLD: {
-    const unsigned interval = EffectLifetime(0x35C) - 8;
+    const unsigned interval = EffectLifetime(EF_BOT_REVERB2) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_BOT_REVERB2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -949,7 +960,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_SEVERE_RAINSTORM: {
-    const unsigned interval = EffectLifetime(0x359) - 8;
+    const unsigned interval = EffectLifetime(EF_RAIN_PARTICLE) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       g_effectMgr->Spawn(0, EF_NEW_SEVERERAINSTORM, this->render.position, 0, -1, 0, 0);
@@ -959,7 +970,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_BLOODYLUST: {
-    const unsigned interval = EffectLifetime(0x33D) - 8;
+    const unsigned interval = EffectLifetime(EF_BOTTOM_BLOODYLUST) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_BOTTOM_BLOODYLUST, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -968,7 +979,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_CALLFAMILY: {
-    const unsigned interval = EffectLifetime(0x155) - 8;
+    const unsigned interval = EffectLifetime(EF_PORTAL3) - 8;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_PORTAL3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -977,7 +988,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_SAFETYWALL: {
-    const unsigned interval = EffectLifetime(0x13B) - 7;
+    const unsigned interval = EffectLifetime(EF_GLASSWALL2) - 7;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_GLASSWALL2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -987,7 +998,7 @@ bool CSkill::OnProcess() {
 
   case UNT_FIREWALL:
   case UNT_FIRE_MANTLE: {
-    const unsigned interval = EffectLifetime(0x19) - 7;
+    const unsigned interval = EffectLifetime(EF_FIREWALL) - 7;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_FIREWALL, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -996,7 +1007,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_FIREWALK: {
-    const unsigned interval = EffectLifetime(0x398) - 7;
+    const unsigned interval = EffectLifetime(EF_FIREWALL2) - 7;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_FIREWALL2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -1005,7 +1016,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_ELECTRICWALK: {
-    const unsigned interval = EffectLifetime(0x39E) - 7;
+    const unsigned interval = EffectLifetime(EF_SHOCKWAVE2) - 7;
     if (this->m_effectTimer >= interval) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_SHOCKWAVE2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -1014,7 +1025,7 @@ bool CSkill::OnProcess() {
   }
 
   case UNT_VACUUM_EXTREME:
-    if (this->m_effectTimer >= EffectLifetime(0x399) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_VACUUM) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_VACUUM, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\S스펠피스트.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1022,7 +1033,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_HELLS_PLANT:
-    if (this->m_effectTimer >= EffectLifetime(0x397) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_HELLSPLANT) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_HELLSPLANT, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\G가시나무덫.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1040,32 +1051,32 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_KAEN:
-    if (this->m_effectTimer >= EffectLifetime(0x27A) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_KAEN) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_KAEN, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_MAGENTATRAP:
-    if (this->m_effectTimer >= EffectLifetime(0x2E3) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_MAGENTA_TRAP) - 1u) {
       this->m_effectTimer = 0;
     }
     break;
 
   case UNT_COBALTTRAP:
-    if (this->m_effectTimer >= EffectLifetime(0x2E4) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_COBALT_TRAP) - 1u) {
       this->m_effectTimer = 0;
     }
     break;
 
   case UNT_MAIZETRAP:
-    if (this->m_effectTimer >= EffectLifetime(0x2E5) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_MAIZE_TRAP) - 1u) {
       this->m_effectTimer = 0;
     }
     break;
 
   case UNT_VERDURETRAP:
-    if (this->m_effectTimer >= EffectLifetime(0x2E6) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_VERDURE_TRAP) - 1u) {
       this->m_effectTimer = 0;
     }
     break;
@@ -1074,55 +1085,55 @@ bool CSkill::OnProcess() {
   case UNT_ICEBOUNDTRAP:
   case UNT_ELECTRICSHOCKER:
   case UNT_CLUSTERBOMB:
-    if (this->m_effectTimer >= EffectLifetime(0x2E7) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_NORMAL_TRAP) - 1u) {
       this->m_effectTimer = 0;
     }
     break;
 
   case UNT_GROUNDDRIFT_WIND:
-    if (this->m_effectTimer >= EffectLifetime(0x27E) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_LIGHTNING_S) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_LIGHTNING_S, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_GROUNDDRIFT_DARK:
-    if (this->m_effectTimer >= EffectLifetime(0x27F) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_BLIND_S) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_BLIND_S, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_GROUNDDRIFT_POISON:
-    if (this->m_effectTimer >= EffectLifetime(0x280) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_POISON_S) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_POISON_S, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_GROUNDDRIFT_WATER:
-    if (this->m_effectTimer >= EffectLifetime(0x281) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_FREEZING_S) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_FREEZING_S, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_GROUNDDRIFT_FIRE:
-    if (this->m_effectTimer >= EffectLifetime(0x282) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_FLARE_S) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_FLARE_S, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_GROUNDDRIFT_NEUTRAL:
-    if (this->m_effectTimer >= EffectLifetime(0x460) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_SU_LUNATIC_CARROT_BEAT) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_SU_LUNATIC_CARROT_BEAT, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_WALLOFTHORN:
-    if (this->m_effectTimer >= EffectLifetime(0x390) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_WALLOFTHORN) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_WALLOFTHORN, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
@@ -1139,34 +1150,34 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_ZEPHYR:
-    if (this->m_effectTimer >= EffectLifetime(0x1D1) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_STORMKICK7) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_STORMKICK7, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_POWER_OF_GAIA:
-    if (this->m_effectTimer >= EffectLifetime(0x440) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_POWER_OF_GAIA) - 1u) {
       this->m_effectTimer = 0;
       g_effectMgr->Spawn(this->render.accountId, EF_POWER_OF_GAIA, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
     }
     break;
 
   case UNT_POISON_MIST:
-    this->LaunchGroundEffects(0x3BF, 3, 0);
+    this->LaunchGroundEffects(EF_POISON_MIST, 3, 0);
     break;
 
   case UNT_LAVA_SLIDE:
-    this->LaunchGroundEffects(0x3C4, 0, 0);
+    this->LaunchGroundEffects(EF_LAVA_SLIDE, 0, 0);
     break;
 
   case UNT_VOLCANIC_ASH:
-    this->LaunchGroundEffects(0x3CF, 0, 0);
+    this->LaunchGroundEffects(EF_VOLCANIC_ASH, 0, 0);
     break;
 
   case UNT_DEMONIC_FIRE:
   case UNT_FIRE_INSIGNIA:
-    if (this->m_effectTimer >= EffectLifetime(0x394) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_DEMONICFIRE) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_DEMONICFIRE, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\EF_FireWall.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1174,7 +1185,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_WATER_INSIGNIA:
-    if (this->m_effectTimer >= EffectLifetime(0x394) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_DEMONICFIRE) - 1u) {
       this->m_effectTimer = 0;
       CRagEffect* effect = this->LaunchEffect(EF_DEMONICFIRE, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\EF_FireWall.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1187,7 +1198,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_WIND_INSIGNIA:
-    if (this->m_effectTimer >= EffectLifetime(0x394) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_DEMONICFIRE) - 1u) {
       this->m_effectTimer = 0;
       CRagEffect* effect = this->LaunchEffect(EF_DEMONICFIRE, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\EF_FireWall.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1200,7 +1211,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_EARTH_INSIGNIA:
-    if (this->m_effectTimer >= EffectLifetime(0x394) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_DEMONICFIRE) - 1u) {
       this->m_effectTimer = 0;
       CRagEffect* effect = this->LaunchEffect(EF_DEMONICFIRE, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\EF_FireWall.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1213,7 +1224,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_FIRE_EXPANSION_SMOKE_POWDER:
-    if (this->m_effectTimer >= EffectLifetime(0x395) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_DEMONICFIRE2) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_DEMONICFIRE2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\EF_FireWall.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1221,7 +1232,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_FIRE_EXPANSION_TEAR_GAS:
-    if (this->m_effectTimer >= EffectLifetime(0x396) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_DEMONICFIRE3) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_DEMONICFIRE3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\EF_FireWall.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1229,7 +1240,7 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_WARMER:
-    if (this->m_effectTimer >= EffectLifetime(0x3A1) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_DEMONICFIRE4) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_DEMONICFIRE4, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       g_soundMgr->PlayWave("effect\\S워머.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
@@ -1237,31 +1248,31 @@ bool CSkill::OnProcess() {
     break;
 
   case UNT_ZENKAI_WATER:
-    this->LaunchGroundEffects(0x3E0, 0, 0);
+    this->LaunchGroundEffects(EF_KO_ZENKAI_WATER, 0, 0);
     break;
 
   case UNT_ZENKAI_LAND:
-    this->LaunchGroundEffects(0x3E1, 0, 0);
+    this->LaunchGroundEffects(EF_KO_ZENKAI_LAND, 0, 0);
     break;
 
   case UNT_ZENKAI_FIRE:
-    this->LaunchGroundEffects(0x3E2, 0, 0);
+    this->LaunchGroundEffects(EF_KO_ZENKAI_FIRE, 0, 0);
     break;
 
   case UNT_ZENKAI_WIND:
-    this->LaunchGroundEffects(0x3E3, 0, 0);
+    this->LaunchGroundEffects(EF_KO_ZENKAI_WIND, 0, 0);
     break;
 
   case UNT_MAKIBISHI:
-    this->LaunchGroundEffects(0x3EF, 0, 0);
+    this->LaunchGroundEffects(EF_KO_MAKIBISHI, 0, 0);
     break;
 
   case UNT_VENOMFOG:
-    this->LaunchGroundEffects(0x3FC, 0, 0);
+    this->LaunchGroundEffects(EF_VENOMFOG, 0, 0);
     break;
 
   case UNT_ICEMINE:
-    if (this->m_effectTimer >= EffectLifetime(0x402) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_ICEMINE) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_ICEMINE, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
@@ -1269,28 +1280,28 @@ bool CSkill::OnProcess() {
 
   case UNT_FLAMECROSS:
   case UNT_HELLBURNING:
-    if (this->m_effectTimer >= EffectLifetime(0x19) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_FIREWALL) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_FIREWALL, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_KINGS_GRACE:
-    if (this->m_effectTimer >= EffectLifetime(0x41B) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_LG_KINGS_GRACE) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_LG_KINGS_GRACE, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_MAGMA_ERUPTION:
-    if (this->m_effectTimer >= EffectLifetime(0x41A) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_NC_MAGMA_ERUPTION) - 1u) {
       this->m_effectTimer = 0;
       this->LaunchEffect(EF_NC_MAGMA_ERUPTION, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     }
     break;
 
   case UNT_FIRE_RAIN:
-    if (this->m_effectTimer >= EffectLifetime(0x428) - 1u) {
+    if (this->m_effectTimer >= EffectLifetime(EF_FIRE_RAIN) - 1u) {
       this->m_effectTimer = 0;
       g_effectMgr->Spawn(0, EF_FIRE_RAIN, this->render.position, 0, -1, 0, 0);
     }
@@ -1367,16 +1378,16 @@ void CMsgEffect::FollowOwner() {
       }
       break;
 
-    case 0x1C:
-    case 0x1D:
-    case 0x1E:
-    case 0x22:
-    case 0x23:
-    case 0x24:
+    case MET_UNKNOWN_28:
+    case MET_UNKNOWN_29:
+    case MET_UNKNOWN_30:
+    case MET_QUEST_MARKER_6:
+    case MET_QUEST_MARKER_7:
+    case MET_QUEST_MARKER_10:
       if (this->m_owner != nullptr) {
         const CRenderObject* owner = this->m_owner;
         this->render.position = owner->render.position;
-        if (this->render.state == 10000) {
+        if (this->render.state == MSGEFFECT_STATE_RED_EMOTION) {
           this->render.position.y -= 10.0f;
         } else {
           this->render.position.y -= 20.0f;
@@ -1411,7 +1422,7 @@ void CMsgEffect::FollowOwner() {
       if (this->m_owner != nullptr) {
         const CRenderObject* owner = this->m_owner;
         this->render.position = owner->render.position;
-        if (this->render.state == 10000) {
+        if (this->render.state == MSGEFFECT_STATE_RED_EMOTION) {
           this->render.position.y -= 10.0f;
         } else {
           this->render.position.y -= 20.0f;
@@ -1428,10 +1439,10 @@ void CMsgEffect::FollowOwner() {
         const int dir = this->Get8Dir(this->render.angle);
         this->render.previousAnimation = this->render.animation + dir;
         switch (dir) {
-          case 2:
-          case 3:
-          case 4:
-          case 5:
+          case SPRITE_DIR_LEFT:
+          case SPRITE_DIR_UP_LEFT:
+          case SPRITE_DIR_UP:
+          case SPRITE_DIR_UP_RIGHT:
             this->render.depthLayer = 3;
             break;
           default:
@@ -1470,14 +1481,14 @@ void CMsgEffect::FollowOwner() {
           const float movedX = this->render.position.x - oldPosition.x;
           const float movedZ = this->render.position.z - oldPosition.z;
           this->travelDistance += SquareRoot(movedZ * movedZ + movedX * movedX);
-          if (this->m_owner->render.state == 0 && dist < 16.0f) {
+          if (this->m_owner->render.state == ST_STAND && dist < 16.0f) {
             this->render.previousAnimation = this->render.animation + dir;
           }
         } else if (owner->render.state == ST_DAMAGE) {
           this->render.previousAnimation = this->render.animation + 0x18 + dir;
         } else if (owner->render.state == ST_DEAD) {
           this->render.previousAnimation = this->render.animation + 0x20 + dir;
-        } else if (owner->render.state == 0 || dist <= 14.0f) {
+        } else if (owner->render.state == ST_STAND || dist <= 14.0f) {
           this->render.previousAnimation = this->render.animation + dir;
         }
         this->Face(owner->render.position.x, owner->render.position.z);
@@ -1521,7 +1532,6 @@ void CMsgEffect::FollowOwner() {
         this->render.previousAnimation = this->render.animation + dir;
         float movedX;
         float movedZ;
-        float moved;
         bool approach = false;
         if (dist > 25.0f && this->motionInitialized == 0) {
           approach = true;
@@ -1536,11 +1546,11 @@ void CMsgEffect::FollowOwner() {
           direction.y = this->render.position.z - owner->render.position.z;
           direction.Normalize();
           this->render.position.x += (owner->render.position.x - this->render.position.x) / 25.0f;
-          this->render.curMotion = 8;
           this->render.position.z += (owner->render.position.z - this->render.position.z) / 25.0f;
+          this->render.curMotion = 8;
           movedX = this->render.position.x - oldPosition.x;
           movedZ = this->render.position.z - oldPosition.z;
-          moved = SquareRoot(movedZ * movedZ + movedX * movedX);
+          const float moved = SquareRoot(movedZ * movedZ + movedX * movedX);
           this->travelDistance += moved;
         } else if (dist > 12.0f && this->activeMotion == 0) {
           const vector3d oldPosition = this->render.position;
@@ -1552,7 +1562,7 @@ void CMsgEffect::FollowOwner() {
           this->render.position.z += (owner->render.position.z - this->render.position.z) / dist;
           movedX = this->render.position.x - oldPosition.x;
           movedZ = this->render.position.z - oldPosition.z;
-          moved = SquareRoot(movedZ * movedZ + movedX * movedX);
+          const float moved = SquareRoot(movedZ * movedZ + movedX * movedX);
           this->travelDistance += moved;
         } else if (dist > 3.0f) {
           const vector3d oldPosition = this->render.position;
@@ -1564,7 +1574,7 @@ void CMsgEffect::FollowOwner() {
           this->render.position.z += (owner->render.position.z - this->render.position.z) / 20.0f;
           movedX = this->render.position.x - oldPosition.x;
           movedZ = this->render.position.z - oldPosition.z;
-          moved = SquareRoot(movedZ * movedZ + movedX * movedX);
+          const float moved = SquareRoot(movedZ * movedZ + movedX * movedX);
           this->travelDistance += moved;
         }
         this->Face(owner->render.position.x, owner->render.position.z);
@@ -1739,21 +1749,6 @@ void CMsgEffect::SendMsg(CGameObject* sender, std::int64_t message, std::int64_t
     case AM_SETPOS2: {
       int offset = 0;
       switch (this->m_type) {
-        default:
-          if (this->m_type != MET_NUMBER_HEAL) {
-            return;
-          }
-
-          this->SetSpriteName(FormatOwnedString("%s.spr", g_session.m_damageResourceName.c_str()).c_str());
-          this->SetActionName(FormatOwnedString("%s.act", g_session.m_damageResourceName.c_str()).c_str());
-          this->render.animation = 0;
-          this->render.previousAnimation = 0;
-          this->render.position = *position;
-          this->render.position.y -= 12.0f;
-          this->m_baseY = this->render.position.y;
-          this->m_baseX = position->x;
-          break;
-
         case MET_NUMBER_TOTAL:
           offset = 15;
         case MET_NUMBER:
@@ -1771,6 +1766,21 @@ void CMsgEffect::SendMsg(CGameObject* sender, std::int64_t message, std::int64_t
         case MET_MISS:
           this->m_baseX = this->render.position.x;
           return;
+
+        default:
+          if (this->m_type != MET_NUMBER_HEAL) {
+            return;
+          }
+
+          this->SetSpriteName(FormatOwnedString("%s.spr", g_session.m_damageResourceName.c_str()).c_str());
+          this->SetActionName(FormatOwnedString("%s.act", g_session.m_damageResourceName.c_str()).c_str());
+          this->render.animation = 0;
+          this->render.previousAnimation = 0;
+          this->render.position = *position;
+          this->render.position.y -= 12.0f;
+          this->m_baseY = this->render.position.y;
+          this->m_baseX = position->x;
+          break;
       }
 
       this->render.curMotion = static_cast<int>(c);
@@ -1780,10 +1790,10 @@ void CMsgEffect::SendMsg(CGameObject* sender, std::int64_t message, std::int64_t
       }
 
       this->render.spriteOffsetX = static_cast<int>(d);
-      this->m_digit = static_cast<int>(d);
+      this->render.depthLayer = static_cast<std::uint32_t>(-2);
       this->render.scale = 5.0f;
       this->m_scale = 5.0f;
-      this->render.depthLayer = static_cast<std::uint32_t>(-2);
+      this->m_digit = static_cast<int>(d);
       this->render.motionStartTime = timeGetTime();
       return;
     }
@@ -1798,11 +1808,11 @@ void CMsgEffect::SendMsg(CGameObject* sender, std::int64_t message, std::int64_t
       }
 
       if (d == 1000) {
-        this->SetAction(10, 4, 0);
-        this->render.state = 10000;
+        this->SetAction(10, 4, MT_LOOP);
+        this->render.state = MSGEFFECT_STATE_RED_EMOTION;
         this->render.color = 0xFFFF0000;
       } else {
-        this->SetAction(static_cast<unsigned>(d), 4, 1);
+        this->SetAction(static_cast<unsigned>(d), 4, MT_ONETIME);
       }
 
       switch (this->m_type) {
@@ -1816,9 +1826,9 @@ void CMsgEffect::SendMsg(CGameObject* sender, std::int64_t message, std::int64_t
           break;
 
         case MET_GUARD:
+          this->render.curMotion = 0;
           this->render.position = *position;
           this->render.position.y -= 2.0f;
-          this->render.curMotion = 0;
           this->render.scale = 1.0f;
           this->m_scale = 1.0f;
           this->render.depthLayer = static_cast<std::uint32_t>(-5);
@@ -1829,20 +1839,20 @@ void CMsgEffect::SendMsg(CGameObject* sender, std::int64_t message, std::int64_t
           this->render.position = *position;
           this->m_baseX = this->render.position.x;
           this->render.position.y -= 12.0f;
+          this->m_baseY = this->render.position.y;
           this->render.curMotion = 0;
+          this->render.depthLayer = static_cast<std::uint32_t>(-5);
           this->render.scale = 5.0f;
           this->m_scale = 5.0f;
-          this->m_baseY = this->render.position.y;
-          this->render.depthLayer = static_cast<std::uint32_t>(-5);
           break;
 
         case MET_CRITICAL_EFFECT:
         case MET_BLUE_EFFECT:
           this->render.position = *position;
+          this->m_scale = 3.0f;
           this->render.position.y -= 12.0f;
           this->render.curMotion = 1;
           this->render.scale = 3.0f;
-          this->m_scale = 3.0f;
           this->render.depthLayer = static_cast<std::uint32_t>(-5);
           this->m_baseY = this->render.position.y;
           this->render.color = 0xFFAAAAAA;
@@ -1854,11 +1864,11 @@ void CMsgEffect::SendMsg(CGameObject* sender, std::int64_t message, std::int64_t
           this->render.visible = 0;
           break;
 
-        case 19:
+        case MET_BIRDEFFECT:
           this->render.position = *position;
           this->render.position.y -= 12.0f;
-          this->render.curMotion = 0;
           this->render.depthLayer = static_cast<std::uint32_t>(-5);
+          this->render.curMotion = 0;
           this->m_baseY = this->render.position.y;
           break;
 

@@ -18,6 +18,8 @@
 
 #ifdef PNG_READ_SUPPORTED
 
+// OFFSET: 0x00E83D80
+// FUNCTION: fn_25388
 png_uint_32 PNGAPI
 png_get_uint_31(png_const_structrp png_ptr, png_const_bytep buf)
 {
@@ -37,6 +39,8 @@ png_get_uint_31(png_const_structrp png_ptr, png_const_bytep buf)
  */
 #define PNG_FIXED_ERROR (-1)
 
+// OFFSET: 0x00E83CD0
+// FUNCTION: fn_25387
 static png_fixed_point /* PRIVATE */
 png_get_fixed_point(png_structrp png_ptr, png_const_bytep buf)
 {
@@ -117,6 +121,8 @@ png_get_uint_16)(png_const_bytep buf)
 #endif /* READ_INT_FUNCTIONS */
 
 /* Read and check the PNG file signature */
+// OFFSET: 0x00E870C0
+// FUNCTION: fn_25426
 void /* PRIVATE */
 png_read_sig(png_structrp png_ptr, png_inforp info_ptr)
 {
@@ -152,6 +158,8 @@ png_read_sig(png_structrp png_ptr, png_inforp info_ptr)
 /* Read the chunk header (length + type name).
  * Put the type name into png_ptr->chunk_name, and return the length.
  */
+// OFFSET: 0x00E86B70
+// FUNCTION: fn_25417
 png_uint_32 /* PRIVATE */
 png_read_chunk_header(png_structrp png_ptr)
 {
@@ -192,6 +200,8 @@ png_read_chunk_header(png_structrp png_ptr)
 }
 
 /* Read data, and (optionally) run it through the CRC. */
+// OFFSET: 0x00E83610
+// FUNCTION: fn_25384
 void /* PRIVATE */
 png_crc_read(png_structrp png_ptr, png_bytep buf, png_uint_32 length)
 {
@@ -207,6 +217,8 @@ png_crc_read(png_structrp png_ptr, png_bytep buf, png_uint_32 length)
  * things up, we may calculate the CRC on the data and print a message.
  * Returns '1' if there was a CRC error, '0' otherwise.
  */
+// OFFSET: 0x00E83560
+// FUNCTION: fn_25383
 int /* PRIVATE */
 png_crc_finish(png_structrp png_ptr, png_uint_32 skip)
 {
@@ -294,6 +306,8 @@ png_crc_error(png_structrp png_ptr)
  * it will call png_error (via png_malloc) on failure.  (warn == 2 means
  * 'silent').
  */
+// OFFSET: 0x00E86AD0
+// FUNCTION: fn_25416
 static png_bytep
 png_read_buffer(png_structrp png_ptr, png_alloc_size_t new_size, int warn)
 {
@@ -338,6 +352,8 @@ png_read_buffer(png_structrp png_ptr, png_alloc_size_t new_size, int warn)
  * the owner but, in final release builds, just issues a warning if some other
  * chunk apparently owns the stream.  Prior to release it does a png_error.
  */
+// OFFSET: 0x00E86690
+// FUNCTION: fn_25412
 static int
 png_inflate_claim(png_structrp png_ptr, png_uint_32 owner)
 {
@@ -450,6 +466,8 @@ png_inflate_claim(png_structrp png_ptr, png_uint_32 owner)
  * contrast to implementations that call zlib in the normal way (e.g. libpng
  * 1.5).
  */
+// OFFSET: 0x00E87450
+// FUNCTION: fn_25428
 int /* PRIVATE */
 png_zlib_inflate(png_structrp png_ptr, int flush)
 {
@@ -481,6 +499,8 @@ png_zlib_inflate(png_structrp png_ptr, int flush)
  * are not changed, so the next input is (data+input_size) and the next
  * available output is (output+output_size).
  */
+// OFFSET: 0x00E86540
+// FUNCTION: fn_25411
 static int
 png_inflate(png_structrp png_ptr, png_uint_32 owner, int finish,
     /* INPUT: */ png_const_bytep input, png_uint_32p input_size_ptr,
@@ -770,6 +790,8 @@ png_decompress_chunk(png_structrp png_ptr,
 /* Perform a partial read and decompress, producing 'avail_out' bytes and
  * reading from the current chunk as required.
  */
+// OFFSET: 0x00E867C0
+// FUNCTION: fn_25413
 static int
 png_inflate_read(png_structrp png_ptr, png_bytep read_buffer, uInt read_size,
     png_uint_32p chunk_bytes, png_bytep next_out, png_alloc_size_t *out_size,
@@ -1096,6 +1118,8 @@ png_handle_PLTE(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif
 }
 
+// OFFSET: 0x00E83DF0
+// FUNCTION: fn_25389
 void /* PRIVATE */
 png_handle_IEND(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -1116,6 +1140,8 @@ png_handle_IEND(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 }
 
 #ifdef PNG_READ_gAMA_SUPPORTED
+// OFFSET: 0x00E847B0
+// FUNCTION: fn_25395
 void /* PRIVATE */
 png_handle_gAMA(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -1154,6 +1180,8 @@ png_handle_gAMA(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif
 
 #ifdef PNG_READ_sBIT_SUPPORTED
+// OFFSET: 0x00E85690
+// FUNCTION: fn_25402
 void /* PRIVATE */
 png_handle_sBIT(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -1236,6 +1264,8 @@ png_handle_sBIT(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif
 
 #ifdef PNG_READ_cHRM_SUPPORTED
+// OFFSET: 0x00E84450
+// FUNCTION: fn_25393
 void /* PRIVATE */
 png_handle_cHRM(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -1308,6 +1338,8 @@ png_handle_cHRM(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif
 
 #ifdef PNG_READ_sRGB_SUPPORTED
+// OFFSET: 0x00E85CA0
+// FUNCTION: fn_25405
 void /* PRIVATE */
 png_handle_sRGB(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -1636,6 +1668,8 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif /* READ_iCCP */
 
 #ifdef PNG_READ_sPLT_SUPPORTED
+// OFFSET: 0x00E85A00
+// FUNCTION: fn_25404
 void /* PRIVATE */
 png_handle_sPLT(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 /* Note: this does not properly handle chunks that are > 64K under DOS */
@@ -1813,6 +1847,8 @@ png_handle_sPLT(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif /* READ_sPLT */
 
 #ifdef PNG_READ_tRNS_SUPPORTED
+// OFFSET: 0x00E85FC0
+// FUNCTION: fn_25408
 void /* PRIVATE */
 png_handle_tRNS(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -1917,6 +1953,8 @@ png_handle_tRNS(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif
 
 #ifdef PNG_READ_bKGD_SUPPORTED
+// OFFSET: 0x00E841D0
+// FUNCTION: fn_25392
 void /* PRIVATE */
 png_handle_bKGD(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -2098,6 +2136,8 @@ png_handle_eXIf(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif
 
 #ifdef PNG_READ_hIST_SUPPORTED
+// OFFSET: 0x00E84850
+// FUNCTION: fn_25396
 void /* PRIVATE */
 png_handle_hIST(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -2150,6 +2190,8 @@ png_handle_hIST(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif
 
 #ifdef PNG_READ_pHYs_SUPPORTED
+// OFFSET: 0x00E85550
+// FUNCTION: fn_25401
 void /* PRIVATE */
 png_handle_pHYs(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -2372,6 +2414,8 @@ png_handle_pCAL(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
 #ifdef PNG_READ_sCAL_SUPPORTED
 /* Read the sCAL chunk */
+// OFFSET: 0x00E85800
+// FUNCTION: fn_25403
 void /* PRIVATE */
 png_handle_sCAL(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -2465,6 +2509,8 @@ png_handle_sCAL(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #endif
 
 #ifdef PNG_READ_tIME_SUPPORTED
+// OFFSET: 0x00E85EB0
+// FUNCTION: fn_25407
 void /* PRIVATE */
 png_handle_tIME(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -2511,6 +2557,8 @@ png_handle_tIME(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
 #ifdef PNG_READ_tEXt_SUPPORTED
 /* Note: this does not properly handle chunks that are > 64K under DOS */
+// OFFSET: 0x00E85D70
+// FUNCTION: fn_25406
 void /* PRIVATE */
 png_handle_tEXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -2592,6 +2640,8 @@ png_handle_tEXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
 #ifdef PNG_READ_zTXt_SUPPORTED
 /* Note: this does not correctly handle chunks that are > 64K under DOS */
+// OFFSET: 0x00E86340
+// FUNCTION: fn_25410
 void /* PRIVATE */
 png_handle_zTXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
@@ -3130,6 +3180,8 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
  * ((c) < 65 || (c) > 122 || ((c) > 90 && (c) < 97))
  */
 
+// OFFSET: 0x00E83010
+// FUNCTION: fn_25380
 void /* PRIVATE */
 png_check_chunk_name(png_const_structrp png_ptr, png_uint_32 chunk_name)
 {
@@ -3149,19 +3201,21 @@ png_check_chunk_name(png_const_structrp png_ptr, png_uint_32 chunk_name)
    }
 }
 
-void /* PRIVATE */
+// OFFSET: 0x00E82F50
+// FUNCTION: fn_25379
+void
 png_check_chunk_length(png_const_structrp png_ptr, png_uint_32 length)
 {
    png_alloc_size_t limit = PNG_UINT_31_MAX;
 
-# ifdef PNG_SET_USER_LIMITS_SUPPORTED
+#  ifdef PNG_SET_USER_LIMITS_SUPPORTED
    if (png_ptr->user_chunk_malloc_max > 0 &&
        png_ptr->user_chunk_malloc_max < limit)
       limit = png_ptr->user_chunk_malloc_max;
-# elif PNG_USER_CHUNK_MALLOC_MAX > 0
+#  elif PNG_USER_CHUNK_MALLOC_MAX > 0
    if (PNG_USER_CHUNK_MALLOC_MAX < limit)
       limit = PNG_USER_CHUNK_MALLOC_MAX;
-# endif
+#  endif
    if (png_ptr->chunk_name == png_IDAT)
    {
       png_alloc_size_t idat_limit = PNG_UINT_31_MAX;
@@ -3176,15 +3230,13 @@ png_check_chunk_length(png_const_structrp png_ptr, png_uint_32 length)
       else
          idat_limit = png_ptr->height * row_factor;
       row_factor = row_factor > 32566? 32566 : row_factor;
-      idat_limit += 6 + 5*(idat_limit/row_factor+1); /* zlib+deflate overhead */
+      idat_limit += 6 + 5*(idat_limit/row_factor+1);
       idat_limit=idat_limit < PNG_UINT_31_MAX? idat_limit : PNG_UINT_31_MAX;
       limit = limit < idat_limit? idat_limit : limit;
    }
 
    if (length > limit)
    {
-      png_debug2(0," length = %lu, limit = %lu",
-         (unsigned long)length,(unsigned long)limit);
       png_chunk_error(png_ptr, "chunk data is too large");
    }
 }
@@ -3961,6 +4013,8 @@ png_read_filter_row_up(png_row_infop row_info, png_bytep row,
    }
 }
 
+// OFFSET: 0x00E86C50
+// FUNCTION: fn_25419
 static void
 png_read_filter_row_avg(png_row_infop row_info, png_bytep row,
     png_const_bytep prev_row)
@@ -4127,6 +4181,8 @@ png_init_filter_functions(png_structrp pp)
 #endif
 }
 
+// OFFSET: 0x00E86C10
+// FUNCTION: fn_25418
 void /* PRIVATE */
 png_read_filter_row(png_structrp pp, png_row_infop row_info, png_bytep row,
     png_const_bytep prev_row, int filter)
@@ -4274,6 +4330,8 @@ png_read_IDAT_data(png_structrp png_ptr, png_bytep output,
    }
 }
 
+// OFFSET: 0x00E86F50
+// FUNCTION: fn_25424
 void /* PRIVATE */
 png_read_finish_IDAT(png_structrp png_ptr)
 {

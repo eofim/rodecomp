@@ -65,11 +65,11 @@ void UIScrollBar::Configure(int x, int y, int length, int vertical, int arrowLen
   int height = 0;
 
   switch (vertical) {
-  case 0:
+  case SCROLLBAR_HORIZONTAL:
     width = length;
     height = thickness;
     break;
-  case 1:
+  case SCROLLBAR_VERTICAL:
     width = thickness;
     height = length;
     break;
@@ -97,7 +97,7 @@ void UIListBox::OnCreate(int width, int height) {
   auto* vertical = new UIScrollBar();
   this->verticalBar = vertical;
   const int verticalWidth = vertical->thickness;
-  vertical->vertical = 1;
+  vertical->vertical = SCROLLBAR_VERTICAL;
   vertical->UIWindow::Resize(verticalWidth, height);
   vertical->Move((width - 13), 0);
   vertical->OnCreate(verticalWidth, height);
@@ -107,7 +107,7 @@ void UIListBox::OnCreate(int width, int height) {
   auto* horizontal = new UIScrollBar();
   this->horizontalBar = horizontal;
   const int horizontalHeight = horizontal->thickness;
-  horizontal->vertical = 0;
+  horizontal->vertical = SCROLLBAR_HORIZONTAL;
   horizontal->UIWindow::Resize((width - 13), horizontalHeight);
   horizontal->Move(0, (height - 13));
   horizontal->OnCreate((width - 13), horizontalHeight);
@@ -168,13 +168,13 @@ void UIChatHisBox3::AddText(const char* text, std::uint32_t color) {
 
   this->lineColors.push_back(color);
 
-  int mode = 3;
+  int mode = LINK_WRAP_WITH_BREAKS;
   const auto* bytes = reinterpret_cast<const unsigned char*>(text);
 
   if (_mbsstr(bytes, reinterpret_cast<const unsigned char*>(g_itemLinkTagBegin.c_str())) || _mbsstr(bytes, reinterpret_cast<const unsigned char*>(g_itemLinkTagEnd.c_str()))) {
-    this->AddItemLinkLine(text, color, mode);
+    this->AddItemLinkLine(text, color, reinterpret_cast<int>(&mode));
   } else if (GetNavigationLinkParser()->HasLink(std::string(text))) {
-    this->AddNavigationLinkLine(text, color, mode);
+    this->AddNavigationLinkLine(text, color, reinterpret_cast<int>(&mode));
   } else {
     this->UIListBox::AddLine(text);
   }
@@ -214,11 +214,11 @@ void UIChatHisBox::AddText(const char* text, std::uint32_t color, const char* st
   const auto* bytes = reinterpret_cast<const unsigned char*>(text);
 
   if (_mbsstr(bytes, reinterpret_cast<const unsigned char*>(g_itemLinkTagBegin.c_str())) || _mbsstr(bytes, reinterpret_cast<const unsigned char*>(g_itemLinkTagEnd.c_str()))) {
-    int mode = 4;
-    this->AddItemLinkLine(text, color, mode);
+    int mode = LINK_WRAP_PIXEL_TEXT;
+    this->AddItemLinkLine(text, color, reinterpret_cast<int>(&mode));
   } else if (GetNavigationLinkParser()->HasLink(std::string(text))) {
-    int mode = 4;
-    this->AddNavigationLinkLine(text, color, mode);
+    int mode = LINK_WRAP_PIXEL_TEXT;
+    this->AddNavigationLinkLine(text, color, reinterpret_cast<int>(&mode));
   } else {
     this->UIListBox::AddLine(text);
   }

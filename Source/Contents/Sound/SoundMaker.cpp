@@ -5,6 +5,7 @@
 #include "Contents/Actors/ActorEnums.h"
 #include "Contents/Jobs/JobId.h"
 #include "Network/Packets/NoticeEnums.h"
+#include "Client/Mode/GameModeEnums.h"
 
 #include "Contents/Actors/ActorStateFlags.h"
 #include "Contents/Actors/EffectActors.h"
@@ -13,6 +14,7 @@
 #include "Contents/Actors/Npc.h"
 #include "Contents/Actors/Pc.h"
 #include "Contents/Effects/Core/MsgEffect.h"
+#include "Contents/Effects/Primitives/EffectPrimitiveState.h"
 #include "Contents/Ground/GroundGeometry.h"
 #include "Contents/Tables/MessageTable.h"
 #include "Contents/Map/MapSkyMgr.h"
@@ -42,6 +44,15 @@
 #include <cstdlib>
 #include <windows.h>
 #include <timeapi.h>
+
+namespace {
+  enum PetSpriteActionBase : int {
+    PET_SPRITE_ACTION_PERFORMANCE1 = 40,
+    PET_SPRITE_ACTION_PERFORMANCE2 = 48,
+    PET_SPRITE_ACTION_PERFORMANCE3 = 56,
+    PET_SPRITE_ACTION_PERFORMANCE_SPECIAL = 64,
+  };
+}
 
 // OFFSET: 0x00DA1190
 // FUNCTION: fn_22354
@@ -152,7 +163,7 @@ CNpc::CNpc() {
   this->effectTick = timeGetTime();
   this->appearanceInitialized = 0;
   this->attachedEffect = nullptr;
-  this->attachedEffectId = 9999;
+  this->attachedEffectId = QTYPE_NONE;
 }
 
 // OFFSET: 0x00DA1DB0
@@ -542,7 +553,7 @@ void CSoundMaker::Render(int) {
 void CBlowEffect::SendMsg(
   CGameObject* sender, std::int64_t message, std::int64_t b, std::int64_t c, std::int64_t d, std::int64_t e, std::int64_t f, std::int64_t g
 ) {
-  if (message != 14) {
+  if (message != AM_SETPOS) {
     CRenderObject::SendMsg(sender, message, b, c, d, e, 0, 0);
     return;
   }
@@ -597,7 +608,7 @@ void CCorpse::SendMsg(
 void CGndRiser::SendMsg(
   CGameObject* sender, std::int64_t message, std::int64_t b, std::int64_t c, std::int64_t d, std::int64_t e, std::int64_t f, std::int64_t g
 ) {
-  if (message == 14) {
+  if (message == AM_SETPOS) {
     const float* position = reinterpret_cast<const float*>(static_cast<std::intptr_t>(b));
     this->render.position.x = position[0];
     this->render.position.y = position[1];
@@ -774,7 +785,7 @@ void CNpc::SendMsg(
               [] { return static_cast<std::int64_t>(g_session.homunMaxHunger); }
             );
             this->playerGaugeWindow->SetSize(60, 13);
-            this->playerGaugeWindow->actorKind = 8;
+            this->playerGaugeWindow->actorKind = NPC_HO_TYPE;
             break;
           }
           case NPC_PET_TYPE: {
@@ -783,7 +794,7 @@ void CNpc::SendMsg(
               [] { return static_cast<std::int64_t>(g_session.m_petMaxHunger); }
             );
             this->playerGaugeWindow->SetSize(60, 5);
-            this->playerGaugeWindow->actorKind = 7;
+            this->playerGaugeWindow->actorKind = NPC_PET_TYPE;
             break;
           }
           case NPC_MERSOL_TYPE: {
@@ -816,7 +827,7 @@ void CNpc::SendMsg(
               [this] { return g_session.FindSummonMaxHp(this->render.accountId); }
             );
             this->playerGaugeWindow->SetSize(60, 5);
-            this->playerGaugeWindow->actorKind = 13;
+            this->playerGaugeWindow->actorKind = NPC_ABR_TYPE;
             break;
           }
           case NPC_BIONIC_TYPE: {
@@ -825,7 +836,7 @@ void CNpc::SendMsg(
               [this] { return g_session.FindSummonMaxHp(this->render.accountId); }
             );
             this->playerGaugeWindow->SetSize(60, 5);
-            this->playerGaugeWindow->actorKind = 14;
+            this->playerGaugeWindow->actorKind = NPC_BIONIC_TYPE;
             break;
           }
         }
@@ -866,7 +877,7 @@ void CNpc::SendMsg(
 void CNumEffect::SendMsg(
   CGameObject* sender, std::int64_t message, std::int64_t b, std::int64_t c, std::int64_t d, std::int64_t e, std::int64_t f, std::int64_t g
 ) {
-  if (message == 14) {
+  if (message == AM_SETPOS) {
     const float* position = reinterpret_cast<const float*>(static_cast<std::intptr_t>(b));
     float* target = &this->render.position.x;
     target[0] = position[0];
@@ -889,7 +900,7 @@ void CNumEffect::SendMsg(
     return;
   }
 
-  if (message == 22) {
+  if (message == AM_SETMASTERGID) {
     return;
   }
 
@@ -901,7 +912,7 @@ void CNumEffect::SendMsg(
 void CSoundMaker::SendMsg(
   CGameObject* sender, std::int64_t message, std::int64_t b, std::int64_t c, std::int64_t d, std::int64_t e, std::int64_t f, std::int64_t g
 ) {
-  if (message != 14) {
+  if (message != AM_SETPOS) {
     CRenderObject::SendMsg(sender, message, b, c, d, e, 0, 0);
     return;
   }
@@ -1347,17 +1358,19 @@ void CNpc::UpdateMinimapMarker() {
 
   CGameMode* mode = g_modeMgr.GetGameMode();
   MinimapMarker* marker = mode->FindMinimapMarker(this->render.accountId);
-  if (marker && marker->effectType != 9999) {
+  if (marker && marker->effectType != QTYPE_NONE) {
     if (this->attachedEffect && marker->effectType == this->minimapMarkerCell[0] && marker->questIconId == this->minimapMarkerCell[1]) {
       return;
     }
     if (this->attachedEffect) {
       this->attachedEffect->SendMsg(nullptr, AM_DISAPPEAR, 0, 0, 0, 0, 0, 0);
       this->attachedEffect = nullptr;
-      this->attachedEffectId = 9999;
+      this->attachedEffectId = QTYPE_NONE;
     }
 
-    CMsgEffect* effect = mode->SpawnMsgEffect((6 > marker->effectType ? 0x24 : 0x36) + marker->effectType, &this->render.position, this->render.accountId, true);
+    CMsgEffect* effect = mode->SpawnMsgEffect(
+      (6 > marker->effectType ? MAKETYPE_QUEST_MARKER_0 : MAKETYPE_QUEST_MARKER_6 - 6) + marker->effectType,
+      &this->render.position, this->render.accountId, true);
     this->msgEffectList.push_back(effect);
     effect->SendMsg(this, AM_SET_MASTER_POINTER, 0, 0, 0, 0, 0, 0);
     this->attachedEffect = effect;
@@ -1369,7 +1382,7 @@ void CNpc::UpdateMinimapMarker() {
   if (this->attachedEffect) {
     this->attachedEffect->SendMsg(nullptr, AM_DISAPPEAR, 0, 0, 0, 0, 0, 0);
     this->attachedEffect = nullptr;
-    this->attachedEffectId = 9999;
+    this->attachedEffectId = QTYPE_NONE;
   }
 }
 
@@ -1399,7 +1412,7 @@ bool CNpc::OnProcess() {
       const int interval = this->xSize * 1000;
       if (timeGetTime() > this->effectTick + interval) {
         this->effectTick = timeGetTime();
-        this->LaunchEffect(this->moveSpeed, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
+        this->LaunchEffect(this->moveSpeed, ZeroVector3d(), 0.0f);
       }
       break;
     }
@@ -1419,13 +1432,13 @@ bool CNpc::OnProcess() {
     this->PlayFrameSounds();
   }
 
-  WIN32_FIND_DATAA findData;
   if (g_session.IsHomunAid(this->render.accountId)) {
     if (this->homunAI) {
       if (this->homunAI->state) {
         this->homunAI->Process(this->render.accountId);
       } else {
         if (g_serviceOptions.Get(TT_HOMUN_USERAI_ON_OFF)) {
+          WIN32_FIND_DATAA findData;
           HANDLE find = FindFirstFileA(".\\AI\\USER_AI", &findData);
           if (find == INVALID_HANDLE_VALUE) {
             CreateDirectoryA(".\\AI\\USER_AI", nullptr);
@@ -1448,19 +1461,18 @@ bool CNpc::OnProcess() {
       if (this->merAI->state) {
         this->merAI->Process(this->render.accountId);
       } else {
-        const char* path;
         if (g_serviceOptions.Get(TT_MER_USERAI_ON_OFF)) {
+          WIN32_FIND_DATAA findData;
           HANDLE find = FindFirstFileA(".\\AI\\USER_AI", &findData);
           if (find == INVALID_HANDLE_VALUE) {
             CreateDirectoryA(".\\AI\\USER_AI", nullptr);
           }
           FindClose(find);
           CopyFileA(".\\AI\\AI_M.lua", ".\\AI\\USER_AI\\AI_M.lua", TRUE);
-          path = ".\\AI\\USER_AI\\AI_M.lua";
+          this->merAI->Load(".\\AI\\USER_AI\\AI_M.lua");
         } else {
-          path = ".\\AI\\AI_M.lua";
+          this->merAI->Load(".\\AI\\AI_M.lua");
         }
-        this->merAI->Load(path);
         this->SendMsg(nullptr, AM_UPDATEGAGE, 0, 0, 0, 0, 0, 0);
       }
     } else {
@@ -1662,12 +1674,12 @@ void CNpc::SetState(int state, int) {
     default: {
       bool isDisguised = false;
       CGameActor* actor = g_session.FindGameActor(this->render.accountId);
-      if (actor && actor->objectType == 12) {
+      if (actor && actor->objectType == NPC_DISGUISED_TYPE) {
         isDisguised = true;
       }
       if (g_session.IsAllyActor(this->render.accountId, this->GetEffectiveJob(-1)) == 1 && this->GetEffectiveJob(-1) != JT_MOB_TOMB &&
           !isDisguised) {
-        this->SetAction(0, 4, 0);
+        this->SetAction(MONSTER_SPRITE_ACTION_STAND, 4, MT_LOOP);
         this->RegisterPos();
         break;
       }
@@ -1681,29 +1693,29 @@ void CNpc::SetState(int state, int) {
         case ST_STAND:
           this->render.isLieOnGround = false;
           this->render.trackBounds = 1;
-          this->SetAction(0, 4, 0);
+          this->SetAction(MONSTER_SPRITE_ACTION_STAND, 4, MT_LOOP);
           if (this->healthState != OPT1_NONE) {
             int emotion;
             int hungerLevel = g_session.GetPetHungryState(g_session.petHunger);
             switch (this->healthState) {
               case OPT1_STONE:
                 emotion = g_session.GetPetEmotionNumber(this->GetEffectiveJob(-1), 7, hungerLevel);
-                this->SetAction(40, 4, 1);
+                this->SetAction(PET_SPRITE_ACTION_PERFORMANCE1, 4, MT_ONETIME);
                 break;
               case OPT1_FREEZE:
                 emotion = g_session.GetPetEmotionNumber(this->GetEffectiveJob(-1), 8, hungerLevel);
-                this->SetAction(48, 4, 1);
+                this->SetAction(PET_SPRITE_ACTION_PERFORMANCE2, 4, MT_ONETIME);
                 break;
               case OPT1_STUN:
                 emotion = g_session.GetPetEmotionNumber(this->GetEffectiveJob(-1), 9, hungerLevel);
-                this->SetAction(56, 4, 1);
+                this->SetAction(PET_SPRITE_ACTION_PERFORMANCE3, 4, MT_ONETIME);
                 break;
               case OPT1_SLEEP:
                 emotion = g_session.GetPetEmotionNumber(this->GetEffectiveJob(-1), 5, hungerLevel);
-                this->SetAction(64, 4, 1);
+                this->SetAction(PET_SPRITE_ACTION_PERFORMANCE_SPECIAL, 4, MT_ONETIME);
                 break;
               default:
-                this->SetAction(40, 4, 1);
+                this->SetAction(PET_SPRITE_ACTION_PERFORMANCE1, 4, MT_ONETIME);
                 break;
             }
             if (this->render.accountId == g_session.petGid) {
@@ -1733,26 +1745,26 @@ void CNpc::SetState(int state, int) {
             this->render.isMotionFreezed = false;
           }
           if (this->GetEffectiveJob(-1) >= JT_MER_ARCHER01 && this->GetEffectiveJob(-1) <= JT_MER_SWORDMAN10) {
-            this->SetAction(8, 6, 0);
+            this->SetAction(SPRITE_ACTION_MOVE, 6, MT_LOOP);
           } else {
-            this->SetAction(8, 4, 0);
+            this->SetAction(MONSTER_SPRITE_ACTION_MOVE, 4, MT_LOOP);
           }
           this->UnRegisterPos();
           break;
         case ST_SKILL:
           switch (this->objectType) {
             case NPC_MERSOL_TYPE:
-              this->SetAction(16, 4, 1);
+              this->SetAction(MONSTER_SPRITE_ACTION_ATTACK, 4, MT_ONETIME);
               break;
             case NPC_HO_TYPE:
             case NPC_ELEMENTAL_TYPE:
             case NPC_ABR_TYPE:
             case NPC_BIONIC_TYPE:
-              this->SetAction(40, 4, 1);
+              this->SetAction(MONSTER_SPRITE_ACTION_SKILL, 4, MT_ONETIME);
               break;
           }
           if (this->GetEffectiveJob(-1) >= JT_MER_ARCHER01 && this->GetEffectiveJob(-1) <= JT_MER_SWORDMAN10) {
-            this->SetAction(96, 6, 1);
+            this->SetAction(SPRITE_ACTION_SKILL, 6, MT_ONETIME);
           }
           break;
         case ST_ATTACK:
@@ -1761,16 +1773,16 @@ void CNpc::SetState(int state, int) {
           }
           if (this->objectType == NPC_HO_TYPE) {
             if (this->GetEffectiveJob(-1) == JT_MER_ELEANOR) {
-              this->SetAction(16, 4, 1);
+              this->SetAction(MONSTER_SPRITE_ACTION_ATTACK, 4, MT_ONETIME);
             } else if (std::rand() % 2) {
-              this->SetAction(16, 4, 1);
+              this->SetAction(MONSTER_SPRITE_ACTION_ATTACK, 4, MT_ONETIME);
             } else {
-              this->SetAction(48, 4, 1);
+              this->SetAction(MONSTER_SPRITE_ACTION_ATTACK2, 4, MT_ONETIME);
             }
           } else if (this->GetEffectiveJob(-1) >= JT_MER_ARCHER01 && this->GetEffectiveJob(-1) <= JT_MER_SWORDMAN10) {
-            this->SetAction(80, 3, 1);
+            this->SetAction(SPRITE_ACTION_ATTACK, 3, MT_ONETIME);
           } else {
-            this->SetAction(16, 4, 1);
+            this->SetAction(MONSTER_SPRITE_ACTION_ATTACK, 4, MT_ONETIME);
           }
           this->attackMotion = static_cast<float>(this->GetAttackMotion());
           this->RegisterPos();
@@ -1781,11 +1793,11 @@ void CNpc::SetState(int state, int) {
             return;
           }
           if (this->GetEffectiveJob(-1) >= JT_MER_ARCHER01 && this->GetEffectiveJob(-1) <= JT_MER_SWORDMAN10) {
-            this->SetAction(48, 5, 1);
+            this->SetAction(SPRITE_ACTION_DAMAGE, 5, MT_ONETIME);
             break;
           }
           if (this->render.previousAnimation < 40) {
-            this->SetAction(24, 4, 1);
+            this->SetAction(MONSTER_SPRITE_ACTION_DAMAGE, 4, MT_ONETIME);
             this->RegisterPos();
             break;
           }
@@ -1804,10 +1816,10 @@ void CNpc::SetState(int state, int) {
           this->render.isMotionFreezed = false;
           this->render.trackBounds = 0;
           if (this->GetEffectiveJob(-1) >= JT_MER_ARCHER01 && this->GetEffectiveJob(-1) <= JT_MER_SWORDMAN10) {
-            this->SetAction(64, 4, 1);
+            this->SetAction(SPRITE_ACTION_DEAD, 4, MT_ONETIME);
             this->UnRegisterPos();
           } else {
-            this->SetAction(32, 8, 1);
+            this->SetAction(MONSTER_SPRITE_ACTION_DEAD, 8, MT_ONETIME);
             this->UnRegisterPos();
           }
           break;
@@ -1819,7 +1831,7 @@ void CNpc::SetState(int state, int) {
           this->render.isLieOnGround = false;
           this->render.isMotionFinished = true;
           this->render.isMotionFreezed = true;
-          this->SetAction(0, 8, 1);
+          this->SetAction(MONSTER_SPRITE_ACTION_STAND, 8, MT_ONETIME);
           break;
       }
       break;

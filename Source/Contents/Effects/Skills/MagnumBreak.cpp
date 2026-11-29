@@ -100,8 +100,8 @@ __forceinline void CMagnumBreak::AdvanceRing(CParticle* ring) {
   matrix rotation;
   rotation.MakeXRotation(1.570796f);
   ring->scale = scale;
-  ring->speedParameter = speed;
   ring->animationParameters[1] = angle + speed;
+  ring->speedParameter = speed;
   ring->alpha = this->alpha;
   ring->transform = rotation;
 }
@@ -264,8 +264,8 @@ void CMagnumBreak::UpdateWave(CParticle* particle) {
   particle->vertices[0].z = corner0.z;
   particle->vertices[2].x = corner2.x;
   particle->vertices[2].y = corner2.y;
-  particle->vertices[2].z = corner2.z;
   particle->vertices[1].x = corner1.x;
+  particle->vertices[2].z = corner2.z;
   particle->vertices[1].y = corner1.y;
   particle->vertices[1].z = corner1.z;
   particle->vertices[3].x = corner3.x;

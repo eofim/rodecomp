@@ -7,8 +7,13 @@
 
 #include <cstddef>
 
-struct CWorld;
+class CWorld;
 class CSkyBox;
+
+enum CameraShakeDuration : unsigned {
+  CAMERA_SHAKE_DEFAULT = 0,
+  CAMERA_SHAKE_SHORT = 1,
+};
 
 extern float g_cameraDistance;
 extern float g_cameraMinDistance;

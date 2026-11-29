@@ -53,7 +53,7 @@ __declspec(noinline) CEntryQueueMgr::~CEntryQueueMgr() {
 // FUNCTION: fn_19660
 void CEntryQueueMgr::SendAdmissionReply(int result) {
   if (!this->current) {
-    if (result == 2) {
+    if (result == ENTRYQUEUE_LOBBY_REPLY_DECLINE) {
       this->ready = 0;
     }
     return;
@@ -64,7 +64,7 @@ void CEntryQueueMgr::SendAdmissionReply(int result) {
   strcpy_s(packet.queueName, sizeof(packet.queueName), this->current->name);
   strcpy_s(packet.characterName, sizeof(packet.characterName), this->characterName.text);
   packet.result = static_cast<std::uint8_t>(result);
-  if (result == 2) {
+  if (result == ENTRYQUEUE_LOBBY_REPLY_DECLINE) {
     this->ready = 0;
   }
 
@@ -285,7 +285,7 @@ void CEntryQueueMgr::OnResultNotice(const EntryQueueNotice* notice) {
 // FUNCTION: fn_19674
 void CEntryQueueMgr::OnNotify(const EntryQueueNotice* notice) {
   switch (notice->result) {
-  case 1:
+  case ENTRYQUEUE_LOBBY_ADMISSION_ACCEPTED:
     g_soundMgr->PlayWave("se_btg_forward.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
   }
 }

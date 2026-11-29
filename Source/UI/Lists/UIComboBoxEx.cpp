@@ -14,8 +14,8 @@
 
 #include <algorithm>
 
-// OFFSET: 0x00872C00
-// FUNCTION: fn_11136
+// OFFSET: 0x00870770
+// FUNCTION: fn_47471
 UIComboBoxEx::~UIComboBoxEx() = default;
 
 // OFFSET: 0x0087B5A0
@@ -300,7 +300,7 @@ void UIComboBoxEx2::OnCreate(int width, int height) {
   auto* vertical = new UIScrollBar_Navi();
   this->verticalBar = vertical;
   const int thickness = vertical->thickness;
-  vertical->vertical = 1;
+  vertical->vertical = SCROLLBAR_VERTICAL;
   vertical->UIWindow::Resize(thickness, height);
   vertical->Move((width - 7), 0);
   vertical->OnCreate(thickness, height);
@@ -310,7 +310,7 @@ void UIComboBoxEx2::OnCreate(int width, int height) {
   auto* horizontal = new UIScrollBar();
   this->horizontalBar = horizontal;
   const int horizontalHeight = horizontal->thickness;
-  horizontal->vertical = 0;
+  horizontal->vertical = SCROLLBAR_HORIZONTAL;
   horizontal->UIWindow::Resize((width - 7), horizontalHeight);
   horizontal->Move(0, (height - 7));
   horizontal->OnCreate((width - 7), horizontalHeight);
@@ -354,13 +354,13 @@ void UIComboBoxEx2::Paint() {
 
   for (int row = top; row < end; ++row) {
     if (this->alignment == 0) {
-      this->DrawTextAt(3 - this->horizontalOffset, this->lineHeight * (row - top) + 2, this->lines[row].text.c_str(), 0, 0, 12, this->lines[row].color, 0, 0);
+      this->DrawTextAt(3 - this->horizontalOffset, this->lineHeight * (row - top) + 2, lines[row].text.c_str(), 0, 0, 12, lines[row].color, 0, 0);
     } else if (this->alignment == 1) {
       const int x = static_cast<int>(
         static_cast<float>(geometryRef.width) * 0.5f -
-        static_cast<float>(this->TextWidth(this->lines[row].text.c_str(), 0, 0, 12, 0, 0)) * 0.5f
+        static_cast<float>(this->TextWidth(lines[row].text.c_str(), 0, 0, 12, 0, 0)) * 0.5f
       );
-      this->DrawTextAt(x, this->lineHeight * (row - top) + 2, this->lines[row].text.c_str(), 0, 0, 12, this->lines[row].color, 0, 0);
+      this->DrawTextAt(x, this->lineHeight * (row - top) + 2, lines[row].text.c_str(), 0, 0, 12, lines[static_cast<int>(row)].color, 0, 0);
     }
   }
 

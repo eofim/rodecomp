@@ -246,13 +246,13 @@ void UIItemTagCtrl::AddItemTag(const ITEM_INFO& item, unsigned int color) {
   link += this->ItemLinkNumberText(std::atoi(item.itemId.c_str()));
 
   if (item.refiningLevel != 0) {
-    link.push_back(delimiters[3]);
+    link.push_back(delimiters[ITEM_LINK_DELIMITER_REFINE]);
     link += this->ItemLinkNumberText(item.refiningLevel);
   }
 
-  link += delimiters[4];
+  link += delimiters[ITEM_LINK_DELIMITER_SPRITE];
   link += this->ItemLinkNumberText(item.sprite);
-  link.push_back(delimiters[5]);
+  link.push_back(delimiters[ITEM_LINK_DELIMITER_GRADE]);
   link += this->ItemLinkNumberText(item.grade);
 
   int slots = item.SlotCount();
@@ -268,18 +268,18 @@ void UIItemTagCtrl::AddItemTag(const ITEM_INFO& item, unsigned int color) {
   }
 
   for (int index = 0; index < slots; ++index, ++cards) {
-    link += delimiters[7];
+    link += delimiters[ITEM_LINK_DELIMITER_CARD];
     link += this->ItemLinkNumberText(index < 4 ? *cards : 0);
   }
 
   const ItemOptionRecord* options = item.options;
   const int optionCount = item.optionCount;
   for (int index = 0; index < optionCount; ++index) {
-    link += delimiters[9];
+    link += delimiters[ITEM_LINK_DELIMITER_OPTION_ID];
     link += this->ItemLinkNumberText(options[index].id);
-    link += delimiters[10];
+    link += delimiters[ITEM_LINK_DELIMITER_OPTION_PARAMETER];
     link += this->ItemLinkNumberText(options[index].parameter);
-    link += delimiters[11];
+    link += delimiters[ITEM_LINK_DELIMITER_OPTION_VALUE];
     link += this->ItemLinkNumberText(options[index].value);
   }
 
@@ -392,13 +392,13 @@ void UIItemTagCtrl::UpdateItemTags() {
             break;
           }
 
-          if (firstVisible <= prefix.size()) {
+          if (prefix.size() >= static_cast<std::size_t>(firstVisible)) {
             visible = prefix.substr(firstVisible);
           }
 
           if (firstVisible != 0) {
             x = 1000;
-            if (prefix.size() > firstVisible) {
+            if (prefix.size() > static_cast<std::size_t>(firstVisible)) {
               x = 0;
             }
           } else {
@@ -414,9 +414,12 @@ void UIItemTagCtrl::UpdateItemTags() {
         if (!g_windowMgr.rodexComposeWnd || g_windowMgr.rodexComposeWnd->m_contents == g_windowMgr.GetHoverWindow()) {
           const int cursor = g_serverLanguage->cursor;
           if (cursor > static_cast<int>(prefix.size()) && cursor < static_cast<int>(prefix.size()) + bytes + 2) {
-            const int position = cursor < static_cast<int>(prefix.size()) + bytes / 2 + 1
-                                     ? static_cast<int>(prefix.size()) + bytes + 2
-                                     : static_cast<int>(prefix.size());
+            int position;
+            if (cursor < static_cast<int>(prefix.size()) + bytes / 2 + 1) {
+              position = static_cast<int>(prefix.size()) + bytes + 2;
+            } else {
+              position = static_cast<int>(prefix.size());
+            }
             g_serverLanguage->Select(position, position);
           }
         }
@@ -425,9 +428,9 @@ void UIItemTagCtrl::UpdateItemTags() {
         this->linkedText += g_itemLinkTagBegin;
         this->linkedText += current->link;
         this->linkedText += g_itemLinkTagEnd;
-        remaining = remaining.substr(found + display.size());
         prefix += display;
         entry = ++current;
+        remaining = remaining.substr(found + display.size());
         if (entry == this->tags.end()) {
           break;
         }

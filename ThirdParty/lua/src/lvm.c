@@ -32,6 +32,8 @@
 #define MAXTAGLOOP	100
 
 
+// OFFSET: 0x0053D7F0
+// FUNCTION: fn_01673
 const TValue *luaV_tonumber (const TValue *obj, TValue *n) {
   lua_Number num;
   if (ttisnumber(obj)) return obj;
@@ -44,6 +46,8 @@ const TValue *luaV_tonumber (const TValue *obj, TValue *n) {
 }
 
 
+// OFFSET: 0x0053D840
+// FUNCTION: fn_01674
 int luaV_tostring (lua_State *L, StkId obj) {
   if (!ttisnumber(obj))
     return 0;
@@ -77,6 +81,8 @@ static void traceexec (lua_State *L, const Instruction *pc) {
 }
 
 
+// OFFSET: 0x0053B860
+// FUNCTION: fn_01663
 static void callTMres (lua_State *L, StkId res, const TValue *f,
                         const TValue *p1, const TValue *p2) {
   ptrdiff_t result = savestack(L, res);
@@ -105,6 +111,8 @@ static void callTM (lua_State *L, const TValue *f, const TValue *p1,
 }
 
 
+// OFFSET: 0x0053D4F0
+// FUNCTION: fn_01670
 void luaV_gettable (lua_State *L, const TValue *t, TValue *key, StkId val) {
   int loop;
   for (loop = 0; loop < MAXTAGLOOP; loop++) {
@@ -169,6 +177,8 @@ static int call_binTM (lua_State *L, const TValue *p1, const TValue *p2,
 }
 
 
+// OFFSET: 0x0053B990
+// FUNCTION: fn_01665
 static const TValue *get_compTM (lua_State *L, Table *mt1, Table *mt2,
                                   TMS event) {
   const TValue *tm1 = fasttm(L, mt1, event);
@@ -183,6 +193,8 @@ static const TValue *get_compTM (lua_State *L, Table *mt1, Table *mt2,
 }
 
 
+// OFFSET: 0x0053B910
+// FUNCTION: fn_01664
 static int call_orderTM (lua_State *L, const TValue *p1, const TValue *p2,
                          TMS event) {
   const TValue *tm1 = luaT_gettmbyobj(L, p1, event);
@@ -196,6 +208,8 @@ static int call_orderTM (lua_State *L, const TValue *p1, const TValue *p2,
 }
 
 
+// OFFSET: 0x0053BA20
+// FUNCTION: fn_01666
 static int l_strcmp (const TString *ls, const TString *rs) {
   const char *l = getstr(ls);
   size_t ll = ls->tsv.len;
@@ -218,6 +232,8 @@ static int l_strcmp (const TString *ls, const TString *rs) {
 }
 
 
+// OFFSET: 0x0053D5E0
+// FUNCTION: fn_01671
 int luaV_lessthan (lua_State *L, const TValue *l, const TValue *r) {
   int res;
   if (ttype(l) != ttype(r))
@@ -248,6 +264,8 @@ static int lessequal (lua_State *L, const TValue *l, const TValue *r) {
 }
 
 
+// OFFSET: 0x0053BD40
+// FUNCTION: fn_01668
 int luaV_equalval (lua_State *L, const TValue *t1, const TValue *t2) {
   const TValue *tm;
   lua_assert(ttype(t1) == ttype(t2));
@@ -275,6 +293,8 @@ int luaV_equalval (lua_State *L, const TValue *t1, const TValue *t2) {
 }
 
 
+// OFFSET: 0x0053BAA0
+// FUNCTION: fn_01667
 void luaV_concat (lua_State *L, int total, int last) {
   do {
     StkId top = L->base + last + 1;
@@ -310,7 +330,9 @@ void luaV_concat (lua_State *L, int total, int last) {
 }
 
 
-static void Arith (lua_State *L, StkId ra, const TValue *rb,
+// OFFSET: 0x0053B650
+// FUNCTION: fn_01662
+__inline void Arith (lua_State *L, StkId ra, const TValue *rb,
                    const TValue *rc, TMS op) {
   TValue tempb, tempc;
   const TValue *b, *c;
@@ -331,7 +353,6 @@ static void Arith (lua_State *L, StkId ra, const TValue *rb,
   else if (!call_binTM(L, rb, rc, ra, op))
     luaG_aritherror(L, rb, rc);
 }
-
 
 
 /*
@@ -370,6 +391,8 @@ static void Arith (lua_State *L, StkId ra, const TValue *rb,
 
 
 
+// OFFSET: 0x0053BE10
+// FUNCTION: fn_01669
 void luaV_execute (lua_State *L, int nexeccalls) {
   LClosure *cl;
   StkId base;

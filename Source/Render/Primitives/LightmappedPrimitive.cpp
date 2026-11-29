@@ -27,7 +27,7 @@ ModelRenderCommand::ModelRenderCommand() : RenderCommand(0) {
   this->commandMode = 0;
   this->sourceBlend = 0;
   this->destinationBlend = 0;
-  this->textureMode = 0;
+  this->textureMode = TEXTURE_MODE_MODULATE_COLOR_AND_ALPHA;
   this->primitiveType = D3DPT_TRIANGLELIST;
 }
 
@@ -40,7 +40,7 @@ inline void ReleaseArray(T*& buffer) {
 
 // OFFSET: 0x00569310
 // FUNCTION: fn_02254
-void LightmappedBuffer::Clear() {
+LightmappedBuffer::~LightmappedBuffer() {
   ReleaseArray(this->vertices);
   ReleaseArray(this->indices);
 }

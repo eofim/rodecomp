@@ -43,6 +43,8 @@ typedef png_libpng_version_1_6_36 Your_png_h_is_not_version_1_6_36;
  */
 
 #ifdef PNG_READ_SUPPORTED
+// OFFSET: 0x00E70540
+// FUNCTION: fn_47569
 void PNGAPI
 png_set_sig_bytes(png_structrp png_ptr, int num_bytes)
 {
@@ -70,6 +72,8 @@ png_set_sig_bytes(png_structrp png_ptr, int num_bytes)
  * respectively, to be less than, to match, or be greater than the correct
  * PNG signature (this is the same behavior as strcmp, memcmp, etc).
  */
+// OFFSET: 0x00E70570
+// FUNCTION: fn_25134
 int PNGAPI
 png_sig_cmp(png_const_bytep sig, size_t start, size_t num_to_check)
 {
@@ -94,6 +98,8 @@ png_sig_cmp(png_const_bytep sig, size_t start, size_t num_to_check)
 
 #if defined(PNG_READ_SUPPORTED) || defined(PNG_WRITE_SUPPORTED)
 /* Function to allocate memory for zlib */
+// OFFSET: 0x00E708D0
+// FUNCTION: fn_25137
 PNG_FUNCTION(voidpf /* PRIVATE */,
 png_zalloc,(voidpf png_ptr, uInt items, uInt size),PNG_ALLOCATED)
 {
@@ -123,6 +129,8 @@ png_zfree(voidpf png_ptr, voidpf ptr)
 /* Reset the CRC variable to 32 bits of 1's.  Care must be taken
  * in case CRC is > 32 bits to leave the top bits 0.
  */
+// OFFSET: 0x00E70490
+// FUNCTION: fn_25132
 void /* PRIVATE */
 png_reset_crc(png_structrp png_ptr)
 {
@@ -189,6 +197,8 @@ png_calculate_crc(png_structrp png_ptr, png_const_bytep ptr, size_t length)
 /* Check a user supplied version number, called from both read and write
  * functions that create a png_struct.
  */
+// OFFSET: 0x00E70650
+// FUNCTION: fn_25135
 int
 png_user_version_check(png_structrp png_ptr, png_const_charp user_png_ver)
 {
@@ -246,6 +256,8 @@ png_user_version_check(png_structrp png_ptr, png_const_charp user_png_ver)
 /* Generic function to create a png_struct for either read or write - this
  * contains the common initialization.
  */
+// OFFSET: 0x00E6EF40
+// FUNCTION: fn_25103
 PNG_FUNCTION(png_structp /* PRIVATE */,
 png_create_png_struct,(png_const_charp user_png_ver, png_voidp error_ptr,
     png_error_ptr error_fn, png_error_ptr warn_fn, png_voidp mem_ptr,
@@ -350,6 +362,8 @@ png_create_png_struct,(png_const_charp user_png_ver, png_voidp error_ptr,
 }
 
 /* Allocate the memory for an info_struct for the application. */
+// OFFSET: 0x00E6EF00
+// FUNCTION: fn_25102
 PNG_FUNCTION(png_infop,PNGAPI
 png_create_info_struct,(png_const_structrp png_ptr),PNG_ALLOCATED)
 {
@@ -382,6 +396,8 @@ png_create_info_struct,(png_const_structrp png_ptr),PNG_ALLOCATED)
  * APIs.  This ensures that all possible approaches free the same data (all of
  * it).
  */
+// OFFSET: 0x00E6F290
+// FUNCTION: fn_25105
 void PNGAPI
 png_destroy_info_struct(png_const_structrp png_ptr, png_infopp info_ptr_ptr)
 {
@@ -448,6 +464,8 @@ png_info_init_3,(png_infopp ptr_ptr, size_t png_info_struct_size),
 }
 
 /* The following API is not called internally */
+// OFFSET: 0x00E6F0D0
+// FUNCTION: fn_47566
 void PNGAPI
 png_data_freer(png_const_structrp png_ptr, png_inforp info_ptr,
     int freer, png_uint_32 mask)
@@ -467,6 +485,8 @@ png_data_freer(png_const_structrp png_ptr, png_inforp info_ptr,
       png_error(png_ptr, "Unknown freer parameter in png_data_freer");
 }
 
+// OFFSET: 0x00E6F340
+// FUNCTION: fn_25107
 void PNGAPI
 png_free_data(png_const_structrp png_ptr, png_inforp info_ptr, png_uint_32 mask,
     int num)
@@ -733,9 +753,12 @@ png_save_int_32(png_bytep buf, png_int_32 i)
 /* Convert the supplied time into an RFC 1123 string suitable for use in
  * a "Creation Time" or other text-based time string.
  */
+// OFFSET: 0x00E6ED60
+// FUNCTION: fn_25101
 int PNGAPI
 png_convert_to_rfc1123_buffer(char out[29], png_const_timep ptime)
 {
+   // GLOBAL: gl_28396
    static const char short_months[12][4] =
         {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -743,7 +766,7 @@ png_convert_to_rfc1123_buffer(char out[29], png_const_timep ptime)
    if (out == NULL)
       return 0;
 
-   if (ptime->year > 9999 /* RFC1123 limitation */ ||
+   if (ptime->year > 9999 ||
        ptime->month == 0    ||  ptime->month > 12  ||
        ptime->day   == 0    ||  ptime->day   > 31  ||
        ptime->hour  > 23    ||  ptime->minute > 59 ||
@@ -752,7 +775,7 @@ png_convert_to_rfc1123_buffer(char out[29], png_const_timep ptime)
 
    {
       size_t pos = 0;
-      char number_buf[5]; /* enough for a four-digit year */
+      char number_buf[5];
 
 #     define APPEND_STRING(string) pos = png_safecat(out, 29, pos, (string))
 #     define APPEND_NUMBER(format, value)\
@@ -770,7 +793,7 @@ png_convert_to_rfc1123_buffer(char out[29], png_const_timep ptime)
       APPEND_NUMBER(PNG_NUMBER_FORMAT_02u, (unsigned)ptime->minute);
       APPEND(':');
       APPEND_NUMBER(PNG_NUMBER_FORMAT_02u, (unsigned)ptime->second);
-      APPEND_STRING(" +0000"); /* This reliably terminates the buffer */
+      APPEND_STRING(" +0000");
       PNG_UNUSED (pos)
 
 #     undef APPEND
@@ -787,6 +810,8 @@ png_convert_to_rfc1123_buffer(char out[29], png_const_timep ptime)
  * Deprecated because it causes png_struct to carry a spurious temporary
  * buffer (png_struct::time_buffer), better to have the caller pass this in.
  */
+// OFFSET: 0x00E6ED20
+// FUNCTION: fn_47565
 png_const_charp PNGAPI
 png_convert_to_rfc1123(png_structrp png_ptr, png_const_timep ptime)
 {
@@ -922,6 +947,8 @@ png_build_grayscale_palette(int bit_depth, png_colorp palette)
 #endif
 
 #ifdef PNG_SET_UNKNOWN_CHUNKS_SUPPORTED
+// OFFSET: 0x00E6F9A0
+// FUNCTION: fn_25115
 int PNGAPI
 png_handle_as_unknown(png_const_structrp png_ptr, png_const_bytep chunk_name)
 {
@@ -957,6 +984,8 @@ png_handle_as_unknown(png_const_structrp png_ptr, png_const_bytep chunk_name)
 
 #if defined(PNG_READ_UNKNOWN_CHUNKS_SUPPORTED) ||\
    defined(PNG_HANDLE_AS_UNKNOWN_SUPPORTED)
+// OFFSET: 0x00E6E2C0
+// FUNCTION: fn_25086
 int /* PRIVATE */
 png_chunk_unknown_handling(png_const_structrp png_ptr, png_uint_32 chunk_name)
 {
@@ -970,6 +999,8 @@ png_chunk_unknown_handling(png_const_structrp png_ptr, png_uint_32 chunk_name)
 
 #ifdef PNG_READ_SUPPORTED
 /* This function, added to libpng-1.0.6g, is untested. */
+// OFFSET: 0x00E704B0
+// FUNCTION: fn_47567
 int PNGAPI
 png_reset_zstream(png_structrp png_ptr)
 {
@@ -994,6 +1025,8 @@ png_access_version_number(void)
  * If it doesn't 'ret' is used to set it to something appropriate, even in cases
  * like Z_OK or Z_STREAM_END where the error code is apparently a success code.
  */
+// OFFSET: 0x00E70920
+// FUNCTION: fn_25139
 void /* PRIVATE */
 png_zstream_error(png_structrp png_ptr, int ret)
 {
@@ -1066,6 +1099,8 @@ png_zstream_error(png_structrp png_ptr, int ret)
 
 /* Added at libpng version 1.2.34 and 1.4.0 (moved from pngset.c) */
 #ifdef PNG_GAMMA_SUPPORTED /* always set if COLORSPACE */
+// OFFSET: 0x00E6E360
+// FUNCTION: fn_25088
 static int
 png_colorspace_check_gamma(png_const_structrp png_ptr,
     png_colorspacerp colorspace, png_fixed_point gAMA, int from)
@@ -1110,6 +1145,8 @@ png_colorspace_check_gamma(png_const_structrp png_ptr,
    return 1;
 }
 
+// OFFSET: 0x00E6E6A0
+// FUNCTION: fn_25094
 void /* PRIVATE */
 png_colorspace_set_gamma(png_const_structrp png_ptr,
     png_colorspacerp colorspace, png_fixed_point gAMA)
@@ -1165,6 +1202,8 @@ png_colorspace_set_gamma(png_const_structrp png_ptr,
    png_chunk_report(png_ptr, errmsg, PNG_CHUNK_WRITE_ERROR);
 }
 
+// OFFSET: 0x00E6EAD0
+// FUNCTION: fn_25099
 void /* PRIVATE */
 png_colorspace_sync_info(png_const_structrp png_ptr, png_inforp info_ptr)
 {
@@ -1211,6 +1250,8 @@ png_colorspace_sync_info(png_const_structrp png_ptr, png_inforp info_ptr)
 }
 
 #ifdef PNG_READ_SUPPORTED
+// OFFSET: 0x00E6EA70
+// FUNCTION: fn_25098
 void /* PRIVATE */
 png_colorspace_sync(png_const_structrp png_ptr, png_inforp info_ptr)
 {
@@ -1229,6 +1270,8 @@ png_colorspace_sync(png_const_structrp png_ptr, png_inforp info_ptr)
  * non-zero on a parameter error.  The X, Y and Z values are required to be
  * positive and less than 1.0.
  */
+// OFFSET: 0x00E70780
+// FUNCTION: fn_25136
 static int
 png_xy_from_XYZ(png_xy *xy, const png_XYZ *XYZ)
 {
@@ -1272,6 +1315,8 @@ png_xy_from_XYZ(png_xy *xy, const png_XYZ *XYZ)
    return 0;
 }
 
+// OFFSET: 0x00E6CE50
+// FUNCTION: fn_25073
 static int
 png_XYZ_from_xy(png_XYZ *XYZ, const png_xy *xy)
 {
@@ -1538,6 +1583,8 @@ png_XYZ_from_xy(png_XYZ *XYZ, const png_xy *xy)
    return 0; /*success*/
 }
 
+// OFFSET: 0x00E6D150
+// FUNCTION: fn_25074
 static int
 png_XYZ_normalize(png_XYZ *XYZ)
 {
@@ -1588,6 +1635,8 @@ png_XYZ_normalize(png_XYZ *XYZ)
    return 0;
 }
 
+// OFFSET: 0x00E6E440
+// FUNCTION: fn_25090
 static int
 png_colorspace_endpoints_match(const png_xy *xy1, const png_xy *xy2, int delta)
 {
@@ -1614,6 +1663,8 @@ png_colorspace_endpoints_match(const png_xy *xy1, const png_xy *xy2, int delta)
  * check is to round-trip xy -> XYZ -> xy and then check that the result is
  * within a small percentage of the original.
  */
+// OFFSET: 0x00E6E3F0
+// FUNCTION: fn_25089
 static int
 png_colorspace_check_xy(png_XYZ *XYZ, const png_xy *xy)
 {
@@ -1640,6 +1691,8 @@ png_colorspace_check_xy(png_XYZ *XYZ, const png_xy *xy)
 /* This is the check going the other way.  The XYZ is modified to normalize it
  * (another side-effect) and the xy chromaticities are returned.
  */
+// OFFSET: 0x00E6E310
+// FUNCTION: fn_25087
 static int
 png_colorspace_check_XYZ(png_xy *xy, png_XYZ *XYZ)
 {
@@ -1716,6 +1769,8 @@ png_colorspace_set_xy_and_XYZ(png_const_structrp png_ptr,
    return 2; /* ok and changed */
 }
 
+// OFFSET: 0x00E6E5A0
+// FUNCTION: fn_25092
 int /* PRIVATE */
 png_colorspace_set_chromaticities(png_const_structrp png_ptr,
     png_colorspacerp colorspace, const png_xy *xy, int preferred)
@@ -1753,6 +1808,8 @@ png_colorspace_set_chromaticities(png_const_structrp png_ptr,
    return 0; /* failed */
 }
 
+// OFFSET: 0x00E6E610
+// FUNCTION: fn_25093
 int /* PRIVATE */
 png_colorspace_set_endpoints(png_const_structrp png_ptr,
     png_colorspacerp colorspace, const png_XYZ *XYZ_in, int preferred)
@@ -1792,6 +1849,8 @@ png_icc_tag_char(png_uint_32 byte)
       return '?';
 }
 
+// OFFSET: 0x00E70000
+// FUNCTION: fn_25122
 static void
 png_icc_tag_name(char *name, png_uint_32 tag)
 {
@@ -1803,6 +1862,8 @@ png_icc_tag_name(char *name, png_uint_32 tag)
    name[5] = '\'';
 }
 
+// OFFSET: 0x00E6CE10
+// FUNCTION: fn_25072
 static int
 is_ICC_signature_char(png_alloc_size_t it)
 {
@@ -1810,6 +1871,8 @@ is_ICC_signature_char(png_alloc_size_t it)
       (it >= 97 && it <= 122);
 }
 
+// OFFSET: 0x00E6CDB0
+// FUNCTION: fn_25071
 static int
 is_ICC_signature(png_alloc_size_t it)
 {
@@ -1819,6 +1882,8 @@ is_ICC_signature(png_alloc_size_t it)
       is_ICC_signature_char(it & 0xff);
 }
 
+// OFFSET: 0x00E6FE50
+// FUNCTION: fn_25119
 static int
 png_icc_profile_error(png_const_structrp png_ptr, png_colorspacerp colorspace,
     png_const_charp name, png_alloc_size_t value, png_const_charp reason)
@@ -1868,6 +1933,8 @@ png_icc_profile_error(png_const_structrp png_ptr, png_colorspacerp colorspace,
 #endif /* sRGB || iCCP */
 
 #ifdef PNG_sRGB_SUPPORTED
+// OFFSET: 0x00E6E880
+// FUNCTION: fn_25096
 int /* PRIVATE */
 png_colorspace_set_sRGB(png_const_structrp png_ptr, png_colorspacerp colorspace,
     int intent)
@@ -1966,6 +2033,8 @@ png_colorspace_set_sRGB(png_const_structrp png_ptr, png_colorspacerp colorspace,
 static const png_byte D50_nCIEXYZ[12] =
    { 0x00, 0x00, 0xf6, 0xd6, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0xd3, 0x2d };
 
+// OFFSET: 0x00E6CD80
+// FUNCTION: fn_25070
 static int /* bool */
 icc_check_length(png_const_structrp png_ptr, png_colorspacerp colorspace,
     png_const_charp name, png_uint_32 profile_length)
@@ -1977,39 +2046,28 @@ icc_check_length(png_const_structrp png_ptr, png_colorspacerp colorspace,
 }
 
 #ifdef PNG_READ_iCCP_SUPPORTED
-int /* PRIVATE */
+// OFFSET: 0x00E6FCF0
+// FUNCTION: fn_25117
+int
 png_icc_check_length(png_const_structrp png_ptr, png_colorspacerp colorspace,
     png_const_charp name, png_uint_32 profile_length)
 {
    if (!icc_check_length(png_ptr, colorspace, name, profile_length))
       return 0;
 
-   /* This needs to be here because the 'normal' check is in
-    * png_decompress_chunk, yet this happens after the attempt to
-    * png_malloc_base the required data.  We only need this on read; on write
-    * the caller supplies the profile buffer so libpng doesn't allocate it.  See
-    * the call to icc_check_length below (the write case).
-    */
 #  ifdef PNG_SET_USER_LIMITS_SUPPORTED
       else if (png_ptr->user_chunk_malloc_max > 0 &&
                png_ptr->user_chunk_malloc_max < profile_length)
          return png_icc_profile_error(png_ptr, colorspace, name, profile_length,
              "exceeds application limits");
-#  elif PNG_USER_CHUNK_MALLOC_MAX > 0
-      else if (PNG_USER_CHUNK_MALLOC_MAX < profile_length)
-         return png_icc_profile_error(png_ptr, colorspace, name, profile_length,
-             "exceeds libpng limits");
-#  else /* !SET_USER_LIMITS */
-      /* This will get compiled out on all 32-bit and better systems. */
-      else if (PNG_SIZE_MAX < profile_length)
-         return png_icc_profile_error(png_ptr, colorspace, name, profile_length,
-             "exceeds system limits");
-#  endif /* !SET_USER_LIMITS */
+#  endif
 
    return 1;
 }
 #endif /* READ_iCCP */
 
+// OFFSET: 0x00E6F9E0
+// FUNCTION: fn_25116
 int /* PRIVATE */
 png_icc_check_header(png_const_structrp png_ptr, png_colorspacerp colorspace,
     png_const_charp name, png_uint_32 profile_length,
@@ -2193,6 +2251,8 @@ png_icc_check_header(png_const_structrp png_ptr, png_colorspacerp colorspace,
    return 1;
 }
 
+// OFFSET: 0x00E6FD50
+// FUNCTION: fn_25118
 int /* PRIVATE */
 png_icc_check_tag_table(png_const_structrp png_ptr, png_colorspacerp colorspace,
     png_const_charp name, png_uint_32 profile_length,
@@ -2303,6 +2363,8 @@ static const struct
        "1998/02/09 06:49:00", 3144, "HP-Microsoft sRGB v2 media-relative")
 };
 
+// OFFSET: 0x00E6EB40
+// FUNCTION: fn_25100
 static int
 png_compare_ICC_profile_with_sRGB(png_const_structrp png_ptr,
     png_const_bytep profile, uLong adler)
@@ -2424,6 +2486,8 @@ png_compare_ICC_profile_with_sRGB(png_const_structrp png_ptr,
    return 0; /* no match */
 }
 
+// OFFSET: 0x00E6FF90
+// FUNCTION: fn_25120
 void /* PRIVATE */
 png_icc_set_sRGB(png_const_structrp png_ptr,
     png_colorspacerp colorspace, png_const_bytep profile, uLong adler)
@@ -2438,6 +2502,8 @@ png_icc_set_sRGB(png_const_structrp png_ptr,
 #endif /* PNG_sRGB_PROFILE_CHECKS >= 0 */
 #endif /* sRGB */
 
+// OFFSET: 0x00E6E520
+// FUNCTION: fn_25091
 int /* PRIVATE */
 png_colorspace_set_ICC(png_const_structrp png_ptr, png_colorspacerp colorspace,
     png_const_charp name, png_uint_32 profile_length, png_const_bytep profile,
@@ -2465,6 +2531,8 @@ png_colorspace_set_ICC(png_const_structrp png_ptr, png_colorspacerp colorspace,
 #endif /* iCCP */
 
 #ifdef PNG_READ_RGB_TO_GRAY_SUPPORTED
+// OFFSET: 0x00E6E720
+// FUNCTION: fn_25095
 void /* PRIVATE */
 png_colorspace_set_rgb_coefficients(png_structrp png_ptr)
 {
@@ -2708,6 +2776,8 @@ png_check_IHDR(png_const_structrp png_ptr,
 #define png_fp_add(state, flags) ((state) |= (flags))
 #define png_fp_set(state, value) ((state) = (value) | ((state) & PNG_FP_STICKY))
 
+// OFFSET: 0x00E6E0E0
+// FUNCTION: fn_25084
 int /* PRIVATE */
 png_check_fp_number(png_const_charp string, size_t size, int *statep,
     png_size_tp whereami)
@@ -2835,6 +2905,8 @@ PNG_FP_End:
 
 
 /* The same but for a complete string. */
+// OFFSET: 0x00E6E270
+// FUNCTION: fn_25085
 int
 png_check_fp_string(png_const_charp string, size_t size)
 {
@@ -2892,12 +2964,10 @@ png_pow10(int power)
  * precision.
  */
 #if GCC_STRICT_OVERFLOW
-#pragma GCC diagnostic push
 /* The problem arises below with exp_b10, which can never overflow because it
  * comes, originally, from frexp and is therefore limited to a range which is
  * typically +/-710 (log2(DBL_MAX)/log2(DBL_MIN)).
  */
-#pragma GCC diagnostic warning "-Wstrict-overflow=2"
 #endif /* GCC_STRICT_OVERFLOW */
 void /* PRIVATE */
 png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
@@ -3221,7 +3291,6 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
    png_error(png_ptr, "ASCII conversion buffer too small");
 }
 #if GCC_STRICT_OVERFLOW
-#pragma GCC diagnostic pop
 #endif /* GCC_STRICT_OVERFLOW */
 
 #  endif /* FLOATING_POINT */
@@ -3312,6 +3381,8 @@ png_ascii_from_fixed(png_const_structrp png_ptr, png_charp ascii,
    defined(PNG_READ_RGB_TO_GRAY_SUPPORTED)) || \
    (defined(PNG_sCAL_SUPPORTED) && \
    defined(PNG_FLOATING_ARITHMETIC_SUPPORTED))
+// OFFSET: 0x00E6F2E0
+// FUNCTION: fn_25106
 png_fixed_point
 png_fixed(png_const_structrp png_ptr, double fp, png_const_charp text)
 {
@@ -3342,9 +3413,9 @@ png_fixed(png_const_structrp png_ptr, double fp, png_const_charp text)
  * reveal any tests which have the form GCC complains about, so presumably the
  * optimizer is moving an add or subtract into the 'if' somewhere.
  */
-#pragma GCC diagnostic push
-#pragma GCC diagnostic warning "-Wstrict-overflow=2"
 #endif /* GCC_STRICT_OVERFLOW */
+// OFFSET: 0x00E701C0
+// FUNCTION: fn_25126
 int
 png_muldiv(png_fixed_point_p res, png_fixed_point a, png_int_32 times,
     png_int_32 divisor)
@@ -3460,7 +3531,6 @@ png_muldiv(png_fixed_point_p res, png_fixed_point a, png_int_32 times,
    return 0;
 }
 #if GCC_STRICT_OVERFLOW
-#pragma GCC diagnostic pop
 #endif /* GCC_STRICT_OVERFLOW */
 #endif /* READ_GAMMA || INCH_CONVERSIONS */
 
@@ -3468,6 +3538,8 @@ png_muldiv(png_fixed_point_p res, png_fixed_point a, png_int_32 times,
 /* The following is for when the caller doesn't much care about the
  * result.
  */
+// OFFSET: 0x00E70270
+// FUNCTION: fn_25127
 png_fixed_point
 png_muldiv_warn(png_const_structrp png_ptr, png_fixed_point a, png_int_32 times,
     png_int_32 divisor)
@@ -3484,6 +3556,8 @@ png_muldiv_warn(png_const_structrp png_ptr, png_fixed_point a, png_int_32 times,
 
 #ifdef PNG_GAMMA_SUPPORTED /* more fixed point functions for gamma */
 /* Calculate a reciprocal, return 0 on div-by-zero or overflow. */
+// OFFSET: 0x00E703A0
+// FUNCTION: fn_25130
 png_fixed_point
 png_reciprocal(png_fixed_point a)
 {
@@ -3505,6 +3579,8 @@ png_reciprocal(png_fixed_point a)
 /* This is the shared test on whether a gamma value is 'significant' - whether
  * it is worth doing gamma correction.
  */
+// OFFSET: 0x00E6F920
+// FUNCTION: fn_25111
 int /* PRIVATE */
 png_gamma_significant(png_fixed_point gamma_val)
 {
@@ -3516,6 +3592,8 @@ png_gamma_significant(png_fixed_point gamma_val)
 #ifdef PNG_READ_GAMMA_SUPPORTED
 #ifdef PNG_16BIT_SUPPORTED
 /* A local convenience routine. */
+// OFFSET: 0x00E70330
+// FUNCTION: fn_25129
 static png_fixed_point
 png_product2(png_fixed_point a, png_fixed_point b)
 {
@@ -3539,6 +3617,8 @@ png_product2(png_fixed_point a, png_fixed_point b)
 #endif /* 16BIT */
 
 /* The inverse of the above. */
+// OFFSET: 0x00E70410
+// FUNCTION: fn_25131
 png_fixed_point
 png_reciprocal2(png_fixed_point a, png_fixed_point b)
 {
@@ -3860,6 +3940,8 @@ png_exp16bit(png_fixed_point lg2)
 #endif /* 16BIT */
 #endif /* FLOATING_ARITHMETIC */
 
+// OFFSET: 0x00E6F880
+// FUNCTION: fn_25109
 png_byte
 png_gamma_8bit_correct(unsigned int value, png_fixed_point gamma_val)
 {
@@ -3908,6 +3990,8 @@ png_gamma_8bit_correct(unsigned int value, png_fixed_point gamma_val)
 }
 
 #ifdef PNG_16BIT_SUPPORTED
+// OFFSET: 0x00E6F810
+// FUNCTION: fn_25108
 png_uint_16
 png_gamma_16bit_correct(unsigned int value, png_fixed_point gamma_val)
 {
@@ -3943,6 +4027,8 @@ png_gamma_16bit_correct(unsigned int value, png_fixed_point gamma_val)
  * is nominally a 16-bit value if bit depth is 8 then the result is
  * 8-bit (as are the arguments.)
  */
+// OFFSET: 0x00E6F8F0
+// FUNCTION: fn_25110
 png_uint_16 /* PRIVATE */
 png_gamma_correct(png_structrp png_ptr, unsigned int value,
     png_fixed_point gamma_val)
@@ -4045,6 +4131,8 @@ png_build_16bit_table(png_structrp png_ptr, png_uint_16pp *ptable,
 /* NOTE: this function expects the *inverse* of the overall gamma transformation
  * required.
  */
+// OFFSET: 0x00E6DA50
+// FUNCTION: fn_25079
 static void
 png_build_16to8_table(png_structrp png_ptr, png_uint_16pp *ptable,
     unsigned int shift, png_fixed_point gamma_val)
@@ -4113,6 +4201,8 @@ png_build_16to8_table(png_structrp png_ptr, png_uint_16pp *ptable,
  * typically much faster).  Note that libpng currently does no sBIT processing
  * (apparently contrary to the spec) so a 256-entry table is always generated.
  */
+// OFFSET: 0x00E6DB80
+// FUNCTION: fn_25080
 static void
 png_build_8bit_table(png_structrp png_ptr, png_bytepp ptable,
     png_fixed_point gamma_val)
@@ -4132,6 +4222,8 @@ png_build_8bit_table(png_structrp png_ptr, png_bytepp ptable,
 /* Used from png_read_destroy and below to release the memory used by the gamma
  * tables.
  */
+// OFFSET: 0x00E6F120
+// FUNCTION: fn_25104
 void /* PRIVATE */
 png_destroy_gamma_table(png_structrp png_ptr)
 {
@@ -4328,6 +4420,8 @@ png_build_gamma_table(png_structrp png_ptr, int bit_depth)
 
 /* HARDWARE OR SOFTWARE OPTION SUPPORT */
 #ifdef PNG_SET_OPTION_SUPPORTED
+// OFFSET: 0x00E704E0
+// FUNCTION: fn_47568
 int PNGAPI
 png_set_option(png_structrp png_ptr, int option, int onoff)
 {
@@ -4578,22 +4672,21 @@ png_image_free_function(png_voidp argument)
    return 1;
 }
 
-void PNGAPI
+// OFFSET: 0x00E70080
+// FUNCTION: fn_25124
+__declspec(noinline) void PNGAPI
 png_image_free(png_imagep image)
 {
-   /* Safely call the real function, but only if doing so is safe at this point
-    * (if not inside an error handling context).  Otherwise assume
-    * png_safe_execute will call this API after the return.
-    */
    if (image != NULL && image->opaque != NULL &&
       image->opaque->error_buf == NULL)
    {
-      /* Ignore errors here: */
       (void)png_safe_execute(image, png_image_free_function, image);
       image->opaque = NULL;
    }
 }
 
+// OFFSET: 0x00E70050
+// FUNCTION: fn_25123
 int /* PRIVATE */
 png_image_error(png_imagep image, png_const_charp error_message)
 {

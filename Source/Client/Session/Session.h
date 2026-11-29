@@ -3,7 +3,6 @@
 #include "Render/Renderer.h"
 
 #include "Contents/InstantVar.h"
-#include "Contents/Hotkeys/EmotionHotkeys.h"
 #include "Contents/Items/ItemInfo.h"
 #include "Contents/Messenger/MessengerMember.h"
 #include "Contents/Party/PartyBookingMgr.h"
@@ -43,6 +42,13 @@ struct ActionFrame;
 struct vector3d;
 
 using EquipSlots = std::tuple<int, int, int>;
+
+enum DamageSkinDriftMode : int {
+  DAMAGE_SKIN_DRIFT_OWNER_FACING = 0,
+  DAMAGE_SKIN_DRIFT_POSITIVE_X = 1,
+  DAMAGE_SKIN_DRIFT_CENTER = 2,
+  DAMAGE_SKIN_DRIFT_NEGATIVE_X = 3,
+};
 
 struct BlockedCharacter {
   /* 0000 */ std::uint32_t gid;
@@ -218,6 +224,22 @@ struct SessionTraits {
 };
 static_assert(sizeof(SessionTraits) == 0x50);
 
+enum AdminSubMode : int {
+  ADMIN_SUBMODE_MONSTER_ACTION_VALIDATION = 1,
+  ADMIN_SUBMODE_EXP_DEBUG = 2,
+  ADMIN_SUBMODE_COMPANION_DEBUG = 3,
+  ADMIN_SUBMODE_UNRESTRICTED_ZOOM = 5,
+  ADMIN_SUBMODE_ROTATE_VIEW = 6,
+  ADMIN_SUBMODE_PRIVILEGED = 7,
+  ADMIN_SUBMODE_SEE_INVISIBLE = 8,
+};
+
+enum ChannelCopId : int {
+  CHANNEL_COP_GRAVITY = 0,
+  CHANNEL_COP_HANGAME = 1,
+  CHANNEL_COP_HANGAME_BUTTON = 2,
+};
+
 class CSession {
 public:
   void IconPath(const char* id, char* output, int identified);
@@ -354,7 +376,8 @@ public:
   /* 0FD8 */ std::vector<const char*> m_jobKeyNames;
   /* 0FE4 */ std::list<std::uint32_t> m_pingSamples;
   /* 0FEC */ std::vector<const char*> m_palJobNames;
-  /* 0FF8 */ EmotionHotkeys m_emotionHotkeys;
+  /* 0FF8 */ std::vector<std::string> m_emotionHotkeys;
+  /* 1004 */ std::vector<std::string> m_savedEmotionHotkeys;
   /* 1010 */ std::uint32_t petGid;
   /* 1014 */ int m_petNameModified;
   /* 1018 */ char petName[0x20];
@@ -667,7 +690,9 @@ public:
   /* 5C34 */ int m_buyingStoreDbNumber;
   /* 5C38 */ int m_buyingStoreNoPermission;
   /* 5C3C */ unsigned char padding_5C3C[0x04];
-  /* 5C40 */ std::vector<GuildStorageLogEntry> guildStorageLogs[3];
+  /* 5C40 */ std::vector<GuildStorageLogEntry> guildStorageAllLogs;
+  /* 5C4C */ std::vector<GuildStorageLogEntry> guildStorageDepositLogs;
+  /* 5C58 */ std::vector<GuildStorageLogEntry> guildStorageWithdrawLogs;
   /* 5C64 */ unsigned char padding_5C64[0x04];
   /* 5C68 */ ITEM_INFO selectionItems[5];
   /* 6140 */ std::uint16_t achievementResult;
@@ -859,7 +884,7 @@ public:
   BOOL LoadMapNameTable();
   BOOL LoadMapPosTable();
   BOOL ScaleMapPositions();
-  bool LoadFogParameters();
+  bool InitFogParameterTable();
   void SetCostumeItem(unsigned int index, const ITEM_INFO& item);
   void SetEquippedItem(unsigned int index, const ITEM_INFO& item);
   void ClearHomunStatus();
@@ -945,7 +970,7 @@ public:
   const char* GetPetTalkName(int job);
   __declspec(noinline) const char* GetPetTalkActionName(int action);
   void GetPetTalkText(int job, int hungerState, int action, char* text);
-  __declspec(noinline) const char* GetMonsterTalkEventName(int event);
+  __declspec(noinline) const char* GetStateName(int event);
   void GetMonsterTalkText(int job, int event, int skill, char* text, std::uint32_t aid);
   void FormatMonsterSpeech(char* text, char* output, std::uint32_t aid, int feminine);
   bool UpdateHomunSkill(const CSkillInfo& value, unsigned char notify);
@@ -1083,7 +1108,7 @@ public:
   void UpdateBodyStyle(int job, int style, int renderJob);
   std::string GetBodyJobName(int job);
   char* ConvertTooltipText(const char* source, char* output) const;
-  void StoreEmblem(const void* data, std::size_t size, std::uint32_t guildId, int version);
+  void SetCompressedEmblemImage(const void* data, std::size_t size, std::uint32_t guildId, int version);
   int MercSkillLevel(int skillId) const;
   __declspec(noinline) int HomunSkillLevel(int skillId) const;
   __declspec(noinline) int UseLevel(int id) const;
@@ -1253,7 +1278,7 @@ public:
   int GetDisplayJob();
   const char* GetHitWaveName(int job);
   const char* GetWeaponHitWaveName(int weapon);
-  void InitJobHitWaveNames();
+  void InitJobHitWaveName();
   void InitWeaponHitWaveNames();
   const std::vector<std::string>* GetMapViewParameters(const char* rswName, int* found);
   void LoadLuaDataFiles();
@@ -1293,7 +1318,7 @@ public:
   int GetPlayerSkillMode() const;
   int FindSkillEffectId(int key) const;
   int FindSkillFollowEffect(int key) const;
-  const char* GetEnemyHitWaveName(int element);
+  const char* GetAttrWaveName(int element);
   ITEM_INFO* GetEquippedItem(const ITEM_INFO* item);
   ITEM_INFO FindCostumeItem(std::uint32_t id, int* index) const;
   ITEM_INFO FindEquippedItem(std::uint32_t id, int* index) const;
@@ -1369,7 +1394,7 @@ public:
   void RefreshHpSpWindows();
   CSession();
   void Init();
-  void ResetCharacterState();
+  void InitVariables();
   void ClearItemContainers();
   void RefreshHomunculusInfo();
   void RefreshMercenaryInfo();
@@ -1506,7 +1531,7 @@ static_assert(offsetof(CSession, m_mileageWndActive) == 0x5C04);
 static_assert(offsetof(CSession, m_monsterInfoActorId) == 0x5C18);
 static_assert(offsetof(CSession, replayPacketMode) == 0x5C1C);
 static_assert(offsetof(CSession, m_buyingStoreMode) == 0x5C30);
-static_assert(offsetof(CSession, guildStorageLogs) == 0x5C40);
+static_assert(offsetof(CSession, guildStorageAllLogs) == 0x5C40);
 static_assert(offsetof(CSession, selectionItems) == 0x5C68);
 static_assert(offsetof(CSession, m_selectedIndex) == 0x7F80);
 static_assert(offsetof(CSession, m_loginModeFlag) == 0x7F88);

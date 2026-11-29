@@ -28,6 +28,7 @@
 #include "Contents/Effects/Core/Effect.h"
 #include "Contents/Effects/Core/EffectLists.h"
 #include "Contents/Effects/Skills/MonsterSkillEffects.h"
+#include "Contents/Effects/Primitives/EffectPrimitiveState.h"
 #include "Contents/Tables/ForbiddenWords.h"
 #include "Contents/Ground/TerrainHeight.h"
 #include "Contents/Guild/GuildMgr.h"
@@ -83,6 +84,14 @@
 #include "UI/Party/UIPartySettingWnd.h"
 #include "UI/Rodex/UIRodexContentsWnd.h"
 #include "UI/Skill/UISkillListWnd.h"
+
+namespace {
+  enum PetActKind : int {
+    PET_ACT_FEMALE_SPEECH = SEX_FEMALE,
+    PET_ACT_MALE_SPEECH = SEX_MALE,
+    PET_ACT_CASH_EMOTION = 2,
+  };
+}
 
 #pragma pack(push, 1)
 struct ClanInfoPacket {
@@ -741,14 +750,14 @@ struct GameOptionEntry {
 void CGameMode::ReceivePartyBookingRegisterResult(const unsigned char* packet) {
   const auto* value = reinterpret_cast<const PACKET_ZC_PARTY_BOOKING_ACK_DELETE*>(packet);
   switch (value->result) {
-  case 2:
+  case PARTY_BOOKING_DELETE_FAILED:
     g_windowMgr.Confirm(LookupMessage(MSI_PARTY_AD_DELETE_FAILED), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 3:
+  case PARTY_BOOKING_DELETE_NOT_EXIST:
     g_windowMgr.Confirm(LookupMessage(MSI_PARTY_NOT_EXIST_AD), 0, true, false, 0, "메시지", 280, 120, 0);
     [[fallthrough]];
-  case 0:
-  case 1:
+  case PARTY_BOOKING_DELETE_SUCCESS:
+  case PARTY_BOOKING_DELETE_EXPIRED:
     g_windowMgr.CloseWindow(WID_SEEKPARTYWND);
     break;
   }
@@ -990,7 +999,7 @@ void CGameMode::ReceiveItem1718IndexList(const unsigned char* packet) {
     ITEM_INFO owned = g_session.LookupClientItemByIdentity(record.index);
     if (owned.identity[1] > 0 && (owned.placeEtcTab == 0 || g_session.hotkeyAndSortOptions[10] == 0)) {
       RawItemBasic item = {};
-      item.id = record.index;
+      item.id = value->items[i].index;
       strcpy_s(item.itemId, sizeof(item.itemId), owned.itemId.c_str());
       item.price = record.price;
       item.realPrice = record.realPrice;
@@ -1017,7 +1026,7 @@ void CGameMode::ReceivePetAct(unsigned char* packet) {
 
   const int kind = pet->data % 10;
   const int value = pet->data / 10;
-  if (kind == 2) {
+  if (kind == PET_ACT_CASH_EMOTION) {
     const std::int64_t emotion = value;
     const std::int64_t basePack = g_cashEmotionMgr->BasePackId();
     actor->SendMsg(nullptr, AM_CASH_EMOTION, basePack, emotion, 0, 0, 0, 0);
@@ -1285,7 +1294,7 @@ void CGameMode::ReceiveMinimapMarker(const unsigned char* data) {
   const MinimapMarkerPacket* packet = reinterpret_cast<const MinimapMarkerPacket*>(data);
   std::int16_t x = packet->x;
   std::int16_t y = packet->y;
-  if (packet->type == 9999) {
+  if (packet->type == QTYPE_NONE) {
     x = -1;
     y = -1;
   }
@@ -1394,28 +1403,28 @@ void CGameMode::ReceiveBillingInfo(const unsigned char* packet) {
     const __time32_t* expireTime = &value->expireTime;
     const tm* expire = _localtime32(expireTime);
     const int type = value->type;
-    if (type >= 0x8000 && type <= 0x80FF) {
-      if (type & 0x20) {
+    if (type >= BILLING_PLAN_PACKAGE_MIN && type <= BILLING_PLAN_PACKAGE_MAX) {
+      if (type & BILLING_PACKAGE_PC_BANG_SILVER) {
         std::strcat(text, "(PC방-실버) ");
       }
-      if (type & 0x40) {
+      if (type & BILLING_PACKAGE_PC_BANG_GOLD) {
         std::strcat(text, "(PC방-골드) ");
       }
-      if (type & 0x80) {
+      if (type & BILLING_PACKAGE_PC_BANG_SPECIAL) {
         std::strcat(text, "(PC방-스페셜) ");
       }
-      if (type & 0x01) {
+      if (type & BILLING_PACKAGE_PREMIUM) {
         std::strcat(text, "프리미엄 정액 요금제");
-        if (type & 0x10) {
+        if (type & BILLING_PACKAGE_ADVANCED) {
           std::strcat(text, " + Advanced Package");
         } else {
-          if (type & 0x02) {
+          if (type & BILLING_PACKAGE_EXP_UP) {
             std::strcat(text, " + Exp UP");
           }
-          if (type & 0x04) {
+          if (type & BILLING_PACKAGE_ITEM_UP) {
             std::strcat(text, " + Item UP");
           }
-          if (type & 0x08) {
+          if (type & BILLING_PACKAGE_DEATH_DOWN) {
             std::strcat(text, " + Death Down");
           }
 
@@ -1439,7 +1448,7 @@ void CGameMode::ReceiveBillingInfo(const unsigned char* packet) {
       }
     } else {
       switch (type) {
-      case 100: {
+      case BILLING_PLAN_PAID: {
         const int remaining = value->remainingTime;
         if (*expireTime > now) {
           if (remaining > 0) {
@@ -1460,10 +1469,10 @@ void CGameMode::ReceiveBillingInfo(const unsigned char* packet) {
         }
         break;
       }
-      case 1000:
+      case BILLING_PLAN_PC_BANG_UNAVAILABLE:
         std::sprintf(text, "PC방의 요금제 정보는 요청할 수 없습니다.");
         break;
-      case 10000:
+      case BILLING_PLAN_SAKRAY_TWO_HOUR_FREE:
         std::sprintf(text, "귀하는 사크라이 2시간 무료요금제 사용자 입니다.");
         break;
       default:
@@ -1515,10 +1524,10 @@ void CGameMode::ReceiveServerRateNotice(const unsigned char* packet) {
   }
 
   switch (g_session.partyItemCollect) {
-  case 0:
+  case PARTY_ITEM_PICKUP_INDIVIDUAL:
     std::sprintf(text, "%s - %s : %s", LookupMessage(MSI_PARTYSETTING), LookupMessage(MSI_HOWITEMCOLLECT), LookupMessage(MSI_EXPDIV1));
     break;
-  case 1:
+  case PARTY_ITEM_PICKUP_SHARED:
     std::sprintf(text, "%s - %s : %s", LookupMessage(MSI_PARTYSETTING), LookupMessage(MSI_HOWITEMCOLLECT), LookupMessage(MSI_ITEMCOLLECT2));
     break;
   }
@@ -1527,10 +1536,10 @@ void CGameMode::ReceiveServerRateNotice(const unsigned char* packet) {
   }
 
   switch (g_session.partyItemDistribute) {
-  case 0:
+  case PARTY_ITEM_SHARE_INDIVIDUAL:
     std::sprintf(text, "%s - %s : %s", LookupMessage(MSI_PARTYSETTING), LookupMessage(MSI_HOWITEMDIV), LookupMessage(MSI_EXPDIV1));
     break;
-  case 1:
+  case PARTY_ITEM_SHARE_EVEN:
     std::sprintf(text, "%s - %s : %s", LookupMessage(MSI_PARTYSETTING), LookupMessage(MSI_HOWITEMDIV), LookupMessage(MSI_EXPDIV2));
     break;
   }
@@ -1616,47 +1625,47 @@ void CGameMode::ReceiveStatusNotice(const unsigned char* packet) {
   const auto* value = reinterpret_cast<const PACKET_ZC_SKILLMSG*>(packet);
   const char* message;
   switch (value->messageId) {
-  case 21:
+  case SKILLMSG_GOSPEL1:
     message = LookupMessage(MSI_GOSPEL1);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 22:
+  case SKILLMSG_GOSPEL2:
     message = LookupMessage(MSI_GOSPEL2);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 23:
+  case SKILLMSG_GOSPEL3:
     message = LookupMessage(MSI_GOSPEL3);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 24:
+  case SKILLMSG_GOSPEL4:
     message = LookupMessage(MSI_GOSPEL4);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 25:
+  case SKILLMSG_GOSPEL5:
     message = LookupMessage(MSI_GOSPEL5);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 28:
+  case SKILLMSG_GOSPEL6:
     message = LookupMessage(MSI_GOSPEL6);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 29:
+  case SKILLMSG_GOSPEL7:
     message = LookupMessage(MSI_GOSPEL7);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 30:
+  case SKILLMSG_GOSPEL8:
     message = LookupMessage(MSI_GOSPEL8);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 31:
+  case SKILLMSG_GOSPEL9:
     message = LookupMessage(MSI_GOSPEL9);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 32:
+  case SKILLMSG_GOSPEL10:
     message = LookupMessage(MSI_GOSPEL10);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
-  case 40:
+  case SKILLMSG_FULLSTRIP:
     message = LookupMessage(MSI_FULLSTRIP);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 0x9B9BFF, 8, 0, 0);
     break;
@@ -1953,7 +1962,7 @@ void CGameMode::SpawnSkillWarningPlanes(std::uint32_t aid, std::uint16_t skillId
 void CGameMode::ReceiveGameOptions(int count, const GameOptionEntry* entries) {
   for (int i = 0; i < count; ++i) {
     switch (entries[i].id) {
-    case 1:
+    case USER_CONFIG_RODEX_SPAM_FILTER:
       g_session.m_gameOptionFlag = entries[i].value != 0;
       break;
     }
@@ -2208,20 +2217,26 @@ void CGameMode::ReceiveRodexMailDeleteResult(int mailId, int result) {
   g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(notice), 0x64FFFF, 0, 0, 0);
 }
 
+// INLINED
+__forceinline CEffect* SpawnRuneGradeEffect(EffectLists* effects, int effectId) {
+  return effects->Spawn(g_session.m_aid, effectId, ZeroVector3d(), 0, -1, 0, 0);
+}
+
 // OFFSET: 0x00D67360
 // FUNCTION: fn_22027
 void CGameMode::ReceiveRuneGradeResult(int result, int tagId, int type, std::int64_t id, int grade, int gradeLevel) {
-  if (this->HandleRuneResult(result) == 0) {
+  if (this->HandleRuneResult(result) == RUNE_SYSTEM_SUCCESS) {
+    CEffect* effect;
     const int previousSlots = g_runeSystemMgr->GetCurSlotCount();
     const int state = g_runeSystemMgr->SetRuneGrade(tagId, type, id, grade, gradeLevel);
-    if (state == 2) {
-      CEffect* effect = g_effectMgr->Spawn(g_session.m_aid, EF_RUNESET_UPGRADE_SUCCESS, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+    if (state == RUNE_GRADE_UPDATE_GRADE_INCREASED) {
+      effect = SpawnRuneGradeEffect(g_effectMgr, EF_RUNESET_UPGRADE_SUCCESS);
       effect->SetWindowOffset(vector3d{784.0f, 161.0f, 0.0f}, 1, 361);
-    } else if (state == 1) {
-      CEffect* effect = g_effectMgr->Spawn(g_session.m_aid, EF_RUNESET_UPGRADE_FAIL, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+    } else if (state == RUNE_GRADE_UPDATE_LEVEL_INCREASED) {
+      effect = SpawnRuneGradeEffect(g_effectMgr, EF_RUNESET_UPGRADE_FAIL);
       effect->SetWindowOffset(vector3d{784.0f, 161.0f, 0.0f}, 1, 361);
     } else {
-      CEffect* effect = g_effectMgr->Spawn(g_session.m_aid, type != 0 ? 2395 : 2396, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+      effect = SpawnRuneGradeEffect(g_effectMgr, type != 0 ? EF_RUNE_ACTIVE_FINISH : EF_RUNESET_ACTIVE);
       effect->SetWindowOffset(type == 0 ? vector3d{473.0f, 286.0f, 0.0f} : vector3d{598.0f, 271.0f, 0.0f}, 1, 361);
     }
 
@@ -2229,7 +2244,7 @@ void CGameMode::ReceiveRuneGradeResult(int result, int tagId, int type, std::int
       const int slots = runeSet->CountActiveSlots();
       if (previousSlots != slots) {
         g_runeSystemMgr->SetCurSlotCount(slots);
-        EquipmentProperties::CEquipmentPropertiesMgr::GetInstance()->RefreshExpansion(1, -1);
+        EquipmentProperties::CEquipmentPropertiesMgr::GetInstance()->RefreshExpansion(EQUIP_EXPANSION_RUNE, -1);
       }
     }
   }
@@ -2245,50 +2260,50 @@ void CGameMode::ReceiveRuneGradeResult(int result, int tagId, int type, std::int
 // FUNCTION: fn_22022
 int CGameMode::HandleRuneResult(int result) {
   switch (result) {
-  case 0:
-    return 0;
-  case 1:
+  case RUNE_SYSTEM_SUCCESS:
+    return RUNE_SYSTEM_SUCCESS;
+  case RUNE_SYSTEM_ALREADY_EXIST:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_ALREADY_EXIST)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_ALREADY_EXIST), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 2:
+  case RUNE_SYSTEM_NOT_EXIST:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_NOT_EXIST)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_NOT_EXIST), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 3:
+  case RUNE_SYSTEM_LACK_OF_ITEM:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_LACK_OF_ITEM)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_LACK_OF_ITEM), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 4:
+  case RUNE_SYSTEM_ALREADY_EQUIPPED:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_ALREADY_EQUIPED)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_ALREADY_EQUIPED), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 5:
+  case RUNE_SYSTEM_NOTHING_EQUIPPED:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_NOTHING_EQUIPED)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_NOTHING_EQUIPED), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 6:
+  case RUNE_SYSTEM_INVALID_ID:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_INVALID_ID)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_INVALID_ID), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 7:
+  case RUNE_SYSTEM_MAX_LEVEL:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_MAX_LEVEL)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_MAX_LEVEL), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 8:
+  case RUNE_SYSTEM_INVALID_OWNER:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_INVALID_OWNER)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_INVALID_OWNER), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 10:
+  case RUNE_SYSTEM_TABLE_NOT_EXIST:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_DB_LOAD_NOT_YET)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_TABLE_NOT_EXIT), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 11:
+  case RUNE_SYSTEM_DB_LOAD_NOT_YET:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_DB_LOAD_NOT_YET)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_DB_LOAD_NOT_YET), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
-  case 12:
-  case 13:
+  case RUNE_SYSTEM_INVALID_TABLE_DATA:
+  case RUNE_SYSTEM_UNKNOWN_13:
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RUNESYSTEM_INVALID_TABLE_DATA)), 0xFF, 0, 0, 0);
     g_windowMgr.Confirm(LookupMessage(MSI_RUNESYSTEM_INVALID_TABLE_DATA), 0, true, false, 0, "메시지", 280, 120, 0);
     break;
@@ -2300,7 +2315,7 @@ int CGameMode::HandleRuneResult(int result) {
 // OFFSET: 0x00D67540
 // FUNCTION: fn_22028
 void CGameMode::ApplyRuneSetResult(int result, int tagId, int runeSetId) {
-  if (this->HandleRuneResult(result) == 0) {
+  if (this->HandleRuneResult(result) == RUNE_SYSTEM_SUCCESS) {
     g_runeSystemMgr->SetCurRuneSet(tagId, runeSetId, -1, -1);
   }
 
@@ -2313,7 +2328,7 @@ void CGameMode::ApplyRuneSetResult(int result, int tagId, int runeSetId) {
 // OFFSET: 0x00D67590
 // FUNCTION: fn_22029
 void CGameMode::ApplyRuneSetResultWithRequest(int result, int tagId, int runeSetId, int grade, int slotCount) {
-  if (this->HandleRuneResult(result) == 0) {
+  if (this->HandleRuneResult(result) == RUNE_SYSTEM_SUCCESS) {
     g_runeSystemMgr->SetCurRuneSet(tagId, runeSetId, grade, slotCount);
   }
 
@@ -2329,8 +2344,8 @@ void CGameMode::ApplyRuneSetResultWithRequest(int result, int tagId, int runeSet
 // FUNCTION: fn_22033
 void CGameMode::ReceiveGameOptionResult(int command, int result, int enabled) {
   switch (result) {
-  case 1:
-    if (command == 1) {
+  case USER_CONFIG_RODEX_SPAM_FILTER:
+    if (command == USER_CONFIG_UPDATE_FAILED) {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RODEX_SPAMOPTION_FAIL)), 0x64FFFF, 0, 0, 0);
     }
 
@@ -3177,7 +3192,7 @@ void CGameMode::ReceivePendingItem1718List(const unsigned char* packet) {
   }
 
   g_session.ClearTradeItems();
-  if (g_session.m_channelCopId == 1) {
+  if (g_session.m_channelCopId == CHANNEL_COP_HANGAME) {
     g_windowMgr.SendNotice(UIM_OPENCHATWND, 0, 0, 0, 0, 0);
     g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>("한게임 유저는 12월 3일부로 유료아이템 구매가 불가능합니다."), 0xFF, 0, 0, 0);
     return;

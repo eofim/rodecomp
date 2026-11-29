@@ -116,6 +116,8 @@ z_streamp strm;
     return 0;
 }
 
+// OFFSET: 0x00E69810
+// FUNCTION: fn_47548
 int ZEXPORT inflateResetKeep(strm)
 z_streamp strm;
 {
@@ -142,6 +144,8 @@ z_streamp strm;
     return Z_OK;
 }
 
+// OFFSET: 0x00E69620
+// FUNCTION: fn_24964
 int ZEXPORT inflateReset(strm)
 z_streamp strm;
 {
@@ -155,6 +159,8 @@ z_streamp strm;
     return inflateResetKeep(strm);
 }
 
+// OFFSET: 0x00E69750
+// FUNCTION: fn_24965
 int ZEXPORT inflateReset2(strm, windowBits)
 z_streamp strm;
 int windowBits;
@@ -195,6 +201,8 @@ int windowBits;
     return inflateReset(strm);
 }
 
+// OFFSET: 0x00E69390
+// FUNCTION: fn_24962
 int ZEXPORT inflateInit2_(strm, windowBits, version, stream_size)
 z_streamp strm;
 int windowBits;
@@ -239,6 +247,8 @@ int stream_size;
     return ret;
 }
 
+// OFFSET: 0x00E69500
+// FUNCTION: fn_24963
 int ZEXPORT inflateInit_(strm, version, stream_size)
 z_streamp strm;
 const char *version;
@@ -247,6 +257,8 @@ int stream_size;
     return inflateInit2_(strm, DEF_WBITS, version, stream_size);
 }
 
+// OFFSET: 0x00E695A0
+// FUNCTION: fn_47547
 int ZEXPORT inflatePrime(strm, bits, value)
 z_streamp strm;
 int bits;
@@ -396,6 +408,8 @@ void makefixed()
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
+// OFFSET: 0x00E69C80
+// FUNCTION: fn_24968
 local int updatewindow(strm, end, copy)
 z_streamp strm;
 const Bytef *end;
@@ -622,6 +636,8 @@ unsigned copy;
    will return Z_BUF_ERROR if it has not reached the end of the stream.
  */
 
+// OFFSET: 0x00E67850
+// FUNCTION: fn_24960
 int ZEXPORT inflate(strm, flush)
 z_streamp strm;
 int flush;
@@ -1301,6 +1317,8 @@ int flush;
     return ret;
 }
 
+// OFFSET: 0x00E69250
+// FUNCTION: fn_24961
 int ZEXPORT inflateEnd(strm)
 z_streamp strm;
 {
@@ -1315,6 +1333,8 @@ z_streamp strm;
     return Z_OK;
 }
 
+// OFFSET: 0x00E692C0
+// FUNCTION: fn_47544
 int ZEXPORT inflateGetDictionary(strm, dictionary, dictLength)
 z_streamp strm;
 Bytef *dictionary;
@@ -1338,6 +1358,8 @@ uInt *dictLength;
     return Z_OK;
 }
 
+// OFFSET: 0x00E698F0
+// FUNCTION: fn_47549
 int ZEXPORT inflateSetDictionary(strm, dictionary, dictLength)
 z_streamp strm;
 const Bytef *dictionary;
@@ -1373,6 +1395,8 @@ uInt dictLength;
     return Z_OK;
 }
 
+// OFFSET: 0x00E69340
+// FUNCTION: fn_47545
 int ZEXPORT inflateGetHeader(strm, head)
 z_streamp strm;
 gz_headerp head;
@@ -1401,6 +1425,8 @@ gz_headerp head;
    called again with more data and the *have state.  *have is initialized to
    zero for the first call.
  */
+// OFFSET: 0x00E69C10
+// FUNCTION: fn_24967
 local unsigned syncsearch(have, buf, len)
 unsigned FAR *have;
 const unsigned char FAR *buf;
@@ -1424,6 +1450,8 @@ unsigned len;
     return next;
 }
 
+// OFFSET: 0x00E699C0
+// FUNCTION: fn_47550
 int ZEXPORT inflateSync(strm)
 z_streamp strm;
 {
@@ -1482,6 +1510,8 @@ z_streamp strm;
    block. When decompressing, PPP checks that at the end of input packet,
    inflate is waiting for these length bytes.
  */
+// OFFSET: 0x00E69B10
+// FUNCTION: fn_47551
 int ZEXPORT inflateSyncPoint(strm)
 z_streamp strm;
 {
@@ -1492,6 +1522,8 @@ z_streamp strm;
     return state->mode == STORED && state->bits == 0;
 }
 
+// OFFSET: 0x00E690D0
+// FUNCTION: fn_47543
 int ZEXPORT inflateCopy(dest, source)
 z_streamp dest;
 z_streamp source;
@@ -1539,6 +1571,8 @@ z_streamp source;
     return Z_OK;
 }
 
+// OFFSET: 0x00E69B60
+// FUNCTION: fn_47552
 int ZEXPORT inflateUndermine(strm, subvert)
 z_streamp strm;
 int subvert;
@@ -1557,6 +1591,8 @@ int subvert;
 #endif
 }
 
+// OFFSET: 0x00E69BB0
+// FUNCTION: fn_24966
 int ZEXPORT inflateValidate(strm, check)
 z_streamp strm;
 int check;
@@ -1572,6 +1608,8 @@ int check;
     return Z_OK;
 }
 
+// OFFSET: 0x00E69520
+// FUNCTION: fn_47546
 long ZEXPORT inflateMark(strm)
 z_streamp strm;
 {
@@ -1585,6 +1623,8 @@ z_streamp strm;
             (state->mode == MATCH ? state->was - state->length : 0));
 }
 
+// OFFSET: 0x00E69080
+// FUNCTION: fn_47542
 unsigned long ZEXPORT inflateCodesUsed(strm)
 z_streamp strm;
 {

@@ -24,7 +24,6 @@
 #include "Contents/Sprites/SpriteRidingOffset.h"
 #include "UI/Buttons/UIStaticBitmap.h"
 #include "Contents/Async/AsyncWorkMgr.h"
-#include "Contents/Hotkeys/EmotionHotkeys.h"
 #include "Contents/Sound/SoundMgr.h"
 #include "Contents/UserData/AccountLinkedUserDataMgr.h"
 #include "Network/Connection/Connection.h"
@@ -848,7 +847,8 @@ int UINewSelectCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t arg
         this->m_slotButtons2[column]->SendMsg(nullptr, UM_SET_CHARACTER_SLOT_STYLE, 1, 0, 0, 0);
         const CharacterInfo* info = reinterpret_cast<const CharacterInfo*>(g_modeMgr.currentMode->SendMsg(MM_QUERYCHARICTORINFO, index, 0, 0, 0));
         if (info != nullptr) {
-          this->m_characterWindows[column]->SetTextFitted(info->name);
+          const char* characterName = info->name;
+          this->m_characterWindows[column]->SetTextFitted(characterName);
           UIStaticText* name = this->m_characterWindows[column];
           name->Move(
             (column % 5) * 0x9D - this->TextWidth(name->GetText().c_str(), 0, 0, 0xC, 0, 0) / 2 + 0x58,
@@ -911,7 +911,8 @@ int UINewSelectCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t arg
         this->m_slotButtons2[column]->SendMsg(nullptr, UM_SET_CHARACTER_SLOT_STYLE, 1, 0, 0, 0);
         const CharacterInfo* info = reinterpret_cast<const CharacterInfo*>(g_modeMgr.currentMode->SendMsg(MM_QUERYCHARICTORINFO, index, 0, 0, 0));
         if (info != nullptr) {
-          this->m_characterWindows[column]->SetTextFitted(info->name);
+          const char* characterName = info->name;
+          this->m_characterWindows[column]->SetTextFitted(characterName);
           UIStaticText* name = this->m_characterWindows[column];
           name->Move(
             (column % 5) * 0x9D - this->TextWidth(name->GetText().c_str(), 0, 0, 0xC, 0, 0) / 2 + 0x58,
@@ -1002,24 +1003,25 @@ int UINewSelectCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t arg
       g_windowMgr.CloseWindow(WID_MENUWND);
     }
     if (g_windowMgr.HasModalWindow() != 1 && this->m_navigationBlocked != true) {
-      const int previous = this->m_pageSlot;
-      this->m_pageSlot -= 5;
-      if (this->m_pageSlot < 0) {
+      int& slot = this->m_pageSlot;
+      const int previous = slot;
+      slot -= 5;
+      if (slot < 0) {
         if (this->m_page <= 0) {
-          this->m_pageSlot = previous;
+          slot = previous;
           break;
         }
         this->SendMsg(nullptr, UM_COMMAND, ID_PREV_PAGE, 0, 0, 0);
         this->m_pageSlot += this->m_slotsPerPage;
       }
       for (int index = 0; index < this->m_slotsPerPage; ++index) {
-        if (index == this->m_pageSlot) {
+        if (index == slot) {
           this->m_slotButtons2[index]->SendMsg(this, UM_SETSTATE, 1, 0, 0, 0);
         } else {
           this->m_slotButtons2[index]->SendMsg(this, UM_SETSTATE, 0, 0, 0, 0);
         }
       }
-      g_charInfo.slot = static_cast<unsigned char>(this->m_page * this->m_slotsPerPage + this->m_pageSlot);
+      g_charInfo.slot = static_cast<unsigned char>(this->m_page * this->m_slotsPerPage + slot);
       this->UpdateCharacterInfo();
       this->SaveCurrentSlot();
     }
@@ -1032,10 +1034,9 @@ int UINewSelectCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t arg
       g_windowMgr.CloseWindow(WID_MENUWND);
     }
     if (g_windowMgr.HasModalWindow() != 1 && this->m_navigationBlocked != true) {
-      const int previous = this->m_pageSlot;
-      this->m_pageSlot = previous + 5;
+      this->m_pageSlot += 5;
       if (this->m_page * this->m_slotsPerPage + this->m_pageSlot >= this->m_maxCharacters) {
-        this->m_pageSlot = previous;
+        this->m_pageSlot -= 5;
         break;
       }
       if (this->m_pageSlot >= this->m_slotsPerPage) {
@@ -1129,7 +1130,11 @@ void UINewSelectCharWnd::UpdateSlotButtons() {
     }
 
     static_cast<UISlotBmpButton*>(this->m_slotButtons2[index])->SetSlot(this->m_slotStatus[slot] ? -1 : slot, slot);
-    if (slot < g_session.m_producibleSlotCount && this->m_slotStatus[slot] == 1 && slot < g_session.m_validSlotCount) {
+    if (slot >= g_session.m_producibleSlotCount) {
+      this->m_slotButtons2[index]->SendMsg(nullptr, UM_SET_CHARACTER_SLOT_STYLE, 1, 0, 0, 0);
+    } else if (this->m_slotStatus[slot] != 1) {
+      this->m_slotButtons2[index]->SendMsg(nullptr, UM_SET_CHARACTER_SLOT_STYLE, 1, 0, 0, 0);
+    } else if (slot < g_session.m_validSlotCount) {
       this->m_slotButtons2[index]->SendMsg(nullptr, UM_SET_CHARACTER_SLOT_STYLE, 0, 0, 0, 0);
     } else {
       this->m_slotButtons2[index]->SendMsg(nullptr, UM_SET_CHARACTER_SLOT_STYLE, 1, 0, 0, 0);
@@ -1154,12 +1159,13 @@ void UINewSelectCharWnd::UpdateCharacterInfo() {
     this->m_slotButtons[2]->SetTextFitted(FormatOwnedString("%lld", info->exp).c_str());
     this->m_slotButtons[3]->SetTextFitted(FormatOwnedString("%lld", info->hp).c_str());
     this->m_slotButtons[4]->SetTextFitted(FormatOwnedString("%lld", info->sp).c_str());
-    this->m_slotButtons[5]->SetTextFitted(FormatOwnedString("%d", info->stats[0]).c_str());
-    this->m_slotButtons[6]->SetTextFitted(FormatOwnedString("%d", info->stats[1]).c_str());
-    this->m_slotButtons[7]->SetTextFitted(FormatOwnedString("%d", info->stats[2]).c_str());
-    this->m_slotButtons[8]->SetTextFitted(FormatOwnedString("%d", info->stats[3]).c_str());
-    this->m_slotButtons[9]->SetTextFitted(FormatOwnedString("%d", info->stats[4]).c_str());
-    this->m_slotButtons[10]->SetTextFitted(FormatOwnedString("%d", info->stats[5]).c_str());
+    auto& stats = info->stats;
+    this->m_slotButtons[5]->SetTextFitted(FormatOwnedString("%d", stats[0]).c_str());
+    this->m_slotButtons[6]->SetTextFitted(FormatOwnedString("%d", stats[1]).c_str());
+    this->m_slotButtons[7]->SetTextFitted(FormatOwnedString("%d", stats[2]).c_str());
+    this->m_slotButtons[8]->SetTextFitted(FormatOwnedString("%d", stats[3]).c_str());
+    this->m_slotButtons[9]->SetTextFitted(FormatOwnedString("%d", stats[4]).c_str());
+    this->m_slotButtons[10]->SetTextFitted(FormatOwnedString("%d", stats[5]).c_str());
     this->m_slotButtons[11]->SetTextFitted(g_session.GetMapDisplayName(info->mapName));
   } else {
     for (int index = 0; index < 12; ++index) {
@@ -1168,14 +1174,12 @@ void UINewSelectCharWnd::UpdateCharacterInfo() {
   }
 
   const bool disabled = this->m_slotStatus[current] == 1;
-  auto* button = this->m_windowFC;
   if (disabled) {
-    button->SetDisabled(1);
-    button->Invalidate();
+    this->m_windowFC->SetDisabled(1);
   } else {
-    button->SetDisabled(0);
-    button->Invalidate();
+    this->m_windowFC->SetDisabled(0);
   }
+  this->m_windowFC->Invalidate();
 
   this->UpdateSlotButtons();
   this->UpdateDeleteButtons();

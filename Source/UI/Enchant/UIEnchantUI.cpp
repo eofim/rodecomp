@@ -664,6 +664,10 @@ void CUINormal::OnCreate(int width, int height) {
   this->tab->Select(firstButton);
 }
 
+// OFFSET: 0x009F8440
+// FUNCTION: fn_47522
+CUISlot::~CUISlot() = default;
+
 // OFFSET: 0x009FF700
 // FUNCTION: fn_14827
 void CUISlot::OnCreate(int width, int height) {
@@ -791,6 +795,10 @@ namespace EnchantUI {
 void CUIEnchantPage::SetSlot(int value) {
   this->selectedSlot = value;
 }
+
+// OFFSET: 0x009F8670
+// FUNCTION: fn_47524
+CUIUpgradeEnchantPage::~CUIUpgradeEnchantPage() = default;
 
 // OFFSET: 0x00A05190
 // FUNCTION: fn_14970
@@ -1021,7 +1029,7 @@ void CUIUpgradePerfect::RequestEnchant() {
   if (static_cast<int>(list->selected) >= 0 && list->selected < list->data.size()) {
     auto it = list->data.begin();
     std::advance(it, static_cast<int>(list->selected));
-    EnchantManager()->RequestUpgradePerfectEnchant(
+    Singleton<CEnchantMgr>::GetInstance()->RequestUpgradePerfectEnchant(
       this->group, static_cast<int16_t>(this->gameItem->GetItemInfo()->identity[1]), static_cast<int16_t>(this->selectedSlot), it->itemId
     );
   }

@@ -73,7 +73,6 @@
 #include "UI/Window/UIRegisterMgr.h"
 #include "Contents/Clan/ClanInfo.h"
 #include "Contents/Guild/GuildMgr.h"
-#include "Contents/Hotkeys/EmotionHotkeys.h"
 #include "UI/Text/TextMarkup.h"
 #include "UI/Login/UIWaitDBSaveWnd.h"
 #include "UI/Text/UITextViewer.h"
@@ -816,7 +815,7 @@ void UIWindowMgr::ResetWindows() {
   this->roulletteWnd = 0;
   this->hiddenWindows.clear();
   const bool hadNpcMarketWnd = this->paraResultWnd != nullptr;
-  this->windowVisibilityState = 0;
+  this->windowVisibilityState = WINDOW_VISIBILITY_UNINITIALIZED;
   this->miniMapWnd = nullptr;
   this->editCtrlWnd = nullptr;
   this->keyboardCommandRootWnd = nullptr;
@@ -887,10 +886,10 @@ UIWindowMgr::UIWindowMgr()
   this->chatWndStickOn = 1;
   this->onStSubChat = 0;
   this->battleSubChatEnabled = 0;
+  this->loginGridX = 0;
   this->compactCompositionLayout = g_language == LANGUAGE_JAPANESE;
   this->skillDescriptionVisible = 0;
-  this->loginGridX = 0;
-  if (g_serviceType == 0) {
+  if (g_serviceType == ServiceKorea) {
     this->loginGridY = -25;
   } else {
     this->loginGridY = 0;
@@ -908,7 +907,7 @@ UIWindowMgr::UIWindowMgr()
   this->lastWindowId = -1;
   this->inputSuggestionsEnabled = 0;
   this->chatModeChanged = 1;
-  this->windowVisibilityState = 0;
+  this->windowVisibilityState = WINDOW_VISIBILITY_UNINITIALIZED;
   this->replayControlWnd = nullptr;
   this->replayRecordControlWnd = nullptr;
   this->replayMessageBoxWnd = nullptr;
@@ -1702,8 +1701,8 @@ bool UIWindowMgr::ProcessKeyDown(int key, int keyData, int pressed) {
 // FUNCTION: fn_17224
 void UIWindowMgr::SendEmotionHotkey(int index) {
   char text[256];
-  const EmotionHotkeys* emotions = &g_session.m_emotionHotkeys;
-  std::strcpy(text, emotions->current[index].c_str());
+  const std::vector<std::string>* emotions = &g_session.m_emotionHotkeys;
+  std::strcpy(text, (*emotions)[index].c_str());
 
   if (UIBasicInfoWnd* basicInfoWnd = g_windowMgr.basicInfoWnd) {
     const bool linked = basicInfoWnd->HasTextLinks(std::string(text));
@@ -1756,7 +1755,7 @@ void UIWindowMgr::CycleWindowVisibility(int) {
   }
 
   const int state = this->windowVisibilityState;
-  if (state == 0) {
+  if (state == WINDOW_VISIBILITY_UNINITIALIZED) {
     if (this->basicInfoWnd) {
       this->basicInfoWnd->SendMsg(nullptr, UM_COMMAND, BASICINFO_BUTTON_CLOSE_ALL, 0, 0, 0);
     }
@@ -1767,8 +1766,8 @@ void UIWindowMgr::CycleWindowVisibility(int) {
         }
       }
     }
-    this->windowVisibilityState = 1;
-  } else if (state == 1) {
+    this->windowVisibilityState = WINDOW_VISIBILITY_SHOWN;
+  } else if (state == WINDOW_VISIBILITY_SHOWN) {
     bool closed = false;
     for (std::list<UIWindow*>::iterator it = this->rendered.begin(); it != this->rendered.end(); ++it) {
       UIWindow* window = *it;
@@ -1803,8 +1802,8 @@ void UIWindowMgr::CycleWindowVisibility(int) {
       player->SendMsg(nullptr, AM_DELETE_EFFECT, EF_STATUS_STATE, 0, 0, 0, 0, 0);
       player->skillEffect = 0;
     }
-    this->windowVisibilityState = 2;
-  } else if (state == 2) {
+    this->windowVisibilityState = WINDOW_VISIBILITY_HIDDEN;
+  } else if (state == WINDOW_VISIBILITY_HIDDEN) {
     bool closed = false;
     for (std::list<UIWindow*>::iterator it = this->rendered.begin(); it != this->rendered.end(); ++it) {
       if (*it != g_modeMgr.GetGameMode()->EnsureBroadcastBalloon() &&
@@ -1843,7 +1842,7 @@ void UIWindowMgr::CycleWindowVisibility(int) {
       this->EnsureWindow(WID_MINIMAPZOOMWND);
     }
     g_modeMgr.GetGameMode()->scene->player->RelaunchStatusStateEffect();
-    this->windowVisibilityState = 1;
+    this->windowVisibilityState = WINDOW_VISIBILITY_SHOWN;
   }
 }
 
@@ -1938,7 +1937,7 @@ int UIWindowMgr::SendNotice(int selector, std::intptr_t a, std::intptr_t b, std:
   }
   case UIM_SAVE_CHAT_TO_FILE_FROM_CHATROOM:
     if (this->chatRoomWnd != nullptr) {
-      this->chatRoomWnd->SaveChatLog();
+      this->chatRoomWnd->WriteChatToFile();
     }
     break;
   case UIM_SAVE_CHAT_TO_FILE:
@@ -2049,7 +2048,7 @@ __declspec(noinline) bool UIWindowMgr::HasModalWindow() {
 // FUNCTION: fn_17128
 int UIWindowMgr::TranslateHotkey(int key, int keyData) {
   if (!this->modalWindows.empty() && this->modalWindows.back() && this->hotkeyWnd) {
-    return 1;
+    return HOTKEY_ASSIGN_IGNORE;
   }
 
   if (key == VK_PROCESSKEY && keyData == 0x100001) {
@@ -2113,7 +2112,7 @@ int UIWindowMgr::TranslateHotkey(int key, int keyData) {
   }
   this->modifierKey = 0;
   if (key == VK_ESCAPE) {
-    return 0;
+    return HOTKEY_ASSIGN_ACCEPT;
   }
 
   int& primary = this->keyCode;
@@ -2131,25 +2130,25 @@ int UIWindowMgr::TranslateHotkey(int key, int keyData) {
   const int pressed = primary;
   if (modifier == 0) {
     if (pressed == VK_TAB || pressed == VK_MENU || pressed == VK_CONTROL || pressed == VK_SHIFT) {
-      return 2;
+      return HOTKEY_ASSIGN_INCOMPLETE;
     }
-    return 4;
+    return HOTKEY_ASSIGN_CHECK_CONFLICT;
   }
 
   if (pressed == VK_TAB) {
     if (modifier == VK_CONTROL) {
-      return 4;
+      return HOTKEY_ASSIGN_CHECK_CONFLICT;
     }
-    return 3;
+    return HOTKEY_ASSIGN_INVALID;
   }
   if ((pressed == VK_MENU && modifier == VK_TAB) || (pressed == VK_SHIFT && modifier == VK_TAB)) {
-    return 3;
+    return HOTKEY_ASSIGN_INVALID;
   }
   if ((pressed == VK_MENU && (modifier == VK_CONTROL || modifier == VK_SHIFT)) ||
       (pressed == VK_CONTROL && (modifier == VK_TAB || modifier == VK_SHIFT))) {
     std::swap(primary, this->modifierKey);
   }
-  return 4;
+  return HOTKEY_ASSIGN_CHECK_CONFLICT;
 }
 
 // OFFSET: 0x00AA8660
@@ -2206,12 +2205,12 @@ bool UIWindowMgr::ProcessEnterKey() {
   } else if (this->quitWnd != nullptr) {
     this->quitWnd->SendMsg(nullptr, UM_DEFPUSH, 0, 0, 0, 0);
   } else if (this->npcEditDialogWnd != nullptr) {
-    if (Replay::Instance().state == 2) {
+    if (Replay::Instance().state == REPLAY_STATE_RECORDING) {
       this->npcEditDialogWnd->RecordEditTexts();
     }
     this->npcEditDialogWnd->SendMsg(nullptr, UM_DEFPUSH, 0, 0, 0, 0);
   } else if (this->npcTextEditDialogWnd != nullptr) {
-    if (Replay::Instance().state == 2) {
+    if (Replay::Instance().state == REPLAY_STATE_RECORDING) {
       this->npcTextEditDialogWnd->RecordEditTexts();
     }
     this->npcTextEditDialogWnd->SendMsg(nullptr, UM_DEFPUSH, 0, 0, 0, 0);
@@ -2242,7 +2241,7 @@ bool UIWindowMgr::ProcessEnterKey() {
       }
       handled = false;
     }
-    if (Replay::Instance().state == 2 && handled) {
+    if (Replay::Instance().state == REPLAY_STATE_RECORDING && handled) {
       this->hoverWindow->Root()->RecordEditTexts();
     }
     if (g_windowMgr.chatModeChanged == 0) {
@@ -2364,7 +2363,7 @@ void UIWindowMgr::DrawLoginOverlay() {
         this->loginDragRegion = 1;
       }
 
-      if (g_serviceType != 0 && static_cast<signed char>(g_startupSecondPhase) > 0 &&
+      if (g_serviceType != ServiceKorea && static_cast<signed char>(g_startupSecondPhase) > 0 &&
           static_cast<float>(g_mouse.x) > static_cast<float>(quarter) * 2.2f + this->loginSidePanelOffset.x &&
           static_cast<float>(g_mouse.x) < static_cast<float>(quarter) * 3.5f + this->loginSidePanelOffset.x &&
           g_mouse.y > this->loginSidePanelOffset.y && g_mouse.y < this->loginSidePanelOffset.y + third * 3) {
@@ -2396,7 +2395,7 @@ void UIWindowMgr::DrawLoginOverlay() {
         this->loginBottomPanelOffset.x += static_cast<short>(g_mouse.deltaY);
       }
     } else if (this->loginDragRegion == 5) {
-      if (g_serviceType != 0 || this->loginSidePanelOffset.x + g_mouse.deltaX >= 0) {
+      if (g_serviceType != ServiceKorea || this->loginSidePanelOffset.x + g_mouse.deltaX >= 0) {
         this->loginSidePanelOffset.x += static_cast<short>(g_mouse.deltaX);
       }
     }
@@ -2415,16 +2414,16 @@ void UIWindowMgr::DrawLoginOverlay() {
     rect.left = x;
     x += step;
     rect.right = x;
-    rect.bottom = static_cast<int>(this->loginBottomPanelOffset.x + static_cast<float>(third) * g_masterReachDistance);
     rect.top = static_cast<int>(this->loginBottomPanelOffset.x + static_cast<float>(third) * 2.5f);
+    rect.bottom = static_cast<int>(this->loginBottomPanelOffset.x + static_cast<float>(third) * g_masterReachDistance);
     this->loginBottomPanelOffset.y = static_cast<short>(rect.top);
     std::sprintf(name, "유저인터페이스\\T_테입%d.tga", tape);
     g_modeMgr.GetGameMode()->DrawTexture(rect, 0, 0.0999f, 0xFFFFFFFF, g_texMgr.Load(name, 0, false, true, false), region);
   }
 
   rect.left = this->gradeImageX;
-  rect.top = this->gradeImageY;
   rect.right = this->gradeImageWidth + this->gradeImageX;
+  rect.top = this->gradeImageY;
   rect.bottom = this->gradeImageHeight + this->gradeImageY;
   g_modeMgr.GetGameMode()->DrawTexture(rect, 0, 0.0999f, 0xFFFFFFFF, g_texMgr.Load("유저인터페이스\\T_GameGrade.tga", 0, false, true, false), region);
 
@@ -2563,9 +2562,9 @@ bool UIWindowMgr::ProcessHotkeyAction(int action, int pressed) {
     }
 
     if (id == -1) {
-      if (g_navigationManager.viewMode == 2) {
+      if (g_navigationManager.viewMode == NAVIGATION_VIEW_ROUTE) {
         if (g_windowMgr.Confirm(LookupMessage(MSI_NAVIGATION_GOEXIT), 2, true, false, 0, "메시지", 280, 120, 0) == ID_YES) {
-          g_navigationManager.displayMode = 0;
+          g_navigationManager.displayMode = NAVIGATION_DISPLAY_SEARCH;
           g_navigationManager.expandedMap = false;
           g_navigationManager.Reset(true);
           g_worldViewMgr.ClearMarks();
@@ -2720,9 +2719,9 @@ bool UIWindowMgr::ProcessHotkeyAction(int action, int pressed) {
 
 // INLINED
 static __forceinline void SaveWindowRectangle(UIWindowMgr* manager, int id) {
-  std::map<int, SavedWindowRectangle*>& savedRectangles = manager->savedRectangles;
   UIWindow* window = manager->LookupWindow(static_cast<WindowId>(id));
   if (window) {
+    auto& savedRectangles = manager->savedRectangles;
     if (savedRectangles.find(id) != savedRectangles.end()) {
       savedRectangles[id]->x = window->geometry.x;
       savedRectangles[id]->y = window->geometry.y;
@@ -2746,11 +2745,11 @@ bool UIWindowMgr::CloseWindow(int id) {
     return false;
   }
 
-  if (this->LookupWindow(static_cast<WindowId>(id)) == this->keyboardCommandRootWnd) {
+  if (this->LookupWindow(windowId) == this->keyboardCommandRootWnd) {
     this->keyboardCommandRootWnd = nullptr;
   }
 
-  if (Replay::Instance().state == 2 && Replay::Instance().header.options.Get(ReplayRecordOption::Item) &&
+  if (Replay::Instance().state == REPLAY_STATE_RECORDING && Replay::Instance().header.options.Get(ReplayRecordOption::Item) &&
       Replay::Instance().header.options.Get(ReplayRecordOption::BasicInfo) && Replay::Instance().header.options.Get(ReplayRecordOption::Status)) {
     switch (id) {
     case WID_TIPBOXWND:
@@ -2799,7 +2798,7 @@ bool UIWindowMgr::CloseWindow(int id) {
     }
     break;
   case WID_RUNESYSTEMWND:
-    if (UIWindow* found = this->LookupWindow(static_cast<WindowId>(id))) {
+    if (UIWindow* found = this->LookupWindow(windowId)) {
       this->CloseWindow(WID_RUNESYSTEM_DECOMRESULTWND);
       this->Schedule(found);
       closed = true;
@@ -3859,9 +3858,9 @@ bool UIWindowMgr::CloseWindow(int id) {
       closed = true;
     }
     break;
-  case WID_HOTKEYWND: case WID_RELOADLUASCRIPTWND: case WID_QUIKSLOTWND: case WID_BATTLEFIELD_DESCRIBEWND: case WID_BATTLEFIELD_STATUSWND: case WID_BATTLEFIELD_HELPWND: case 171: case WID_SEARCH_STORE_INFO: case WID_SHOWINFO_TESTLAYER: case WID_EXMACRO_SETUPWND:
-    if (this->LookupWindow(static_cast<WindowId>(id))) {
-      if (UIWindow* found = this->LookupWindow(static_cast<WindowId>(id))) {
+  case WID_HOTKEYWND: case WID_RELOADLUASCRIPTWND: case WID_QUIKSLOTWND: case WID_BATTLEFIELD_DESCRIBEWND: case WID_BATTLEFIELD_STATUSWND: case WID_BATTLEFIELD_HELPWND: case WID_UNKNOWN_171: case WID_SEARCH_STORE_INFO: case WID_SHOWINFO_TESTLAYER: case WID_EXMACRO_SETUPWND:
+    if (this->LookupWindow(windowId)) {
+      if (UIWindow* found = this->LookupWindow(windowId)) {
         switch (id) {
         case WID_HOTKEYWND:
           this->Schedule(this->hotkeyWnd);
@@ -3873,7 +3872,7 @@ bool UIWindowMgr::CloseWindow(int id) {
         case WID_BATTLEFIELD_DESCRIBEWND:
         case WID_BATTLEFIELD_STATUSWND:
         case WID_BATTLEFIELD_HELPWND:
-        case 171:
+        case WID_UNKNOWN_171:
         case WID_SHOWINFO_TESTLAYER:
         case WID_EXMACRO_SETUPWND:
           this->Schedule(found);
@@ -3897,7 +3896,7 @@ bool UIWindowMgr::CloseWindow(int id) {
   case WID_MERCHANTITEMLOGWND_MODE_1:
   case WID_RENEWDETAILQUESTINFOWND:
   case WID_RPIMAGEWND2:
-    if (UIWindow* found = this->LookupWindow(static_cast<WindowId>(id))) {
+    if (UIWindow* found = this->LookupWindow(windowId)) {
       this->Schedule(found);
       closed = true;
     }
@@ -4106,7 +4105,7 @@ bool UIWindowMgr::CloseWindow(int id) {
     }
     break;
   case WID_LOGINOTPWND:
-    if (UIWindow* found = this->LookupWindow(static_cast<WindowId>(id))) {
+    if (UIWindow* found = this->LookupWindow(windowId)) {
       this->Schedule(found);
       this->loginOTPWnd = nullptr;
       closed = true;
@@ -4130,7 +4129,7 @@ bool UIWindowMgr::CloseWindow(int id) {
     }
     break;
   case WID_RENEWQUESTWND:
-    if (UIWindow* found = this->LookupWindow(static_cast<WindowId>(id))) {
+    if (UIWindow* found = this->LookupWindow(windowId)) {
       this->Schedule(found);
       this->questWndVisible = 0;
       closed = true;
@@ -4181,7 +4180,7 @@ bool UIWindowMgr::CloseWindow(int id) {
     }
     break;
   default:
-    if (UIWindow* found = this->LookupWindow(static_cast<WindowId>(id))) {
+    if (UIWindow* found = this->LookupWindow(windowId)) {
       this->Schedule(found);
       closed = true;
     }
@@ -4288,29 +4287,40 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
   if (g_replayAnimationScaling != 0 && hotkey != 0x8B && hotkey != 0x8C && hotkey != 0x8D) {
     const ReplayOptions& options = Replay::Instance().header.options;
     if (hotkey != 0x71 && hotkey != 0x6C && hotkey != 0x78 && hotkey != 0x67 && hotkey != 0x73) {
-      bool restricted;
       if (hotkey == 0x64) {
-        restricted = options.Get(ReplayRecordOption::BasicInfo) == 0;
+        if (options.Get(ReplayRecordOption::BasicInfo) == 0) {
+          goto fail;
+        }
       } else if (hotkey == 0x65 || hotkey == 0x7A || hotkey == 0x7B || hotkey == 0x7C) {
-        restricted = options.Get(ReplayRecordOption::Equip) == 0;
+        if (options.Get(ReplayRecordOption::Equip) == 0) {
+          goto fail;
+        }
       } else if (hotkey == 0x6D || hotkey == 0x6B) {
-        restricted = options.Get(ReplayRecordOption::Item) == 0;
+        if (options.Get(ReplayRecordOption::Item) == 0) {
+          goto fail;
+        }
       } else if (hotkey == 0x66) {
-        restricted = options.Get(ReplayRecordOption::Skill) == 0;
+        if (options.Get(ReplayRecordOption::Skill) == 0) {
+          goto fail;
+        }
       } else if (hotkey == 0x68 || hotkey == 0x69) {
-        restricted = options.Get(ReplayRecordOption::Party) == 0;
+        if (options.Get(ReplayRecordOption::Party) == 0) {
+          goto fail;
+        }
       } else if (hotkey == 0x75) {
-        restricted = options.Get(ReplayRecordOption::Shortcut) == 0;
+        if (options.Get(ReplayRecordOption::Shortcut) == 0) {
+          goto fail;
+        }
       } else if (hotkey == 0x76 || hotkey == 0x77) {
-        restricted = options.Get(ReplayRecordOption::Chatting) == 0;
+        if (options.Get(ReplayRecordOption::Chatting) == 0) {
+          goto fail;
+        }
       } else if (hotkey == 0x93) {
-        restricted = options.Get(ReplayRecordOption::Status) == 0;
+        if (options.Get(ReplayRecordOption::Status) == 0) {
+          goto fail;
+        }
       } else {
-        return false;
-      }
-
-      if (restricted) {
-        return false;
+        goto fail;
       }
     }
   }
@@ -4404,11 +4414,6 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
       } else if (!g_windowMgr.CloseWindow(WID_GUILDHELPERWND)) {
         g_windowMgr.EnsureWindow(WID_GUILDHELPERWND);
       }
-    }
-    break;
-  case HK_CLANWND_ONOFF + 100:
-    if (this->basicInfoWnd && !g_windowMgr.CloseWindow(WID_CLANINFOMANAGEWND)) {
-      g_windowMgr.EnsureWindow(WID_CLANINFOMANAGEWND);
     }
     break;
   case HK_EMOTIONWND_ONOFF + 100:
@@ -4508,7 +4513,7 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
         if (actor) {
           if (actor->HasActiveHomunculusAI()) {
             AiMessage command = {};
-            command.type = 9;
+            command.type = FOLLOW_CMD;
             actor->SetMsg2AI(&command, 0);
           }
         }
@@ -4522,7 +4527,7 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
         CGameActor* actor = static_cast<CGameMode*>(mode)->scene->GetGameActorByAID(g_session.m_mercenaryAid);
         if (actor && actor->HasActiveMercenaryAI()) {
           AiMessage command = {};
-          command.type = 9;
+          command.type = FOLLOW_CMD;
           actor->SetMsg2AI(&command, 1);
         }
       }
@@ -4538,9 +4543,6 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
       g_windowMgr.EnsureWindow(WID_PARTYSETTINGWND_PARTYCOUNT);
     }
     break;
-  case HK_GROUND_CURSOR_ONOFF + 100:
-    g_session.m_showEffects = 1 - g_session.m_showEffects;
-    break;
   case HK_CHATMODE_ONOFF + 100:
     if (this->basicInfoWnd && this->chatModeChanged && this->chatWnd && (this->IsHoverOnWindow01C8Button() || this->hoverWindow == nullptr)) {
       this->chatWnd->ToggleInput();
@@ -4553,6 +4555,9 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
     if (UIWindow* window = this->LookupWindow(WID_MENUICONWND)) {
       window->SendMsg(nullptr, UM_REFRESH, 0, 0, 0, 0);
     }
+    break;
+  case HK_GROUND_CURSOR_ONOFF + 100:
+    g_session.m_showEffects = 1 - g_session.m_showEffects;
     break;
   case HK_CASHSHOPWND + 100:
     if (this->basicInfoWnd) {
@@ -4571,10 +4576,10 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
   case HK_REPLAY_STARTSTOP + 100:
     if (g_replayAnimationScaling != 0 && this->replayControlWnd) {
       const int state = Replay::Instance().state;
-      if (state == 6) {
-        this->replayControlWnd->SendMsg(nullptr, UM_COMMAND, 0x191, 0, 0, 0);
+      if (state == REPLAY_STATE_PLAYBACK_PAUSED) {
+        this->replayControlWnd->SendMsg(nullptr, UM_COMMAND, ID_PAUSE_REPLAY, 0, 0, 0);
       } else {
-        this->replayControlWnd->SendMsg(nullptr, UM_COMMAND, 0x192, 0, 0, 0);
+        this->replayControlWnd->SendMsg(nullptr, UM_COMMAND, ID_RESUME_REPLAY, 0, 0, 0);
       }
       this->replayControlWnd->SendMsg(nullptr, UM_REFRESHBUTTON, 0, 0, 0, 0);
     }
@@ -4596,6 +4601,11 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
       g_windowMgr.modal->SendMsg(nullptr, UM_COMMAND, ID_BASE, 0, 0, 0);
     } else {
       g_windowMgr.EnsureWindow(WID_NAVIGATIONV4WND);
+    }
+    break;
+  case HK_CLANWND_ONOFF + 100:
+    if (this->basicInfoWnd && !g_windowMgr.CloseWindow(WID_CLANINFOMANAGEWND)) {
+      g_windowMgr.EnsureWindow(WID_CLANINFOMANAGEWND);
     }
     break;
 
@@ -4703,6 +4713,7 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
   case HK_MACRO_10 + 200:
     if (g_modeMgr.currentMode) {
       this->SendEmotionHotkey(hotkey - 200);
+      return true;
     }
     break;
   case HK_FLAG_1 + 200:
@@ -4716,12 +4727,15 @@ bool UIWindowMgr::ProcessShortcutKey(int action) {
   case HK_FLAG_9 + 200:
   case HK_FLAG_10 + 200:
     this->SendFlagEffect(hotkey);
-    break;
+    return true;
   default:
-    return false;
+    goto fail;
   }
 
   return true;
+
+fail:
+  return false;
 }
 
 // OFFSET: 0x00A978D0
@@ -4759,7 +4773,7 @@ UIWindow* UIWindowMgr::EnsureWindow(int id) {
   if (!this->IsOrderFixed(id)) {
     this->RemoveOrder(id);
     if (id == WID_NAVIGATIONV4WND) {
-      this->windowHistory.emplace_back(id);
+      this->windowHistory.push_back(int(id));
     } else {
       this->windowHistory.push_front(int(id));
     }
@@ -4818,7 +4832,8 @@ UIWindow* UIWindowMgr::EnsureWindow(int id) {
       if (this->messengerGroupWndInfo.visible) {
         this->EnsureWindow(WID_MESSENGERWND);
       }
-      if (g_session.lowMemory == 1 && g_session.performanceWarningEnabled == 1 && g_effectDetailLevel == 2 && g_textureDetailLevel == 2) {
+      if (g_session.lowMemory == 1 && g_session.performanceWarningEnabled == 1 &&
+          g_effectDetailLevel == SPRITE_QUALITY_HIGH && g_textureDetailLevel == TEXTURE_QUALITY_HIGH) {
         this->EnsureWindow(WID_GAMESETTINGSUI);
       }
       if (g_session.HasTrackedAchievements() == true) {
@@ -4899,7 +4914,7 @@ UIWindow* UIWindowMgr::EnsureWindow(int id) {
     }
     g_activeSkillEffects.erase(g_activeSkillEffects.begin(), g_activeSkillEffects.end());
     g_session.m_requestTimers.clear();
-    if (g_session.m_passwordWndMode == 1) {
+    if (g_session.m_passwordWndMode == PASSWORDWND_MODE_PASSED) {
       this->newSelectCharWnd->EnableButtonById(418);
     } else {
       this->newSelectCharWnd->DisableButtonById(418);
@@ -5097,7 +5112,7 @@ UIWindow* UIWindowMgr::EnsureWindow(int id) {
       this->itemStoreLastTabWnd = window;
       store->SetTabIndex(7);
       window->SetSize(140, 145);
-      static_cast<UIItemStoreSubWnd*>(this->itemStoreLastTabWnd)->SetTitle(LookupMessage(id == WID_ITEMSTORESUBWND_TAB_7 ? 0x5BF : 0));
+      static_cast<UIItemStoreSubWnd*>(this->itemStoreLastTabWnd)->SetTitle(LookupMessage(id == WID_ITEMSTORESUBWND_TAB_7 ? MSI_STORE_TABNAME_6 : 0));
       window->Move(CenterOnViewportX(200), ScaleByScreenHeight(200));
       this->AddRendered(window);
       this->itemStoreLastTabWnd->SendMsg(nullptr, UM_SETINFO, reinterpret_cast<std::intptr_t>(&this->itemStoreFindSlots[7].x), 0, 0, 0);
@@ -6351,10 +6366,10 @@ UIWindow* UIWindowMgr::EnsureWindow(int id) {
     break;
   case WID_REPLAYRECCONTROLWND:
     if (this->replayRecordControlWnd == nullptr) {
-      if (Replay::Instance().state == 2) {
-        window = this->replayRecordControlWnd = new UIReplayRECControlWnd(1);
+      if (Replay::Instance().state == REPLAY_STATE_RECORDING) {
+        window = this->replayRecordControlWnd = new UIReplayRECControlWnd(REPLAY_RECORDING_WINDOW_MODE_RECORDING);
       } else {
-        window = this->replayRecordControlWnd = new UIReplayRECControlWnd(0);
+        window = this->replayRecordControlWnd = new UIReplayRECControlWnd(REPLAY_RECORDING_WINDOW_MODE_IDLE);
       }
       window->SetSize(194, 34);
       window->Move(CenterOnViewportX(259), CenterOnViewportY(230));
@@ -7492,18 +7507,21 @@ UIWindow* UIWindowMgr::EnsureWindow(int id) {
   if (window) {
     window->SetId(id);
     this->windows[static_cast<WindowId>(id)] = window;
-    UIWindow* root = window;
-    while (root->parent) {
-      root = root->parent;
-    }
-    this->keyboardCommandRootWnd = root;
+    const auto findRoot = [&window]() {
+      UIWindow* root = window;
+      while (root->parent) {
+        root = root->parent;
+      }
+      return root;
+    };
+    this->keyboardCommandRootWnd = findRoot();
   }
 
   bool notify = false;
   auto transientEntry = std::find(this->rendered.begin(), this->rendered.end(), this->privateAirplaneWnd);
   if (transientEntry != this->rendered.end()) {
     this->rendered.erase(transientEntry);
-    this->rendered.insert(this->rendered.begin(), this->privateAirplaneWnd);
+    this->rendered.push_back(this->privateAirplaneWnd);
     notify = true;
   }
 
@@ -7513,7 +7531,7 @@ UIWindow* UIWindowMgr::EnsureWindow(int id) {
   if (topEntry != this->rendered.end()) {
     UIWindow* top = *topEntry;
     this->rendered.erase(topEntry);
-    this->rendered.insert(this->rendered.begin(), top);
+    this->rendered.push_back(top);
     notify = true;
   }
 

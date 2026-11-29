@@ -3,7 +3,6 @@
 #include "Render/DeviceContext/DCSurface.h"
 #include "Resource/Bitmap/BitmapResource.h"
 #include "Resource/Bitmap/GifResource.h"
-#include "Resource/Bitmap/GifLzw.h"
 #include "Resource/ResourceMgr.h"
 
 #include <algorithm>
@@ -202,8 +201,9 @@ bool CGifRes::Load(const char* name) {
 // OFFSET: 0x00749B60
 // FUNCTION: fn_07854
 bool CGifRes::Decode(const char* name, const void* data, int bytes, bool iconOnly) {
-  constexpr char signature[] = {'G', 'I', 'F', '\0'};
-  if (std::memcmp(data, signature, 3) == 0) {
+  CGifRes* volatile self = this;
+  const char* header = static_cast<const char*>(data);
+  if (*reinterpret_cast<const unsigned short*>(header) == 0x4947 && header[2] == 'F') {
     return this->DecodeGif(data, bytes, iconOnly);
   }
 
@@ -213,19 +213,19 @@ bool CGifRes::Decode(const char* name, const void* data, int bytes, bool iconOnl
   }
 
   if (lstrcmpiA(extension, ".bmp") == 0) {
-    return this->DecodeBitmap(data, bytes, iconOnly);
+    return self->DecodeBitmap(data, bytes, iconOnly);
   }
 
   if (lstrcmpiA(extension, ".tga") == 0) {
-    return this->DecodeTga(data, bytes);
+    return self->DecodeTga(data, bytes);
   }
 
   if (lstrcmpiA(extension, ".jpg") == 0) {
-    return this->DecodeJpeg(data, bytes);
+    return self->DecodeJpeg(data, bytes);
   }
 
   if (lstrcmpiA(extension, ".png") == 0) {
-    return this->DecodePng(data, bytes, name);
+    return self->DecodePng(data, bytes, name);
   }
 
   ShowErrorDialog("Unsupport fileformat!", 0);
@@ -454,7 +454,7 @@ bool CGifRes::DecodeGif(const void* data, int bytes, bool iconOnly) {
       ++cursor;
 
       unsigned char* indices = new unsigned char[descriptor.width * descriptor.height];
-      if (DecodeGifLzw(minimumCodeSize, compressed, compressedBytes, indices) > 0) {
+      if (this->DecodeLzw(minimumCodeSize, compressed, compressedBytes, indices) > 0) {
         const unsigned int pixelCount = screenHeight * screenWidth;
         std::uint32_t* pixels = new std::uint32_t[pixelCount];
 

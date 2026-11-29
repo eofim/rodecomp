@@ -3,6 +3,7 @@
 #include "Contents/Skin/SkinMgr.h"
 #include "UI/Window/WindowId.h"
 #include "Client/Mode/ModeMessage.h"
+#include "Client/Mode/GameModeEnums.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Guild/UIGuildWnd.h"
 #include "Client/Mode/CGameMode.h"
@@ -11,6 +12,7 @@
 #include "Client/Replay/Replay.h"
 #include "Client/Session/Session.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
+#include "Contents/Configuration/ServiceEnums.h"
 #include "Contents/Guild/GuildMgr.h"
 #include "Contents/Tables/MessageTable.h"
 #include "Contents/UserData/NormalItemSlots.h"
@@ -289,6 +291,11 @@ __declspec(noinline) UIGuildWnd::UIGuildWnd()
     this->m_tabs[index] = nullptr;
   }
 }
+
+// OFFSET: 0x00955220
+// FUNCTION: fn_47475
+UIGuildWnd::~UIGuildWnd() = default;
+
 // OFFSET: 0x00953900
 // FUNCTION: fn_12995
 UIGuildBanishedMemberWnd::UIGuildBanishedMemberWnd()
@@ -1332,9 +1339,9 @@ void UIGuildSkillWnd::Paint() {
     this->DrawBitmap(x + 44, y + 45, bitmap, true);
     unsigned gray;
     if (skill->level != 0) {
-      std::sprintf(text, g_serviceType == 12 ? "Nv : %d" : "Lv : %d", skill->level);
+      std::sprintf(text, g_serviceType == ServiceBrazil ? "Nv : %d" : "Lv : %d", skill->level);
       this->DrawTextAt(x + 113, y + 58, text, 0, 0, 12, 0, 0, 0);
-      if (skill->type == 0) {
+      if (skill->type == SKILLTYPE_PASSIVE) {
         std::sprintf(text, LookupMessage(MSI_PASSIVE));
       } else {
         std::sprintf(text, "Sp : %d", skill->spCost);
@@ -1550,7 +1557,7 @@ void UIGuildInfoManageWnd::Paint() {
   std::sprintf(text, "%s", "유저인터페이스\\basic_interface\\grp_online.bmp");
   CBitmapRes* online = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(text)));
   int x;
-  if (g_serviceType == 0) {
+  if (g_serviceType == ServiceKorea) {
     this->DrawBitmap(128, 95, online, true);
     std::sprintf(text, "   %d", guild.onlineMemberCount);
     x = 138;
@@ -1628,7 +1635,7 @@ void UIGuildSkillWnd::OnLBtnDown(int x, int y) {
 
   if (g_replayAnimationScaling == 0) {
     CSkillInfo skill = this->SkillAt(this->m_hoverIndex);
-    if (skill.available != 0 && skill.level != 0 && skill.type != 0) {
+    if (skill.available != 0 && skill.level != 0 && skill.type != SKILLTYPE_PASSIVE) {
       CGameMode* gameMode = g_modeMgr.GetGameMode();
       if (gameMode) {
         int level = g_session.UseLevel(skill.id);
@@ -1825,7 +1832,7 @@ void UIAgitMessageBox::InitializeMessageBox(const char* text, int width, int hei
 
   const std::string prefix("유저인터페이스\\");
   const char* names[2][3] = {{"btn_ok", "btn_ok_a", "btn_ok_b"}, {"btn_cancel", "btn_cancel_a", "btn_cancel_b"}};
-  int ids[2] = {187, 188};
+  int ids[2] = {ID_YES, ID_NO};
 
   for (int index = 0; index < 2; ++index) {
     UIBitmapButton* button = new UIBitmapButton();
@@ -2313,7 +2320,7 @@ void UIGuildSkillWnd::OnCreate(int, int height) {
   this->m_visibleRows = (height - 62) / 32;
 
   {
-    int ids[7] = {239, 240, 241, 242, 243, 244, 245};
+    int ids[7] = {ID_LVLUP1, ID_LVLUP2, ID_LVLUP3, ID_LVLUP4, ID_LVLUP5, ID_LVLUP6, ID_LVLUP7};
     std::string normal("유저인터페이스\\basic_interface\\skill_up_a.bmp");
     std::string hover("유저인터페이스\\basic_interface\\skill_up_b.bmp");
     std::string pressed("유저인터페이스\\basic_interface\\skill_up_c.bmp");
@@ -2330,7 +2337,7 @@ void UIGuildSkillWnd::OnCreate(int, int height) {
   }
 
   {
-    int ids[7] = {253, 254, 255, 256, 257, 258, 259};
+    int ids[7] = {ID_LVLSELECTDN1, ID_LVLSELECTDN2, ID_LVLSELECTDN3, ID_LVLSELECTDN4, ID_LVLSELECTDN5, ID_LVLSELECTDN6, ID_LVLSELECTDN7};
     std::string bitmap("유저인터페이스\\basic_interface\\arw_left.bmp");
     for (int index = 0; index < 7; ++index) {
       this->m_previousButtons[index] = new UIBitmapButton();
@@ -2345,7 +2352,7 @@ void UIGuildSkillWnd::OnCreate(int, int height) {
   }
 
   {
-    int ids[7] = {260, 261, 262, 263, 264, 265, 266};
+    int ids[7] = {ID_LVLSELECTUP1, ID_LVLSELECTUP2, ID_LVLSELECTUP3, ID_LVLSELECTUP4, ID_LVLSELECTUP5, ID_LVLSELECTUP6, ID_LVLSELECTUP7};
     std::string bitmap("유저인터페이스\\basic_interface\\arw_right.bmp");
     for (int index = 0; index < 7; ++index) {
       this->m_nextButtons[index] = new UIBitmapButton();
@@ -2365,7 +2372,7 @@ void UIGuildSkillWnd::OnCreate(int, int height) {
         {"btn_use", "btn_use_a", "btn_use_b"},
         {"btn_close", "btn_close_a", "btn_close_b"},
     };
-    int ids[2] = {184, 201};
+    int ids[2] = {ID_OK, ID_CLOSE};
     int positions[2][2] = {
         {46, this->geometry.height - 24},
         {92, this->geometry.height - 24},
@@ -2851,10 +2858,10 @@ int UIGuildMemberManageWnd::SendMsg(UIWindow* sender, int message, std::intptr_t
       if (this->GetMember(this->m_hoverRow, target) == true) {
         const std::string text = FormatOwnedString(LookupMessage(MSI_CONFIRM_CHANGING_GUILD_MASTER), target.name.c_str(), target.name.c_str());
         if (g_windowMgr.Confirm(text.c_str(), 2, false, false, 0, "메시지", 280, 120, 0) != ID_NO) {
-          target.positionId = 0;
-          target.positionName = g_guildInfo.m_positions[target.positionId];
           this->membersByCharacterId[static_cast<int>(target.characterId)].accountId = target.accountId;
           this->membersByCharacterId[static_cast<int>(target.characterId)].characterId = target.characterId;
+          target.positionId = 0;
+          target.positionName = g_guildInfo.m_positions[target.positionId];
           this->membersByCharacterId[static_cast<int>(target.characterId)].positionId = target.positionId;
           g_guildInfo.pendingMemberPositions.clear();
           g_guildInfo.pendingMemberPositions = this->membersByCharacterId;
@@ -3127,14 +3134,14 @@ int UIGuildInfoManageWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a
         y = g_renderer->viewport.height - menu->geometry.height;
       }
       menu->Move(x, y);
-      return 0;
+      break;
     }
     break;
   case UM_COMMAND:
     switch (a1) {
     case ID_CLOSE:
       g_windowMgr.CloseWindow(WID_GUILDWND);
-      return 0;
+      break;
     case ID_CHANGE_GUILE_EMBLEM: {
       if (g_windowMgr.comboBoxWnd != 0) {
         g_windowMgr.CloseWindow(WID_COMBOBOXWND);
@@ -3143,7 +3150,7 @@ int UIGuildInfoManageWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a
       const int count = static_cast<int>(this->emblemFiles.size());
       if (count == 0) {
         g_windowMgr.Confirm(LookupMessage(MSI_EMBLEM_CHANGE), 0, true, false, 0, "Caution", 280, 120, 0);
-        return 0;
+        break;
       }
 
       UIWindow* menu = g_windowMgr.EnsureWindow(WID_COMBOBOXWND);
@@ -3158,12 +3165,12 @@ int UIGuildInfoManageWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a
       int y = 86;
       this->ToScreen(x, y);
       menu->Move(x + 1, y + 1);
-      return 0;
+      break;
     }
     case ID_DISBAND_GUILD:
       g_windowMgr.Confirm(LookupMessage(MSI_GUILD_STORAGE_WARNING), 0, false, false, 0, "메시지", 280, 120, 0);
       g_windowMgr.EnsureWindow(WID_CREATEGUILDWND_MODE_1);
-      return 0;
+      break;
     }
     break;
   case UM_SETSTATE:
@@ -3188,26 +3195,26 @@ int UIGuildInfoManageWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a
       CBitmapRes* bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(path.c_str())));
       if (!bitmap) {
         g_windowMgr.Confirm(LookupMessage(MSI_EMBLEM_REGIST_FAILED_INCORRECT_SIZE), 0, true, false, 0, "메시지", 280, 120, 0);
-        return 0;
+        break;
       }
 
       if (bitmap->image.width == 24 && bitmap->image.height == 24) {
         CFile file;
         if (file.Open(FormatOwnedString("..\\emblem\\%s", name.c_str()).c_str(), 0, true, false) == true) {
-          if (g_guildMgr->m_timeout < file.GetSize()) {
-            g_windowMgr.Confirm(LookupMessage(MSI_EMBLEM_REGIST_FAILED_INCORRECT_SIZE), 0, true, false, 0, "메시지", 280, 120, 0);
-          } else {
+          if (g_guildMgr->m_timeout >= file.GetSize()) {
             std::string uploadPath = FormatOwnedString("emblem\\%s", name.c_str());
             if (!g_emblemDataMgr->Upload(this->m_guildId, uploadPath)) {
               g_windowMgr.Confirm(LookupMessage(MSI_EMBLEM_UPLOAD_FAILED_BUSY), 0, true, false, 0, "메시지", 280, 120, 0);
             }
+          } else {
+            g_windowMgr.Confirm(LookupMessage(MSI_EMBLEM_REGIST_FAILED_INCORRECT_SIZE), 0, true, false, 0, "메시지", 280, 120, 0);
           }
         }
       } else {
         g_windowMgr.Confirm(LookupMessage(MSI_EMBLEM_REGIST_FAILED_INCORRECT_SIZE), 0, true, false, 0, "메시지", 280, 120, 0);
       }
     }
-    return 0;
+    break;
   }
   case UM_REFRESH:
     this->m_guildId = g_guildInfo.m_guildId;
@@ -3220,14 +3227,14 @@ int UIGuildInfoManageWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a
     }
     this->RefreshAgitList();
     this->InvalidateChildren();
-    return 0;
+    break;
   case UM_SHOW_AGIT_MENU:
     if (this->m_agitMenu) {
       this->m_agitMenu->Move(a1, a2);
       this->m_agitMenu->Show(WINDOW_VISIBLE);
       this->m_agitMenu->m_agitIndex = this->m_agitList->selected;
       this->Invalidate();
-      return 0;
+      break;
     }
     break;
   case UM_HIDE_AGIT_MENU:

@@ -6,6 +6,7 @@
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Session/Session.h"
+#include "Contents/Actors/ActorEnums.h"
 #include "Contents/Actors/GameActor.h"
 #include "Contents/Camera/Camera.h"
 #include "Contents/Configuration/ServiceOptions.h"
@@ -205,8 +206,8 @@ void CSprArrowEffect::OnProcess() {
     const float dz = this->sourcePosition[2] - this->spriteParticle->position.z;
     const vector3d velocity{dx * 0.125f, dy * 0.125f, dz * 0.125f};
     this->velocityX = velocity.x;
-    this->velocityY = velocity.y;
     this->velocityZ = velocity.z;
+    this->velocityY = velocity.y;
 
     const float lengthSquared = dy * dy + dx * dx + dz * dz;
     const float length = SquareRoot(lengthSquared);
@@ -243,9 +244,10 @@ void CSprArrowEffect::OnProcess() {
   const vector3d travelled{time * this->velocityX + this->startX, this->velocityY * time + this->startY,
                            this->velocityZ * time + this->startZ};
   CSpriteParticle* sprite = this->spriteParticle;
-  sprite->position.x = travelled.x + sprite->velocity.x;
-  sprite->position.y = travelled.y + sprite->velocity.y;
-  sprite->position.z = travelled.z + sprite->velocity.z;
+  auto& position = sprite->position;
+  position.x = travelled.x + sprite->velocity.x;
+  position.y = travelled.y + sprite->velocity.y;
+  position.z = travelled.z + sprite->velocity.z;
   if (time > 8.0f / this->travelSpeedScale) {
     this->alive = false;
   }
@@ -365,7 +367,7 @@ void CSpriteMableEffect::Open() {
     particle->alpha = 200;
     particle->animationParameter = static_cast<float>(i) * 2.0943947f;
     particle->animationParameters[0] = 0.0f;
-    particle->loopMode = 3;
+    particle->loopMode = MT_MANUAL_FRAME;
     switch (i) {
     case 0:
       particle->SetSprite("이팩트\\su_spritemable\\su_spritemable_green.spr");
@@ -406,7 +408,7 @@ void CSpriteMableEffect::Render() {
 
 // OFFSET: 0x0070D300
 // FUNCTION: fn_07148
-CStemSpearEffect::CStemSpearEffect() : CEffect(1100) {
+CStemSpearEffect::CStemSpearEffect() : CEffect(EF_SU_SV_STEMSPEAR_EFFECT) {
 }
 
 // OFFSET: 0x0070D380
@@ -476,7 +478,7 @@ bool CStemSpearEffect::IsAlive() {
 
 // OFFSET: 0x0070D850
 // FUNCTION: fn_07156
-CSvgSpiritEffect::CSvgSpiritEffect() : CEffect(1128), emitter(nullptr) {
+CSvgSpiritEffect::CSvgSpiritEffect() : CEffect(EF_SU_SVG_SPIRIT_EFFECT), emitter(nullptr) {
 }
 
 // OFFSET: 0x0070D8C0
@@ -599,7 +601,7 @@ void CTunaPartyEffect::Render() {
 // OFFSET: 0x0070E0C0
 // FUNCTION: fn_07170
 CCurseOfCubeEffect::CCurseOfCubeEffect()
-    : CEffect(-1), spawnPhase(0), viewOffsetX(0), viewOffsetY(-10.0f), viewOffsetZ(0) {
+    : CEffect(EF_NONE), spawnPhase(0), viewOffsetX(0), viewOffsetY(-10.0f), viewOffsetZ(0) {
 }
 
 // OFFSET: 0x0070E160
@@ -718,7 +720,7 @@ bool CCylinderEffect::IsAlive() {
 
 // OFFSET: 0x0070F720
 // FUNCTION: fn_07189
-CCylinderEffect::CCylinderEffect() : CEffect(-1) {
+CCylinderEffect::CCylinderEffect() : CEffect(EF_NONE) {
 }
 
 // OFFSET: 0x0070FB50
@@ -738,7 +740,7 @@ void CCylinderEffect::Open() {
     particle->groupIndex = 1;
     particle->InitParticleQuad(particle->vertices);
     particle->angle = 0;
-    if (this->id == EF_UNK_2077) {
+    if (this->id == EF_NIFLHEIM_CAST_CYLINDER) {
       particle->SetTexture("effect\\nipelheim\\nipelheim_cast\\nip_cast.tga");
       particle->scale = 4.5f;
       particle->phaseParameter = 70;
@@ -874,7 +876,7 @@ void CDancingKnifeEffect::Render() {
 
 // OFFSET: 0x00710AE0
 // FUNCTION: fn_07206
-CEternalSlashAttackEffect::CEternalSlashAttackEffect() : CEffect(-1) {
+CEternalSlashAttackEffect::CEternalSlashAttackEffect() : CEffect(EF_NONE) {
 }
 
 // OFFSET: 0x00710B60
@@ -1157,7 +1159,7 @@ void CFloralFlareRoad::Render() {
 
 // OFFSET: 0x00711F80
 // FUNCTION: fn_07235
-CFootprintEffect::CFootprintEffect() : CEffect(2411), stepDistance(50.0), leftFoot(1), lastPosition({0.0f, 0.0f, 0.0f}), lastGroundHeight(-1000.0f) {
+CFootprintEffect::CFootprintEffect() : CEffect(EF_FOOTPRINT), stepDistance(50.0), leftFoot(1), lastPosition({0.0f, 0.0f, 0.0f}), lastGroundHeight(-1000.0f) {
   this->lastPosition.x = this->position[0];
   this->lastPosition.y = this->position[1];
   this->lastPosition.z = this->position[2];
@@ -1302,7 +1304,7 @@ void CFootprintEffect::Render() {
 // OFFSET: 0x00712CA0
 // FUNCTION: fn_07245
 CFootprintStrEffect::CFootprintStrEffect()
-    : CEffect(2412), bottomScale(1.0), topScale(1.0), topHeight(0.0), stepDistance(50.0), footGap(2.0),
+    : CEffect(EF_FOOTPRINT_STR), bottomScale(1.0), topScale(1.0), topHeight(0.0), stepDistance(50.0), footGap(2.0),
       adjustAngle(0), leftFoot(1), lastPosition({0.0f, 0.0f, 0.0f}) {
 }
 
@@ -1414,15 +1416,15 @@ void CFootprintStrEffect::SpawnFootprint() {
 
   const std::string& top = this->leftFoot ? this->topFiles.first : this->topFiles.second;
   if (top.size() != 0) {
-    spawn.x = point.x + 0.0f;
     spawn.y = point.y + static_cast<float>(-this->topHeight);
+    spawn.x = point.x + 0.0f;
     spawn.z = point.z + 0.0f;
     CEZ2STRParticle* particle = static_cast<CEZ2STRParticle*>(CreateEZ2STRParticle(&spawn, 5));
     CEZ2STRParticle* emitter = particle;
     if (particle) {
       particle->Open(top);
-      particle->depthOffset = 0.000035f;
       particle->m_scale = static_cast<float>(this->topScale);
+      particle->depthOffset = 0.000035f;
       this->topEmitters.push_back(std::move(emitter));
     }
   }
@@ -1481,12 +1483,12 @@ void CFootprintStrEffect::Render() {
 
 // OFFSET: 0x00714250
 // FUNCTION: fn_07259
-CFromTheAbyssEffect::CFromTheAbyssEffect() : CEffect(-1), maxLevel(5), level(0) {
-  this->waves[0] = AbyssWave(0.8f, vector3d{-4.8f, -9.1f, 0.0f});
-  this->waves[1] = AbyssWave(0.6f, vector3d{-3.4f, -12.8f, 0.0f});
-  this->waves[2] = AbyssWave(0.5f, vector3d{-0.7f, -14.0f, 0.0f});
-  this->waves[3] = AbyssWave(0.7f, vector3d{2.7f, -14.0f, 0.0f});
-  this->waves[4] = AbyssWave(0.4f, vector3d{4.3f, -10.0f, 0.0f});
+CFromTheAbyssEffect::CFromTheAbyssEffect() : CEffect(EF_NONE), maxLevel(5), level(0) {
+  this->waves[0] = AbyssWave(0.8f, vector3d{-4.8f, -9.1f});
+  this->waves[1] = AbyssWave(0.6f, vector3d{-3.4f, -12.8f});
+  this->waves[2] = AbyssWave(0.5f, vector3d{-0.7f, -14.0f});
+  this->waves[3] = AbyssWave(0.7f, vector3d{2.7f, -14.0f});
+  this->waves[4] = AbyssWave(0.4f, vector3d{4.3f, -10.0f});
 }
 
 // OFFSET: 0x00715160
@@ -1605,6 +1607,7 @@ void CFromTheAbyssEffect::SetLevel(long long level) {
     return;
   }
 
+  auto& particles = this->particles;
   if (level > this->level) {
     for (long long i = this->level; i < level; ++i) {
       auto it = this->particles.find(i);
@@ -1627,8 +1630,8 @@ void CFromTheAbyssEffect::SetLevel(long long level) {
     }
   } else if (level < this->level) {
     for (long long i = this->level - 1; i > level - 1; --i) {
-      auto it = this->particles.find(i);
-      if (it != this->particles.end() && it->second.emitter) {
+      auto it = particles.find(i);
+      if (it != particles.end() && it->second.emitter) {
         CEZ2STRParticle* previous = it->second.emitter;
         const double scale = previous->m_scale;
         const vector3d offset = previous->offset;
@@ -1654,7 +1657,7 @@ void CFromTheAbyssEffect::SetLevel(long long level) {
 
 // OFFSET: 0x00716800
 // FUNCTION: fn_07274
-CFullScreenEffect::CFullScreenEffect() : CEffect(-1), loaded(1) {
+CFullScreenEffect::CFullScreenEffect() : CEffect(EF_NONE), loaded(1) {
 }
 
 // OFFSET: 0x007169A0
@@ -1743,7 +1746,7 @@ void CFullScreenEffect::Render() {
 
     primitive.sourceBlend = particle->sourceBlend;
     primitive.destinationBlend = particle->destinationBlend;
-    g_renderer->Submit(&primitive, static_cast<std::uint16_t>(particle->flags));
+    g_renderer->Submit(&primitive, particle->flags);
   }
 }
 
@@ -1889,7 +1892,7 @@ void CHawkVumerangEffect::Render() {
 // OFFSET: 0x00719030
 // FUNCTION: fn_07303
 CDropItemEffect::CDropItemEffect()
-    : CEffect(-1), emitterCount(2), soundPath("wav\\effect\\") {
+    : CEffect(EF_NONE), emitterCount(2), soundPath("wav\\effect\\") {
   this->position = vector3d{};
   this->emitters.reserve(this->emitterCount);
 }
@@ -2012,7 +2015,7 @@ void CDropItemEffect::Render() {
 
 // OFFSET: 0x0071B8C0
 // FUNCTION: fn_07318
-CJupitelThunderHit::CJupitelThunderHit() : CEffect(-1) {
+CJupitelThunderHit::CJupitelThunderHit() : CEffect(EF_NONE) {
   this->effectLifetime = 250;
 }
 
@@ -2519,6 +2522,11 @@ void CPneumaticusProcellaEffect::Open() {
   case 6:
     scale = 0.8f;
     break;
+  case 7:
+  case 8:
+  case 9:
+    scale = 1.0;
+    break;
   case 10:
     scale = 1.2f;
     break;
@@ -2605,7 +2613,7 @@ void CPneumaticusProcellaEffect::OnProcess() {
 
 // OFFSET: 0x00720480
 // FUNCTION: fn_07357
-CRandomHitEffect::CRandomHitEffect() : CEffect(-1), active(true) {
+CRandomHitEffect::CRandomHitEffect() : CEffect(EF_NONE), active(true) {
 }
 
 // GLOBAL: gl_24963
@@ -2681,7 +2689,7 @@ void CRandomHitEffect::Render() {
 
 // OFFSET: 0x00720970
 // FUNCTION: fn_07364
-CRandomOptEffect::CRandomOptEffect() : CEffect(-1) {
+CRandomOptEffect::CRandomOptEffect() : CEffect(EF_NONE) {
 }
 
 // OFFSET: 0x00720AF0
@@ -2704,8 +2712,7 @@ void CRandomOptEffect::SetParticleTexture(std::string name) {
 // FUNCTION: fn_07368
 void CRandomOptEffect::Init() {
   int ring = 0;
-  int baseAngle = 0;
-  for (int alpha = 50; alpha > 20; alpha -= 10) {
+  for (int baseAngle = 0, alpha = 50; alpha > 20; alpha -= 10, baseAngle += 120) {
     for (int i = 0; i <= 21; ++i) {
       CParticle* particle = CreateParticle(&this->positionVector, 5);
       if (!particle) {
@@ -2713,10 +2720,7 @@ void CRandomOptEffect::Init() {
       }
 
       particle->SetTexture("effect\\alpha_down.tga");
-      particle->effectId = this->id;
-      particle->rowIndex = ring;
-      particle->columnIndex = i;
-      particle->groupIndex = 3;
+      SetIndices(particle, this->id, 3, i, ring);
       particle->sourceBlend = 5;
       particle->destinationBlend = 6;
       particle->alpha = alpha;
@@ -2735,10 +2739,10 @@ void CRandomOptEffect::Init() {
         particle->speedParameter = 120.0f - level * 12.0f;
         particle->scale = level * 0.24f + 0.6f;
         break;
-      case EF_UNK_1187:
+      case EF_RANDOMOPT_SILVER:
         particle->SetColor(192, 192, 192);
         break;
-      case EF_UNK_1188:
+      case EF_RANDOMOPT_BLUE:
         particle->SetColor(0, 100, 150);
         break;
       case EF_DROPITEM_YELLOW:
@@ -2747,7 +2751,7 @@ void CRandomOptEffect::Init() {
       case EF_DROPITEM_PURPLE:
         particle->SetColor(128, 0, 255);
         break;
-      case EF_UNK_1191:
+      case EF_RANDOMOPT_ORANGE:
         particle->SetColor(255, 128, 0);
         break;
       }
@@ -2762,26 +2766,25 @@ void CRandomOptEffect::Init() {
         const int angle =
             static_cast<int>(static_cast<float>(step * segment) + particle->angle) %
             360;
-        const float spread = height * g_cosTable[particle->phaseParameter];
-        const float lift = height * g_sinTable[particle->phaseParameter];
         const float cosine = g_cosTable[angle];
         const float sine = g_sinTable[angle];
-        const float spreadX = spread * cosine;
-        const float spreadZ = spread * sine;
+        const float spreadX = height * g_cosTable[particle->phaseParameter] * cosine;
+        const float spreadZ = height * g_cosTable[particle->phaseParameter] * sine;
+        const float lift = height * g_sinTable[particle->phaseParameter];
         EffectPoint points[2];
-        points[0].x = particle->scale * cosine;
-        points[0].y = 0.0f;
-        points[0].z = particle->scale * sine;
-        points[1].x = points[0].x + spreadX;
-        points[1].y = points[0].y - lift;
-        points[1].z = points[0].z + spreadZ;
+        const float innerX = particle->scale * cosine;
+        const float innerZ = particle->scale * sine;
 
-        particle->vertices[3].x = points[0].x;
-        particle->vertices[3].y = points[0].y;
-        particle->vertices[3].z = points[0].z;
-        particle->vertices[1].x = points[1].x;
-        particle->vertices[1].y = points[1].y;
-        particle->vertices[1].z = points[1].z;
+        particle->vertices[3].y = 0.0f;
+        particle->vertices[3].z = innerZ;
+        particle->vertices[3].x = innerX;
+
+        const float outerX = innerX + spreadX;
+        const float outerY = 0.0f - lift;
+        const float outerZ = innerZ + spreadZ;
+        particle->vertices[1].x = outerX;
+        particle->vertices[1].y = outerY;
+        particle->vertices[1].z = outerZ;
 
         if (segment != 0) {
           particle->vertices[0].x = this->offsets[1].x;
@@ -2792,17 +2795,16 @@ void CRandomOptEffect::Init() {
           particle->vertices[2].z = this->offsets[0].z;
         }
 
-        this->offsets[0].x = points[0].x;
-        this->offsets[0].y = points[0].y;
-        this->offsets[0].z = points[0].z;
-        this->offsets[1].x = points[1].x;
-        this->offsets[1].y = points[1].y;
-        this->offsets[1].z = points[1].z;
+        this->offsets[0].x = innerX;
+        this->offsets[0].y = 0.0f;
+        this->offsets[0].z = innerZ;
+        this->offsets[1].x = outerX;
+        this->offsets[1].y = outerY;
+        this->offsets[1].z = outerZ;
       }
     }
 
     ++ring;
-    baseAngle += 120;
   }
 }
 
@@ -2993,7 +2995,7 @@ void CSavageImpactEffect::Render() {
 
 // OFFSET: 0x007226A0
 // FUNCTION: fn_07389
-CServantWeaponEffect::CServantWeaponEffect() : CEffect(-1) {
+CServantWeaponEffect::CServantWeaponEffect() : CEffect(EF_NONE) {
 }
 
 // OFFSET: 0x00722730
@@ -3324,7 +3326,7 @@ void CServantWeaponNewEffect::Shoot(int skill) {
 
 // OFFSET: 0x00725130
 // FUNCTION: fn_07410
-CSevereRainStorm::CSevereRainStorm() : CEffect(-1) {
+CSevereRainStorm::CSevereRainStorm() : CEffect(EF_NONE) {
   this->rotationParameter = 0;
 }
 
@@ -3745,7 +3747,7 @@ void CRichsCoinEffect::Close() {
 // FUNCTION: fn_07413
 void CSevereRainStorm::SpawnParticles() {
   switch (this->id) {
-  case EF_UNK_1752:
+  case EF_RAIN_OF_CRYSTAL_PARTICLES:
     if (this->elapsedFrames % (4 - (this->effectLevel + 1) / 2) == 0) {
       this->SpawnCrystalRain();
     }
@@ -3794,7 +3796,7 @@ void CSevereRainStorm::SpawnParticles() {
       this->SpawnCrossRain();
     }
     break;
-  case EF_UNK_2349:
+  case EF_SKE_TWINKLING_GALAXY_STAR:
     if (this->ActorExists() && this->elapsedFrames % 18 == 0) {
       this->SpawnGalaxyStar();
     }
@@ -4042,7 +4044,7 @@ void CSevereRainStorm::Open() {
 // FUNCTION: fn_07424
 bool CSevereRainStorm::IsAlive() {
   switch (this->id) {
-  case EF_UNK_1752:
+  case EF_RAIN_OF_CRYSTAL_PARTICLES:
     return this->ActorExists();
   case EF_CROSS_RAIN:
   case EF_IG_CROSS_RAIN:
@@ -4053,12 +4055,12 @@ bool CSevereRainStorm::IsAlive() {
     }
     break;
   case EF_DIAMOND_STORM:
-    if (EffectLifetime(2026) < this->elapsedFrames) {
+    if (EffectLifetime(EF_DIAMOND_STORM) < this->elapsedFrames) {
       return false;
     }
     break;
   case EF_SKE_TWINKLING_GALAXY:
-  case EF_UNK_2349:
+  case EF_SKE_TWINKLING_GALAXY_STAR:
   case EF_SKE_STAR_CANNON:
     if (this->ActorExists() != true && this->emitters.size() == 0) {
       return false;
@@ -4132,7 +4134,7 @@ void CSevereRainStorm::Render() {
 
 // OFFSET: 0x0070B820
 // FUNCTION: fn_07119
-CCrimsonArrowEffect::CCrimsonArrowEffect() : CEffect(-1), emitter(nullptr) {
+CCrimsonArrowEffect::CCrimsonArrowEffect() : CEffect(EF_NONE), emitter(nullptr) {
 }
 
 // OFFSET: 0x0070B880
@@ -4228,7 +4230,7 @@ void CTunaPartyEffect::Open() {
   particle->SetSprite("이팩트\\su_tunaparty\\su_tunaparty.spr");
   particle->SetAction("이팩트\\su_tunaparty\\su_tunaparty.act");
   particle->animationParameter = 0.0f;
-  particle->loopMode = 3;
+  particle->loopMode = MT_MANUAL_FRAME;
   this->effectLifetime = 9999;
   this->emitters.push_back(created);
 }
@@ -4653,13 +4655,13 @@ struct CylinderSlice {
 __declspec(noinline) CylinderEdge CylinderSlice::ComputePoints(double angle) {
   const float baseZ = static_cast<float>(ClientSin(static_cast<float>(angle)) * this->radius);
   const float baseX = static_cast<float>(ClientCos(static_cast<float>(angle)) * this->radius);
-  vector3d bottom = {baseX, 0.0f, baseZ};
+  __declspec(align(16)) vector3d bottom = {baseX, 0.0f, baseZ};
   const float offsetZ =
       static_cast<float>(ClientSin(static_cast<float>(angle)) * (this->height * ClientCos(static_cast<float>(this->pitch))));
   const float offsetY = static_cast<float>(this->height * -ClientSin(static_cast<float>(this->pitch)));
   const float offsetX =
       static_cast<float>(ClientCos(static_cast<float>(this->pitch)) * this->height * ClientCos(static_cast<float>(angle)));
-  vector3d top = {offsetX + bottom.x, offsetY + bottom.y, offsetZ + bottom.z};
+  __declspec(align(16)) vector3d top = {offsetX + bottom.x, offsetY + bottom.y, offsetZ + bottom.z};
   return CylinderEdge{bottom, top};
 }
 
@@ -4750,7 +4752,7 @@ void CGravityControlEffect::Close() {
   actor->positionDelta.y = 0.0f;
   actor->positionDelta.z = 0.0f;
 
-  if (this->id == EF_UNK_1201) {
+  if (this->id == EF_GRAVITY_CONTROL) {
     CRenderObject* player = g_modeMgr.GetGameMode()->scene->player;
     const vector3d playerPosition = player->render.position;
     g_soundMgr->PlayWave("effect\\t_공격력.wav", this->position[0] - playerPosition.x, 0.0f, this->position[2] - playerPosition.z, 250, 40, 1.0f, 0);
@@ -4860,7 +4862,7 @@ void CGaleStorm::OnProcess() {
 // FUNCTION: fn_07290
 void CGravityControlEffect::Open() {
   switch (this->id) {
-  case EF_UNK_1201: {
+  case EF_GRAVITY_CONTROL: {
     CEZ2STRParticle* particle = static_cast<CEZ2STRParticle*>(CreateEZ2STRParticle(&this->positionVector, 5));
     if (particle) {
       particle->m_loop = true;
@@ -4870,7 +4872,7 @@ void CGravityControlEffect::Open() {
     }
     break;
   }
-  case EF_UNK_2400:
+  case EF_BLOCK_SEAL_GRAVITY_CONTROL:
     this->retained = 1;
     break;
   }

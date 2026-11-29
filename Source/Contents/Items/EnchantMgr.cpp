@@ -65,6 +65,17 @@ CEnchantMgr::CEnchantMgr() {
   m_inputBlocked = true;
 }
 
+// OFFSET: 0x006863F0
+// FUNCTION: fn_05565
+template <>
+CEnchantMgr* Singleton<CEnchantMgr>::GetInstance() {
+  if (!s_instance) {
+    s_instance = new (std::nothrow) CEnchantMgr;
+  }
+
+  return s_instance;
+}
+
 // INLINED
 __forceinline CItemDBToIDMgr* ItemDbToIdMgr() {
   if (!g_itemDbToIdMgr) {
@@ -74,8 +85,9 @@ __forceinline CItemDBToIDMgr* ItemDbToIdMgr() {
   return g_itemDbToIdMgr;
 }
 
-// INLINED
-CEnchantMgr::~CEnchantMgr() {
+// OFFSET: 0x00681880
+// FUNCTION: fn_47480
+__declspec(noinline) CEnchantMgr::~CEnchantMgr() {
 }
 
 // OFFSET: 0x00682960
@@ -117,17 +129,17 @@ void CEnchantMgr::HandleEnchantResult(int messageId, int itemId) {
       return;
     }
 
-    if (ID_CZ_REQUEST_RESET_ENCHANT == this->m_request.packetType) {
+    if (ID_CZ_REQUEST_RESET_ENCHANT != this->m_request.packetType) {
+      if (static_cast<uint16_t>(this->m_request.slot) > 3) {
+        return;
+      }
+      item.cards[this->m_request.slot] = itemId;
+    } else {
       for (const int slot : enchant->second.slots) {
         if (static_cast<uint32_t>(slot) < 4) {
           item.cards[slot] = 0;
         }
       }
-    } else {
-      if (static_cast<uint16_t>(this->m_request.slot) > 3) {
-        return;
-      }
-      item.cards[this->m_request.slot] = itemId;
     }
 
     g_session.UpdateInventoryItem(item, 1);
@@ -644,7 +656,7 @@ void CEnchantMgr::AddPerfectEnchant(uint64_t group, uint32_t optionKey, const st
 void CEnchantMgr::AddPerfectUpgradeEnchant(uint64_t group, uint32_t optionKey, const std::string& baseItemName, const std::string& itemName,
                                            uint64_t cost, const std::map<std::string, int>& materials) {
   int baseItemId = ItemDbToIdMgr()->GetItemID(baseItemName);
-  if (baseItemId == 0) {
+  if (baseItemId == ITEMID_NONE) {
     return;
   }
 

@@ -39,6 +39,8 @@ typedef struct LG {
   
 
 
+// OFFSET: 0x00536340
+// FUNCTION: fn_01579
 static void stack_init (lua_State *L1, lua_State *L) {
   /* initialize CallInfo array */
   L1->base_ci = luaM_newvector(L, BASIC_CI_SIZE, CallInfo);
@@ -67,6 +69,8 @@ static void freestack (lua_State *L, lua_State *L1) {
 /*
 ** open parts that may cause memory-allocation errors
 */
+// OFFSET: 0x00535FE0
+// FUNCTION: fn_01573
 static void f_luaopen (lua_State *L, void *ud) {
   global_State *g = G(L);
   UNUSED(ud);
@@ -81,6 +85,8 @@ static void f_luaopen (lua_State *L, void *ud) {
 }
 
 
+// OFFSET: 0x005362D0
+// FUNCTION: fn_01578
 static void preinit_state (lua_State *L, global_State *g) {
   G(L) = g;
   L->stack = NULL;
@@ -102,6 +108,8 @@ static void preinit_state (lua_State *L, global_State *g) {
 }
 
 
+// OFFSET: 0x00535F50
+// FUNCTION: fn_01572
 static void close_state (lua_State *L) {
   global_State *g = G(L);
   luaF_close(L, L->stack);  /* close all upvalues for this thread */
@@ -116,6 +124,8 @@ static void close_state (lua_State *L) {
 }
 
 
+// OFFSET: 0x005360B0
+// FUNCTION: fn_01575
 lua_State *luaE_newthread (lua_State *L) {
   lua_State *L1 = tostate(luaM_malloc(L, state_size(lua_State)));
   luaC_link(L, obj2gco(L1), LUA_TTHREAD);
@@ -131,6 +141,8 @@ lua_State *luaE_newthread (lua_State *L) {
 }
 
 
+// OFFSET: 0x00536060
+// FUNCTION: fn_01574
 void luaE_freethread (lua_State *L, lua_State *L1) {
   luaF_close(L1, L1->stack);  /* close all upvalues for this thread */
   lua_assert(L1->openupval == NULL);
@@ -140,6 +152,8 @@ void luaE_freethread (lua_State *L, lua_State *L1) {
 }
 
 
+// OFFSET: 0x00536170
+// FUNCTION: fn_01577
 LUA_API lua_State *lua_newstate (lua_Alloc f, void *ud) {
   int i;
   lua_State *L;
@@ -196,6 +210,8 @@ static void callallgcTM (lua_State *L, void *ud) {
 }
 
 
+// OFFSET: 0x00536110
+// FUNCTION: fn_01576
 LUA_API void lua_close (lua_State *L) {
   L = G(L)->mainthread;  /* only the main thread can be closed */
   lua_lock(L);

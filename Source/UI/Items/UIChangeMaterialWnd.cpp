@@ -57,7 +57,8 @@ struct ChangeMaterialPacketItem {
 static_assert(sizeof(ChangeMaterialPacket) == 0xC);
 static_assert(sizeof(ChangeMaterialPacketItem) == 4);
 
-// INLINED
+// OFFSET: 0x005E12A0
+// FUNCTION: fn_47507
 inline const MaterialListEntry* UIChangeMaterialWnd_List::GetEntry(unsigned int index) const {
   if (index >= this->m_items.size()) {
     return nullptr;
@@ -618,7 +619,7 @@ void UIChangeMaterialWnd_ScrollBar::Paint() {
   }
 
   switch (this->vertical) {
-  case 1: {
+  case SCROLLBAR_VERTICAL: {
     CBitmapRes* up = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\ChangeMaterial\\scroll_arrow_up_br.bmp")));
     CBitmapRes* down = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\ChangeMaterial\\scroll_arrow_down_br.bmp")));
     CBitmapRes* track = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\ChangeMaterial\\scroll_bg_br.bmp")));
@@ -737,7 +738,7 @@ void UIChangeMaterialWnd::OnCreate(int width, int height) {
   this->m_sortBox->SetLabels(LookupMessage(MSI_CHANGE_MATERIAL_SORT), LookupMessage(MSI_CHANGE_MATERIAL_INVSORT));
   this->m_sortBox->Move(316, 24);
   this->m_sortBox->SetId(ID_SORT_ITEMS);
-  this->m_sortBox->SetChecked(1);
+  this->m_sortBox->SetChecked(CHECKBOX_CHECKED);
   this->AddChild(this->m_sortBox);
 
   this->m_button = new UIBitmapButton();
@@ -780,12 +781,12 @@ void UIChangeMaterialWnd_CheckBox::Paint() {
     return;
   }
 
-  if (this->geometry.state == 0) {
+  if (this->geometry.state == CHECKBOX_UNCHECKED) {
     this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_unchecked.c_str()))), false);
     if (!this->ascendingText.empty()) {
       this->DrawTextAt(0xc, 1, this->ascendingText.c_str(), 0, 0, 0xc, 0, 0, 0);
     }
-  } else if (this->geometry.state == 1) {
+  } else if (this->geometry.state == CHECKBOX_CHECKED) {
     this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_checked.c_str()))), false);
     if (!this->descendingText.empty()) {
       this->DrawTextAt(0xc, 1, this->descendingText.c_str(), 0, 0, 0xc, 0, 0, 0);

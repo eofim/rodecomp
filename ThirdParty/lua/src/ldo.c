@@ -48,6 +48,8 @@ struct lua_longjmp {
 };
 
 
+// OFFSET: 0x0052BF60
+// FUNCTION: fn_01377
 void luaD_seterrorobj (lua_State *L, int errcode, StkId oldtop) {
   switch (errcode) {
     case LUA_ERRMEM: {
@@ -78,6 +80,8 @@ static void restore_stack_limit (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052C160
+// FUNCTION: fn_01381
 static void resetstack (lua_State *L, int status) {
   L->ci = L->base_ci;
   L->base = L->ci->base;
@@ -91,6 +95,8 @@ static void resetstack (lua_State *L, int status) {
 }
 
 
+// OFFSET: 0x0052BFE0
+// FUNCTION: fn_01378
 void luaD_throw (lua_State *L, int errcode) {
   if (L->errorJmp) {
     L->errorJmp->status = errcode;
@@ -108,6 +114,8 @@ void luaD_throw (lua_State *L, int errcode) {
 }
 
 
+// OFFSET: 0x0052BD80
+// FUNCTION: fn_01374
 int luaD_rawrunprotected (lua_State *L, Pfunc f, void *ud) {
   struct lua_longjmp lj;
   lj.status = 0;
@@ -138,6 +146,8 @@ static void correctstack (lua_State *L, TValue *oldstack) {
 }
 
 
+// OFFSET: 0x0052BE90
+// FUNCTION: fn_01376
 void luaD_reallocstack (lua_State *L, int newsize) {
   TValue *oldstack = L->stack;
   int realsize = newsize + 1 + EXTRA_STACK;
@@ -149,6 +159,8 @@ void luaD_reallocstack (lua_State *L, int newsize) {
 }
 
 
+// OFFSET: 0x0052BE10
+// FUNCTION: fn_01375
 void luaD_reallocCI (lua_State *L, int newsize) {
   CallInfo *oldci = L->base_ci;
   luaM_reallocvector(L, L->base_ci, L->size_ci, newsize, CallInfo);
@@ -158,6 +170,8 @@ void luaD_reallocCI (lua_State *L, int newsize) {
 }
 
 
+// OFFSET: 0x0052B820
+// FUNCTION: fn_01369
 void luaD_growstack (lua_State *L, int n) {
   if (n <= L->stacksize)  /* double size is enough? */
     luaD_reallocstack(L, 2*L->stacksize);
@@ -166,6 +180,8 @@ void luaD_growstack (lua_State *L, int n) {
 }
 
 
+// OFFSET: 0x0052B660
+// FUNCTION: fn_01366
 static CallInfo *growCI (lua_State *L) {
   if (L->size_ci > LUAI_MAXCALLS)  /* overflow while handling overflow? */
     luaD_throw(L, LUA_ERRERR);
@@ -178,6 +194,8 @@ static CallInfo *growCI (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052B740
+// FUNCTION: fn_01368
 void luaD_callhook (lua_State *L, int event, int line) {
   lua_Hook hook = L->hook;
   if (hook && L->allowhook) {
@@ -205,6 +223,8 @@ void luaD_callhook (lua_State *L, int event, int line) {
 }
 
 
+// OFFSET: 0x0052B420
+// FUNCTION: fn_01364
 static StkId adjust_varargs (lua_State *L, Proto *p, int actual) {
   int i;
   int nfixargs = p->numparams;
@@ -261,6 +281,8 @@ static StkId tryfuncTM (lua_State *L, StkId func) {
    (condhardstacktests(luaD_reallocCI(L, L->size_ci)), ++L->ci))
 
 
+// OFFSET: 0x0052BA10
+// FUNCTION: fn_01372
 int luaD_precall (lua_State *L, StkId func, int nresults) {
   LClosure *cl;
   ptrdiff_t funcr;
@@ -339,6 +361,8 @@ static StkId callrethooks (lua_State *L, StkId firstResult) {
 }
 
 
+// OFFSET: 0x0052B920
+// FUNCTION: fn_01371
 int luaD_poscall (lua_State *L, StkId firstResult) {
   StkId res;
   int wanted, i;
@@ -366,6 +390,8 @@ int luaD_poscall (lua_State *L, StkId firstResult) {
 ** When returns, all the results are on the stack, starting at the original
 ** function position.
 */ 
+// OFFSET: 0x0052B6B0
+// FUNCTION: fn_01367
 void luaD_call (lua_State *L, StkId func, int nResults) {
   if (++L->nCcalls >= LUAI_MAXCCALLS) {
     if (L->nCcalls == LUAI_MAXCCALLS)
@@ -380,6 +406,8 @@ void luaD_call (lua_State *L, StkId func, int nResults) {
 }
 
 
+// OFFSET: 0x0052C1E0
+// FUNCTION: fn_01382
 static void resume (lua_State *L, void *ud) {
   StkId firstArg = cast(StkId, ud);
   CallInfo *ci = L->ci;
@@ -414,6 +442,8 @@ static int resume_error (lua_State *L, const char *msg) {
 }
 
 
+// OFFSET: 0x0052C030
+// FUNCTION: fn_01379
 LUA_API int lua_resume (lua_State *L, int nargs) {
   int status;
   lua_lock(L);
@@ -440,6 +470,8 @@ LUA_API int lua_resume (lua_State *L, int nargs) {
 }
 
 
+// OFFSET: 0x0052C120
+// FUNCTION: fn_01380
 LUA_API int lua_yield (lua_State *L, int nresults) {
   luai_userstateyield(L, nresults);
   lua_lock(L);
@@ -452,6 +484,8 @@ LUA_API int lua_yield (lua_State *L, int nresults) {
 }
 
 
+// OFFSET: 0x0052B850
+// FUNCTION: fn_01370
 int luaD_pcall (lua_State *L, Pfunc func, void *u,
                 ptrdiff_t old_top, ptrdiff_t ef) {
   int status;
@@ -487,6 +521,8 @@ struct SParser {  /* data to `f_parser' */
   const char *name;
 };
 
+// OFFSET: 0x0052B580
+// FUNCTION: fn_01365
 static void f_parser (lua_State *L, void *ud) {
   int i;
   Proto *tf;
@@ -505,6 +541,8 @@ static void f_parser (lua_State *L, void *ud) {
 }
 
 
+// OFFSET: 0x0052BC90
+// FUNCTION: fn_01373
 int luaD_protectedparser (lua_State *L, ZIO *z, const char *name) {
   struct SParser p;
   int status;

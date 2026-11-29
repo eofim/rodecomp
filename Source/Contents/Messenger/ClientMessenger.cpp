@@ -247,9 +247,34 @@ EquipmentProperties::CEquipmentProperties* EquipmentProperties::CEquipmentProper
 }
 
 namespace EquipmentProperties {
+  enum EquipmentGradeKind : int {
+    EQUIP_GRADE_KIND_NONE = 0,
+    EQUIP_GRADE_KIND_NORMAL_WEAPON = 1,
+    EQUIP_GRADE_KIND_NORMAL_ARMOR = 2,
+    EQUIP_GRADE_KIND_SHADOW_WEAPON = 3,
+    EQUIP_GRADE_KIND_SHADOW_ARMOR = 4,
+  };
+
+  enum EquipmentRefiningBonusKind : int {
+    EQUIP_REFINING_BONUS_NONE = 0,
+    EQUIP_REFINING_BONUS_WEAPON_ATK = 1,
+    EQUIP_REFINING_BONUS_WEAPON_ADV_ATK = 2,
+    EQUIP_REFINING_BONUS_ARMOR_DEF = 3,
+    EQUIP_REFINING_BONUS_ARMOR_RES = 4,
+  };
+
+  enum EquipmentInfoKind : int {
+    EQUIP_INFO_UNCLASSIFIED = 0,
+    EQUIP_INFO_ARMOR = 1,
+    EQUIP_INFO_MELEE_WEAPON = 2,
+    EQUIP_INFO_RANGED_WEAPON = 3,
+    EQUIP_INFO_AMMO = 4,
+    EQUIP_INFO_SPECIAL = 5,
+  };
+
   struct CEquipmentInfo {
     // INLINED
-    CEquipmentInfo() : kind(0) {
+    CEquipmentInfo() : kind(EQUIP_INFO_UNCLASSIFIED) {
     }
 
     /* 0000 */ int kind;
@@ -267,6 +292,8 @@ namespace EquipmentProperties {
     // INLINED
     CEquipment() : m_info(nullptr), m_pretend(false) {
     }
+    // OFFSET: 0x00689F30
+    // FUNCTION: fn_47494
     explicit CEquipment(const int& id) : m_id(id), m_info(nullptr), m_pretend(false) {
     }
     virtual ~CEquipment();
@@ -494,6 +521,16 @@ EquipmentProperties::CEquipment::~CEquipment() {
   this->m_properties.Clear();
 }
 
+struct CEquipmentDestroy47495 {
+  void Destroy();
+};
+
+// OFFSET: 0x0068B1F0
+// FUNCTION: fn_47495
+void CEquipmentDestroy47495::Destroy() {
+  reinterpret_cast<EquipmentProperties::CEquipment*>(this)->CEquipment::~CEquipment();
+}
+
 // OFFSET: 0x0068CE10
 // FUNCTION: fn_05638
 __declspec(noinline) void EquipmentProperties::CEquipment::Clear() {
@@ -572,9 +609,9 @@ bool EquipmentProperties::CEquipmentWearable::IsActive() {
 // FUNCTION: fn_05626
 std::string_view EquipmentProperties::CEquipmentExpansion::GetSuffix() {
   switch (this->m_kind) {
-  case 0:
+  case EQUIP_EXPANSION_PET:
     return "(P)";
-  case 1:
+  case EQUIP_EXPANSION_RUNE:
     return "(R)";
   default:
     return "";
@@ -616,7 +653,7 @@ void EquipmentProperties::CEquipment::AddProperty(const std::string& name, const
 
   EquipmentPropertyDefinition* definition = CEquipmentPropertiesMgr::GetInstance()->FindDefinition(nameKey);
   if (definition == nullptr) {
-    CEquipmentPropertiesMgr::GetInstance()->HasFunctionPair(nameKey);
+    volatile const bool hasPair = CEquipmentPropertiesMgr::GetInstance()->HasFunctionPair(nameKey);
     return;
   }
 
@@ -834,34 +871,34 @@ void EquipmentProperties::CEquipmentWearable::Load(bool force) {
           const int level = equipped.refiningLevel;
           if (level > 0) {
             switch (this->m_info->kind) {
-            case 1: {
-              const int attack = CEquipmentPropertiesMgr::GetInstance()->GetRefiningBonus(3, key, level);
+            case EQUIP_INFO_ARMOR: {
+              const int attack = CEquipmentPropertiesMgr::GetInstance()->GetRefiningBonus(EQUIP_REFINING_BONUS_ARMOR_DEF, key, level);
               if (attack != 0) {
                 this->AddProperty(fmt::format("AddExtParam arg1:0 arg2:{0}", 0x2D), "AddExtParam", -1, attack, -1);
               }
 
-              const int resist = CEquipmentPropertiesMgr::GetInstance()->GetRefiningBonus(4, key, level);
+              const int resist = CEquipmentPropertiesMgr::GetInstance()->GetRefiningBonus(EQUIP_REFINING_BONUS_ARMOR_RES, key, level);
               if (resist != 0) {
                 this->AddProperty(fmt::format("AddExtParam arg1:0 arg2:{0}", 0xF4), "AddExtParam", -1, resist, -1);
                 this->AddProperty(fmt::format("AddExtParam arg1:0 arg2:{0}", 0xF5), "AddExtParam", -1, resist, -1);
               }
               break;
             }
-            case 2:
-            case 3: {
-              const int bonus = CEquipmentPropertiesMgr::GetInstance()->GetRefiningBonus(1, key, level);
+            case EQUIP_INFO_MELEE_WEAPON:
+            case EQUIP_INFO_RANGED_WEAPON: {
+              const int bonus = CEquipmentPropertiesMgr::GetInstance()->GetRefiningBonus(EQUIP_REFINING_BONUS_WEAPON_ATK, key, level);
               if (bonus != 0) {
-                const int rate = CEquipmentPropertiesMgr::GetInstance()->GetGradeBonus(1, equipped.grade, 1);
+                const int rate = CEquipmentPropertiesMgr::GetInstance()->GetGradeBonus(EQUIP_GRADE_KIND_NORMAL_WEAPON, equipped.grade, 1);
                 this->AddProperty(fmt::format("AddExtParam arg1:0 arg2:{0}", 0x29), "AddExtParam", -1,
                                   static_cast<int>(static_cast<float>(rate * bonus) / 10.0f + static_cast<float>(bonus)), -1);
-                if (this->m_info->kind == 2) {
-                  const int magicRate = CEquipmentPropertiesMgr::GetInstance()->GetGradeBonus(1, equipped.grade, 2);
+                if (this->m_info->kind == EQUIP_INFO_MELEE_WEAPON) {
+                  const int magicRate = CEquipmentPropertiesMgr::GetInstance()->GetGradeBonus(EQUIP_GRADE_KIND_NORMAL_WEAPON, equipped.grade, 2);
                   this->AddProperty(fmt::format("AddExtParam arg1:0 arg2:{0}", 0xC8), "AddExtParam", -1,
                                     static_cast<int>(static_cast<float>(magicRate * bonus) / 10.0f + static_cast<float>(bonus)), -1);
                 }
               }
 
-              const int defense = CEquipmentPropertiesMgr::GetInstance()->GetRefiningBonus(2, key, level);
+              const int defense = CEquipmentPropertiesMgr::GetInstance()->GetRefiningBonus(EQUIP_REFINING_BONUS_WEAPON_ADV_ATK, key, level);
               if (defense != 0) {
                 this->AddProperty(fmt::format("AddExtParam arg1:0 arg2:{0}", 0xF2), "AddExtParam", -1, defense, -1);
                 this->AddProperty(fmt::format("AddExtParam arg1:0 arg2:{0}", 0xF3), "AddExtParam", -1, defense, -1);
@@ -1053,16 +1090,16 @@ std::string EquipmentProperties::CEquipmentProperties2Dim::Describe(bool detaile
   for (auto entry = this->m_values.rbegin(); this->m_values.rend() != entry; ++entry) {
     std::string argument;
     switch (HashName(this->m_definition->separator.c_str())) {
-    case 0x16716DCE:
+    case HASH_GET_NUMBER:
       argument = fmt::format("{0}", entry->first);
       break;
-    case 0x78BA6385:
+    case HASH_GET_SKILL_NAME:
       argument = CSkillInfo::DisplayName(entry->first);
       if (argument.size() == 0) {
         continue;
       }
       break;
-    case 0x8F918611:
+    case HASH_GET_SKILL_GROUP:
       if (entry->first != 0) {
         std::list<unsigned int>* skills = CEquipmentPropertiesMgr::GetInstance()->FindSkillGroup(entry->first);
         if (skills == nullptr) {
@@ -1080,7 +1117,7 @@ std::string EquipmentProperties::CEquipmentProperties2Dim::Describe(bool detaile
         }
       }
       break;
-    case 0xA2AF91ED: {
+    case HASH_GET_ADD_DAMAGE_SKILL_NAME: {
       CEquipmentPropertiesMgr* manager = CEquipmentPropertiesMgr::GetInstance();
       const unsigned int key = entry->first;
       const int skillId = manager->GetConstantValue(key);
@@ -2070,6 +2107,16 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadADSkill() {
   }
 }
 
+// INLINED
+static int ReadUnsigned(const CLuaInstance& script, unsigned int& value, int index) {
+  const int type = lua_type(script.GetState(), index);
+  if (type == LUA_TNUMBER) {
+    value = static_cast<unsigned int>(lua_tonumber(script.GetState(), index));
+    return 0;
+  }
+  return (type != LUA_TNIL) + 1;
+}
+
 // OFFSET: 0x006B05A0
 // FUNCTION: fn_06192
 void EquipmentProperties::CEquipmentPropertiesMgr::LoadCombiitem() {
@@ -2082,14 +2129,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadCombiitem() {
   if (lua_type(state, -1) == LUA_TTABLE) {
     for (lua_pushnil(state); lua_next(state, -2) != 0; lua_settop(state, -2)) {
       unsigned int key = 0;
-      int result;
-      const int type = lua_type(this->script.GetState(), -2);
-      if (type == LUA_TNUMBER) {
-        key = static_cast<unsigned int>(lua_tonumber(this->script.GetState(), -2));
-        result = 0;
-      } else {
-        result = (type != LUA_TNIL) + 1;
-      }
+      int result = ReadUnsigned(this->script, key, -2);
       this->loadValid &= result == 0;
       if (result != 0) {
         ShowErrorDialog(fmt::format("{0} table has invalid entry key({1})", name, static_cast<int>(result)), 0);
@@ -2164,59 +2204,59 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEnumVar() {
         unsigned int hash = HashName(key.c_str());
         int variable;
         switch (hash) {
-        case 0x617FECDF:
-          variable = 6;
+        case HASH_VAR_MAXHPAMOUNT:
+          variable = SP_MAXHP;
           break;
-        case 0x8854128A:
-          variable = 8;
+        case HASH_VAR_MAXSPAMOUNT:
+          variable = SP_MAXSP;
           break;
-        case 0x4BA88EBA:
-          variable = 13;
+        case HASH_VAR_STRAMOUNT:
+          variable = SP_STR;
           break;
-        case 0x66C4AA72:
-          variable = 14;
+        case HASH_VAR_AGIAMOUNT:
+          variable = SP_AGI;
           break;
-        case 0x1C3E3594:
-          variable = 15;
+        case HASH_VAR_VITAMOUNT:
+          variable = SP_VIT;
           break;
-        case 0xCF35A0EC:
-          variable = 16;
+        case HASH_VAR_INTAMOUNT:
+          variable = SP_INT;
           break;
-        case 0x6E5FE302:
-          variable = 17;
+        case HASH_VAR_DEXAMOUNT:
+          variable = SP_DEX;
           break;
-        case 0xEDABA34D:
-          variable = 18;
+        case HASH_VAR_LUKAMOUNT:
+          variable = SP_LUK;
           break;
-        case 0x35175B63:
-          variable = 41;
+        case HASH_VAR_ATTPOWER:
+          variable = SP_ATK1;
           break;
-        case 0xBDC4C598:
-          variable = 45;
+        case HASH_VAR_ITEMDEFPOWER:
+          variable = SP_DEF1;
           break;
-        case 0xEFCBA0D6:
-          variable = 47;
+        case HASH_VAR_MDEFPOWER:
+          variable = SP_MDEF1;
           break;
-        case 0xD1114E90:
-          variable = 200;
+        case HASH_VAR_ATTMPOWER:
+          variable = EQUIPMENT_STAT_VAR_MAGIC_ATTACK_POWER;
           break;
-        case 0xD1CD4317:
-          variable = 219;
+        case HASH_VAR_POWAMOUNT:
+          variable = SP_POW;
           break;
-        case 0x2F0A85E9:
-          variable = 220;
+        case HASH_VAR_STAAMOUNT:
+          variable = SP_STA;
           break;
-        case 0x43C069D4:
-          variable = 221;
+        case HASH_VAR_WISAMOUNT:
+          variable = SP_WIS;
           break;
-        case 0xCCC3CEB0:
-          variable = 222;
+        case HASH_VAR_SPLAMOUNT:
+          variable = SP_SPL;
           break;
-        case 0x32AF6341:
-          variable = 223;
+        case HASH_VAR_CONAMOUNT:
+          variable = SP_CON;
           break;
-        case 0xC5524E6A:
-          variable = 224;
+        case HASH_VAR_CRTAMOUNT:
+          variable = SP_CRT;
           break;
         default:
           variable = 0;
@@ -2244,7 +2284,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadIgnoreEquipmentProperties
   const char* name = "IgnoreEquipmentProperties";
   lua_getfield(state, LUA_GLOBALSINDEX, name);
   if (lua_type(state, -1) == LUA_TTABLE) {
-    int index = 0;
+    unsigned int index = 0;
     for (lua_pushnil(state); lua_next(state, -2) != 0; lua_settop(state, -2)) {
       ++index;
       std::vector<std::string> functions;
@@ -2303,10 +2343,11 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadIgnoreEquipmentProperties
         break;
       }
     }
+    lua_settop(state, -2);
   } else {
     ShowErrorDialog(fmt::format("Can't find global table '{0}'", name), 0);
+    lua_settop(state, -2);
   }
-  lua_settop(state, -2);
   if (!this->loadValid) {
     ShowErrorDialog(fmt::format("Check error in '{0}' table and restart game ", name), 0);
   }
@@ -2343,19 +2384,19 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadGradeBonus() {
       if (!this->loadValid) {
         continue;
       }
-      int kind = 0;
+      int kind = EQUIP_GRADE_KIND_NONE;
       switch (HashName(key.c_str())) {
-      case 0xBDE09DB7:
-        kind = 1;
+      case HASH_NORMAL_WEAPON:
+        kind = EQUIP_GRADE_KIND_NORMAL_WEAPON;
         break;
-      case 0x78974D0E:
-        kind = 2;
+      case HASH_NORMAL_ARMOR:
+        kind = EQUIP_GRADE_KIND_NORMAL_ARMOR;
         break;
-      case 0x7A2F6FD4:
-        kind = 3;
+      case HASH_SHADOW_WEAPON:
+        kind = EQUIP_GRADE_KIND_SHADOW_WEAPON;
         break;
-      case 0xA515CF8B:
-        kind = 4;
+      case HASH_SHADOW_ARMOR:
+        kind = EQUIP_GRADE_KIND_SHADOW_ARMOR;
         break;
       default:
         valid = false;
@@ -2391,27 +2432,27 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadGradeBonus() {
         }
         int categoryIndex = 0;
         switch (HashName(category.c_str())) {
-        case 0x95E1BB50:
+        case HASH_GRADE_NORMAL:
           break;
-        case 0x2B3A7568:
+        case HASH_GRADE_MAGIC:
           categoryIndex = 1;
           break;
-        case 0xBB80A3D1:
+        case HASH_GRADE_RARE:
           categoryIndex = 2;
           break;
-        case 0xBB79C188:
+        case HASH_GRADE_EPIC:
           categoryIndex = 3;
           break;
-        case 0xA61EE35E:
+        case HASH_GRADE_UNIQUE:
           categoryIndex = 4;
           break;
-        case 0x907C4C76:
+        case HASH_GRADE_LEGEND:
           categoryIndex = 5;
           break;
-        case 0x65FD5769:
+        case HASH_GRADE_ANCIENT:
           categoryIndex = 6;
           break;
-        case 0x781614BE:
+        case HASH_GRADE_AWAKEN:
           categoryIndex = 7;
           break;
         default:
@@ -2441,10 +2482,10 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadGradeBonus() {
           }
           int fieldIndex = 0;
           switch (HashName(field.c_str())) {
-          case 0x09B447CA:
+          case HASH_REFINING_WEAPON_ATK_MULTIPLE:
             fieldIndex = 1;
             break;
-          case 0x27A83F77:
+          case HASH_REFINING_WEAPON_MATK_MULTIPLE:
             fieldIndex = 2;
             break;
           default:
@@ -2517,19 +2558,19 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadRefiningBonus() {
       if (!this->loadValid) {
         continue;
       }
-      int kind = 0;
+      int kind = EQUIP_REFINING_BONUS_NONE;
       switch (HashName(key.c_str())) {
-      case 0xC3B9E8CE:
-        kind = 1;
+      case HASH_WEAPON_ATK:
+        kind = EQUIP_REFINING_BONUS_WEAPON_ATK;
         break;
-      case 0x48A75AE8:
-        kind = 2;
+      case HASH_WEAPON_ADV_ATK:
+        kind = EQUIP_REFINING_BONUS_WEAPON_ADV_ATK;
         break;
-      case 0x18585774:
-        kind = 3;
+      case HASH_ARMOR_DEF:
+        kind = EQUIP_REFINING_BONUS_ARMOR_DEF;
         break;
-      case 0x1858930F:
-        kind = 4;
+      case HASH_ARMOR_RES:
+        kind = EQUIP_REFINING_BONUS_ARMOR_RES;
         break;
       default:
         valid = false;
@@ -3999,8 +4040,8 @@ void EquipmentProperties::CEquipmentPropertiesMgr::AddExpansion(const int& kind,
 
   unsigned int key = itemId;
   switch (kind) {
-  case 0:
-  case 1:
+  case EQUIP_EXPANSION_PET:
+  case EQUIP_EXPANSION_RUNE:
     key = kind;
     break;
   }
@@ -4014,7 +4055,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::AddExpansion(const int& kind,
   CEquipment* equipment = this->properties2.insert({key, new CEquipmentExpansion(itemId, kind)}).first->second;
   bool load = notify;
   switch (kind) {
-  case 1:
+  case EQUIP_EXPANSION_RUNE:
     load = g_windowMgr.LookupWindow(WID_RUNESYSTEMWND) != nullptr;
     break;
   }
@@ -4033,8 +4074,8 @@ void EquipmentProperties::CEquipmentPropertiesMgr::RemoveExpansion(const int& ki
 
   unsigned int key = itemId;
   switch (kind) {
-  case 0:
-  case 1:
+  case EQUIP_EXPANSION_PET:
+  case EQUIP_EXPANSION_RUNE:
     key = kind;
     break;
   }
@@ -4057,8 +4098,8 @@ void EquipmentProperties::CEquipmentPropertiesMgr::RemoveExpansion(const int& ki
 void EquipmentProperties::CEquipmentPropertiesMgr::RefreshExpansion(const int& kind, const int& itemId) {
   unsigned int key = itemId;
   switch (kind) {
-  case 0:
-  case 1:
+  case EQUIP_EXPANSION_PET:
+  case EQUIP_EXPANSION_RUNE:
     key = kind;
     break;
   }
@@ -4760,28 +4801,28 @@ int GetPlayerValue(lua_State* state) {
   case SP_ULUK:
     value = g_session.m_standardStats[5];
     break;
-  case 255:
+  case PLAYER_VALUE_POW:
     value = traitStats[SP_POW];
     break;
-  case 256:
+  case PLAYER_VALUE_STA:
     value = traitStats[SP_STA];
     break;
-  case 259:
+  case PLAYER_VALUE_CON:
     value = traitStats[SP_CON];
     break;
-  case 260:
+  case PLAYER_VALUE_CRT:
     value = traitStats[SP_CRT];
     break;
-  case 258:
+  case PLAYER_VALUE_SPL:
     value = traitStats[SP_SPL];
     break;
-  case 257:
+  case PLAYER_VALUE_WIS:
     value = traitStats[SP_WIS];
     break;
-  case 263:
+  case PLAYER_VALUE_RUNE_SLOT_COUNT:
     value = g_runeSystemMgr->GetCurSlotCount();
     break;
-  case 264: {
+  case PLAYER_VALUE_RUNE_SET_GRADE: {
     RuneSetData* runeSet = g_runeSystemMgr->GetCurRuneSet();
     if (runeSet != nullptr) {
       value = runeSet->m_grade;
@@ -5235,30 +5276,30 @@ int CLuaInstance::GetFieldStringArray(std::vector<std::string>& values, const ch
 int CLuaInstance::GetFieldUIntMap(std::map<unsigned int, unsigned int>& values, const char* name) {
   lua_pushstring(this->m_state, name);
   lua_gettable(this->m_state, -2);
-  int type = lua_type(this->m_state, -1);
+  const int type = lua_type(this->m_state, -1);
   int result;
   if (type == LUA_TTABLE) {
     lua_pushnil(this->m_state);
     result = 0;
     while (lua_next(this->m_state, -2) != 0) {
-      type = lua_type(this->m_state, -2);
-      if (type != LUA_TNUMBER) {
-        result = (type != LUA_TNIL) + 1;
+      unsigned int key;
+      result = ReadUnsigned(*this, key, -2);
+      if (result != 0) {
         break;
       }
-      const unsigned int key = static_cast<unsigned int>(lua_tonumber(this->m_state, -2));
-      type = lua_type(this->m_state, -1);
-      if (type != LUA_TNUMBER) {
-        result = (type != LUA_TNIL) + 1;
+      unsigned int value;
+      result = ReadUnsigned(*this, value, -1);
+      if (result != 0) {
         break;
       }
-      values[key] = static_cast<unsigned int>(lua_tonumber(this->m_state, -1));
+      values[key] = value;
       lua_settop(this->m_state, -2);
     }
+    lua_settop(this->m_state, -2);
   } else {
     result = (type != LUA_TNIL) + 1;
+    lua_settop(this->m_state, -2);
   }
-  lua_settop(this->m_state, -2);
   return result;
 }
 
@@ -6196,6 +6237,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
   if (lua_type(state, -1) == LUA_TTABLE) {
     lua_pushnil(state);
     while (lua_next(state, -2) != 0) {
+      CLuaInstance* script = &this->script;
       unsigned int category;
       int result;
       int type = lua_type(this->script.GetState(), -2);
@@ -6211,7 +6253,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
       }
       if (this->loadValid) {
         std::string categoryName;
-        result = this->script.GetFieldString(categoryName, "name");
+        result = script->GetFieldString(categoryName, "name");
         this->loadValid &= result == 0;
         if (result != 0) {
           ShowErrorDialog(fmt::format("Category[{0}] has invalid 'name' field({1})", category, static_cast<int>(result)), 0);
@@ -6247,7 +6289,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
               definitions.emplace(order, definition);
 
               std::string orderName;
-              result = this->script.GetFieldString(orderName, "name");
+              result = script->GetFieldString(orderName, "name");
               this->loadValid &= result == 0;
               if (result != 0) {
                 ShowErrorDialog(fmt::format("Category({0})'s order[{1}] has invaild 'name' field({2})", categoryName, order, static_cast<int>(result)), 0);
@@ -6270,7 +6312,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
               }
               ReplaceAll(definition->formatText, "{sym}", symbol);
 
-              result = this->script.GetFieldStringArray(definition->functions, "func");
+              result = script->GetFieldStringArray(definition->functions, "func");
               this->loadValid &= result == 0;
               if (result != 0) {
                 ShowErrorDialog(fmt::format("Category({0})'s order[{1}] has invaild 'func' field({2})", categoryName, order, static_cast<int>(result)), 0);
@@ -6296,7 +6338,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
               }
 
               std::map<unsigned int, unsigned int> values;
-              result = this->script.GetFieldUIntMap(values, "val");
+              result = script->GetFieldUIntMap(values, "val");
               this->loadValid &= result == 0;
               if (result != 0) {
                 ShowErrorDialog(fmt::format("Category({0})'s order[{1}]'s has invalid 'val' table({2})", categoryName, order, static_cast<int>(result)), 0);
@@ -6328,7 +6370,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
               }
 
               std::map<unsigned int, unsigned int> conditions;
-              result = this->script.GetFieldUIntMap(conditions, "cond");
+              result = script->GetFieldUIntMap(conditions, "cond");
               bool valid = result == 0 || result == 1;
               this->loadValid &= valid;
               if (!valid) {
@@ -6363,7 +6405,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
                 break;
               }
 
-              result = this->script.GetFieldStringArray(definition->signLabels, "sym");
+              result = script->GetFieldStringArray(definition->signLabels, "sym");
               valid = result == 0 || result == 1;
               this->loadValid &= valid;
               if (!valid) {
@@ -6379,7 +6421,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
               }
 
               std::map<unsigned int, std::string> separators;
-              result = this->script.GetFieldStringMap(separators, "sep");
+              result = script->GetFieldStringMap(separators, "sep");
               valid = result == 0 || result == 1;
               this->loadValid &= valid;
               if (!valid) {
@@ -6404,7 +6446,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
               }
 
               int randomOption;
-              result = this->script.GetFieldInt(randomOption, "rndOpt");
+              result = script->GetFieldInt(randomOption, "rndOpt");
               valid = result == 0 || result == 1;
               this->loadValid &= valid;
               if (!valid) {
@@ -6428,7 +6470,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
                 this->randomOptionDefinitions[randomOption] = definition;
               }
 
-              result = this->script.GetFieldString(definition->uniqueGroup, "uniq1");
+              result = script->GetFieldString(definition->uniqueGroup, "uniq1");
               valid = result == 0 || result == 1;
               this->loadValid &= valid;
               if (!valid) {
@@ -6438,7 +6480,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
                 break;
               }
 
-              result = this->script.GetFieldInt(definition->uniqueKeyMode, "uniq2");
+              result = script->GetFieldInt(definition->uniqueKeyMode, "uniq2");
               valid = result == 0 || result == 1;
               this->loadValid &= valid;
               if (!valid) {
@@ -6451,24 +6493,25 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadEquipmentPropertiesOrder(
               lua_pushstring(this->script.GetState(), "valOpt");
               lua_gettable(this->script.GetState(), -2);
               type = lua_type(this->script.GetState(), -1);
-              result = (type != LUA_TNIL) + 1;
               if (type == LUA_TTABLE) {
                 result = 0;
                 lua_pushnil(this->script.GetState());
                 while (lua_next(this->script.GetState(), -2) != 0) {
                   int optionKey;
                   int optionValue;
-                  result = this->script.GetInt(optionKey, -2);
+                  result = script->GetInt(optionKey, -2);
                   if (result != 0) {
                     break;
                   }
-                  result = this->script.GetInt(optionValue, -1);
+                  result = script->GetInt(optionValue, -1);
                   if (result != 0) {
                     break;
                   }
                   definition->formatOptions[optionKey] = optionValue;
                   lua_settop(this->script.GetState(), -2);
                 }
+              } else {
+                result = (type != LUA_TNIL) + 1;
               }
               lua_settop(this->script.GetState(), -2);
               valid = result == 0 || result == 1;
@@ -6515,6 +6558,11 @@ EquipmentProperties::CEquipmentWearable::CEquipmentWearable(const ITEM_INFO* ite
     }
   }
 
+  enum RandomOptionId : int {
+    ATTR_TOLERACE_NOTHING = 25,
+    ATTR_TOLERACE_ALLBUTNOTHING = 35,
+  };
+
   for (int index = 0; index < 5; ++index) {
     const ItemOptionRecord& option = item->options[index];
     const int optionId = option.id;
@@ -6538,8 +6586,8 @@ EquipmentProperties::CEquipmentWearable::CEquipmentWearable(const ITEM_INFO* ite
       CEquipmentProperties1Dim* property = new CEquipmentProperties1Dim(definition);
       property->SetValue(option.value * multiplier, -1);
       this->m_children.push_back(property);
-      if (optionId == 35) {
-        definition = CEquipmentPropertiesMgr::GetInstance()->FindRandomOptionDefinition(25);
+      if (optionId == ATTR_TOLERACE_ALLBUTNOTHING) {
+        definition = CEquipmentPropertiesMgr::GetInstance()->FindRandomOptionDefinition(ATTR_TOLERACE_NOTHING);
         if (definition != nullptr) {
           CEquipmentProperties1Dim* additional = new CEquipmentProperties1Dim(definition);
           additional->SetValue(-option.value, -1);
@@ -6566,14 +6614,14 @@ void EquipmentProperties::CEquipmentPropertiesMgr::EquipWearable(const ITEM_INFO
   }
   CEquipmentWearable* wearable = this->properties1.insert({key, new CEquipmentWearable(item)}).first->second;
   wearable->UpdateActive();
-  if (!wearable->IsActive()) {
-    wearable->Load(false);
-  } else {
+  if (wearable->IsActive()) {
     wearable->Load(notify);
     this->EquipItem(wearable->GetId(), notify);
     for (CEquipmentAttachable& attachable : wearable->GetAttachables()) {
       this->EquipItem(attachable.GetId(), notify);
     }
+  } else {
+    wearable->Load(false);
   }
   if (this->notifyWindow != nullptr) {
     this->notifyWindow->SendMsg(nullptr, UM_REFRESH, 0, 0, 0, 0);
@@ -6821,24 +6869,24 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
       if (hasType == true) {
         unsigned int hash = HashName(itemType.c_str());
         switch (hash) {
-        case 0x0F1AAAA6:
-          info.kind = 1;
+        case HASH_ARMOR:
+          info.kind = EQUIP_INFO_ARMOR;
           count = 17;
           break;
-        case 0x47F48D1C:
-          info.kind = 2;
+        case HASH_MWEAPON:
+          info.kind = EQUIP_INFO_MELEE_WEAPON;
           count = 17;
           break;
-        case 0xC8D7BCE1:
-          info.kind = 3;
+        case HASH_RWEAPON:
+          info.kind = EQUIP_INFO_RANGED_WEAPON;
           count = 15;
           break;
-        case 0x7C941E6F:
-          info.kind = 4;
+        case HASH_AMMO:
+          info.kind = EQUIP_INFO_AMMO;
           count = 2;
           break;
-        case 0xA4C66E86:
-          info.kind = 5;
+        case HASH_SPECIAL:
+          info.kind = EQUIP_INFO_SPECIAL;
           count = 0;
           break;
         }
@@ -6854,7 +6902,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
 
       unsigned int hash = HashName(itemType.c_str());
       switch (hash) {
-      case 0x0F1AAAA6:
+      case HASH_ARMOR:
         for (int index = 0; index < count; ++index) {
           if (stats[index] == 0) {
             continue;
@@ -6862,52 +6910,52 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
           int variable;
           switch (index) {
           case 0:
-            variable = 45;
+            variable = SP_DEF1;
             break;
           case 1:
-            variable = 13;
+            variable = SP_STR;
             break;
           case 2:
-            variable = 16;
+            variable = SP_DEX;
             break;
           case 3:
-            variable = 15;
+            variable = SP_VIT;
             break;
           case 4:
-            variable = 17;
+            variable = SP_AGI;
             break;
           case 5:
-            variable = 14;
+            variable = SP_INT;
             break;
           case 6:
-            variable = 18;
+            variable = SP_LUK;
             break;
           case 7:
-            variable = 6;
+            variable = SP_MAXHP;
             break;
           case 8:
-            variable = 8;
+            variable = SP_MAXSP;
             break;
           case 9:
-            variable = 47;
+            variable = SP_MDEF1;
             break;
           case 11:
-            variable = 219;
+            variable = SP_POW;
             break;
           case 12:
-            variable = 222;
+            variable = SP_SPL;
             break;
           case 13:
-            variable = 220;
+            variable = SP_STA;
             break;
           case 14:
-            variable = 221;
+            variable = SP_WIS;
             break;
           case 15:
-            variable = 223;
+            variable = SP_CON;
             break;
           case 16:
-            variable = 224;
+            variable = SP_CRT;
             break;
           case 10:
             info.values.try_emplace(2, stats[index]);
@@ -6923,7 +6971,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
           }
         }
         break;
-      case 0x47F48D1C:
+      case HASH_MWEAPON:
         for (int index = 0; index < count; ++index) {
           if (stats[index] == 0) {
             continue;
@@ -6931,46 +6979,46 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
           int variable;
           switch (index) {
           case 2:
-            variable = 41;
+            variable = SP_ATK1;
             break;
           case 3:
-            variable = 200;
+            variable = EQUIPMENT_STAT_VAR_MAGIC_ATTACK_POWER;
             break;
           case 4:
-            variable = 13;
+            variable = SP_STR;
             break;
           case 5:
-            variable = 16;
+            variable = SP_DEX;
             break;
           case 6:
-            variable = 15;
+            variable = SP_VIT;
             break;
           case 7:
-            variable = 17;
+            variable = SP_AGI;
             break;
           case 8:
-            variable = 14;
+            variable = SP_INT;
             break;
           case 9:
-            variable = 18;
+            variable = SP_LUK;
             break;
           case 11:
-            variable = 219;
+            variable = SP_POW;
             break;
           case 12:
-            variable = 222;
+            variable = SP_SPL;
             break;
           case 13:
-            variable = 220;
+            variable = SP_STA;
             break;
           case 14:
-            variable = 221;
+            variable = SP_WIS;
             break;
           case 15:
-            variable = 223;
+            variable = SP_CON;
             break;
           case 16:
-            variable = 224;
+            variable = SP_CRT;
             break;
           case 0:
             info.values.try_emplace(0, stats[index]);
@@ -6992,7 +7040,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
           }
         }
         break;
-      case 0xC8D7BCE1:
+      case HASH_RWEAPON:
         for (int index = 0; index < count; ++index) {
           if (stats[index] == 0) {
             continue;
@@ -7000,43 +7048,43 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
           int variable;
           switch (index) {
           case 1:
-            variable = 41;
+            variable = SP_ATK1;
             break;
           case 2:
-            variable = 13;
+            variable = SP_STR;
             break;
           case 3:
-            variable = 16;
+            variable = SP_DEX;
             break;
           case 4:
-            variable = 15;
+            variable = SP_VIT;
             break;
           case 5:
-            variable = 17;
+            variable = SP_AGI;
             break;
           case 6:
-            variable = 14;
+            variable = SP_INT;
             break;
           case 7:
-            variable = 18;
+            variable = SP_LUK;
             break;
           case 9:
-            variable = 219;
+            variable = SP_POW;
             break;
           case 10:
-            variable = 222;
+            variable = SP_SPL;
             break;
           case 11:
-            variable = 220;
+            variable = SP_STA;
             break;
           case 12:
-            variable = 221;
+            variable = SP_WIS;
             break;
           case 13:
-            variable = 223;
+            variable = SP_CON;
             break;
           case 14:
-            variable = 224;
+            variable = SP_CRT;
             break;
           case 0:
             info.values.try_emplace(1, stats[index]);
@@ -7055,7 +7103,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
           }
         }
         break;
-      case 0x7C941E6F:
+      case HASH_AMMO:
         for (int index = 0; index < count; ++index) {
           if (stats[index] == 0) {
             continue;
@@ -7065,7 +7113,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
             info.values.try_emplace(0, stats[index]);
             break;
           case 1: {
-            const int variable = 41;
+            const int variable = SP_ATK1;
             auto found = this->statVariables.find(variable);
             if (this->statVariables.end() == found) {
               ShowErrorDialog(fmt::format("Not available stat type: {0}", static_cast<int>(variable)), 0);
@@ -7079,7 +7127,7 @@ void EquipmentProperties::CEquipmentPropertiesMgr::LoadItems() {
         break;
       }
 
-      if (info.kind != 0) {
+      if (info.kind != EQUIP_INFO_UNCLASSIFIED) {
         this->equipmentInfo.try_emplace(key, std::move(info));
       }
 

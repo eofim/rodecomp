@@ -20,6 +20,7 @@
 #include "UI/Chat/UINewChatWnd.h"
 #include "UI/Edit/UIEditCtrl.h"
 #include "UI/Window/UIWindow.h"
+#include "UI/GameSettings/TalkType.h"
 #include "UI/Events/UICheckAttendanceWnd.h"
 #include "UI/Items/UILapineScrollBar.h"
 #include "UI/Items/UILapineUpgradeBoxWnd.h"
@@ -127,10 +128,12 @@ int SetSubChatWndList(lua_State* state) {
   int index;
   if (type == "On") {
     index = static_cast<int>(g_session.m_noSubChatWnds.size());
-    g_session.m_noSubChatWnds[static_cast<int>(g_session.m_noSubChatWnds.size())] = info;
+    const int key = static_cast<int>(g_session.m_noSubChatWnds.size());
+    g_session.m_noSubChatWnds[key] = info;
   } else {
     index = static_cast<int>(g_session.m_subChatWnds.size());
-    g_session.m_subChatWnds[static_cast<int>(g_session.m_subChatWnds.size())] = info;
+    const int key = static_cast<int>(g_session.m_subChatWnds.size());
+    g_session.m_subChatWnds[key] = info;
   }
 
   lua_pushnumber(state, index);
@@ -175,8 +178,8 @@ int SetCmdOnOffList(lua_State* state) {
   const bool enabled = luaL_checknumber(state, 2) != 0.0;
   GameSettingsInstance();
   const int optionId = SetOption(name, enabled);
-  if (optionId != 3) {
-    if (optionId == 229) {
+  if (optionId != TT_UNKNOWN) {
+    if (optionId == TT_MIN_EFFECT_ON_OFF) {
       g_session.m_serviceOption229 = enabled;
     }
     g_session.m_commandOptions.emplace_back(name, optionId);
@@ -619,7 +622,7 @@ int SetEZ2STRInfo(lua_State* state) {
   EffectLists* effects = g_effectMgr;
   const int index = static_cast<int>(luaL_checknumber(state, 1));
   const int key = static_cast<int>(luaL_checknumber(state, 2));
-  CEffect* effect = effects->At(1412, static_cast<unsigned>(index));
+  CEffect* effect = effects->At(EF_NEW_RANGEDATTACK, static_cast<unsigned>(index));
   if (!effect) {
     return 0;
   }
@@ -657,7 +660,7 @@ int SetWindEffectInfo(lua_State* state) {
   EffectLists* effects = g_effectMgr;
   const int index = static_cast<int>(luaL_checknumber(state, 1));
   const double key = luaL_checknumber(state, 2);
-  CWindEffect* effect = static_cast<CWindEffect*>(effects->At(EF_UNK_2343, static_cast<unsigned>(index)));
+  CWindEffect* effect = static_cast<CWindEffect*>(effects->At(EF_WIND_EFFECT, static_cast<unsigned>(index)));
   if (!effect) {
     return 0;
   }
@@ -1305,11 +1308,11 @@ int LuaScript::TableInteger(std::string table, int keyType, const void* key) {
   if (lua_type(this->m_state, -1) == LUA_TTABLE) {
     std::string signature;
 
-    if (keyType == 0) {
+    if (keyType == LUA_TABLE_KEY_INTEGER) {
       signature = "d";
-    } else if (keyType == 1) {
+    } else if (keyType == LUA_TABLE_KEY_STRING) {
       signature = "s";
-    } else if (keyType == 2) {
+    } else if (keyType == LUA_TABLE_KEY_UNKNOWN_2) {
       signature = "l";
     }
 

@@ -43,6 +43,7 @@
 #include "UI/SelectPackageItemBox/UIPackageBoxNameList.h"
 #include "UI/Lists/UIListBoxEx.h"
 #include "UI/Lists/UIListBoxID.h"
+#include "UI/Lists/ScrollBarState.h"
 #include "UI/Lists/UIScrollBarVariants.h"
 #include "UI/Lists/TableBox.h"
 #include "UI/Text/UITransBalloonText.h"
@@ -320,16 +321,16 @@ bool UIBmpRadioBtn::SetBitmap(const char* name, int state) {
 
   switch (state) {
   case BUTTON_STATE_NORMAL:
-    this->m_names[0] = name;
+    this->m_normalName = name;
     break;
   case BUTTON_STATE_HOVER:
-    this->m_names[1] = name;
+    this->m_hoverName = name;
     break;
   case BUTTON_STATE_PRESSED:
-    this->m_names[2] = name;
+    this->m_pressedName = name;
     break;
   case BUTTON_STATE_DISABLED:
-    this->m_names[3] = name;
+    this->m_disabledName = name;
     break;
   }
 
@@ -691,6 +692,18 @@ static void SetScrollRange(UIScrollBar* bar, int maximum, int visible, int total
   }
 }
 
+// INLINED
+__forceinline void SetBarRange(UIScrollBar* bar, int maximum, int visible, int total) {
+  bar->maximum = maximum;
+  bar->visible = visible;
+  bar->total = total;
+  bar->Invalidate();
+
+  if (bar->position > bar->maximum) {
+    bar->position = bar->maximum;
+  }
+}
+
 // OFFSET: 0x00895AC0
 // FUNCTION: fn_11509
 void UIComboBox::Refresh() {
@@ -702,8 +715,11 @@ void UIComboBox::Refresh() {
   }
 
   this->verticalOverflow = overflow != 0;
+  auto& verticalBarRef = this->verticalBar;
+  auto* bar = verticalBarRef;
+
   if (overflow != 0) {
-    SetScrollRange(this->verticalBar, this->bottomMargin + overflow, visible, static_cast<int>(this->lines.size()));
+    SetBarRange(bar, this->bottomMargin + overflow, visible, static_cast<int>(this->lines.size()));
 
     if (this->selected < this->topLine) {
       this->topLine = this->selected;
@@ -721,7 +737,7 @@ void UIComboBox::Refresh() {
 
     this->verticalBar->position = this->topLine;
   } else {
-    SetScrollRange(this->verticalBar, 0, visible, static_cast<int>(this->lines.size()));
+    SetBarRange(bar, 0, visible, static_cast<int>(this->lines.size()));
   }
 
   this->verticalBar->Invalidate();
@@ -1065,14 +1081,14 @@ void UITreeView::OnMouseMove(int x, int y) {
 // OFFSET: 0x00892560
 // FUNCTION: fn_11473
 void UIImgMenu::ResetCursor(int, int) {
-  g_modeMgr.currentMode->SetCursorAction(2);
+  g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_BUTTON);
 }
 
 // OFFSET: 0x008925A0
 // FUNCTION: fn_11475
 void UIString::ResetCursor(int, int) {
   if (!this->link.empty() || !this->image.empty()) {
-    g_modeMgr.currentMode->SetCursorAction(2);
+    g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_BUTTON);
   }
 }
 
@@ -1366,18 +1382,6 @@ void UIComboBoxID::Resize(int width, int height) {
     this->topLine = 0;
     this->verticalBar->position = this->topLine;
     this->verticalBar->Move(width - 13, 0);
-  }
-}
-
-// INLINED
-__forceinline void SetBarRange(UIScrollBar* bar, int maximum, int visible, int total) {
-  bar->maximum = maximum;
-  bar->visible = visible;
-  bar->total = total;
-  bar->Invalidate();
-
-  if (bar->position > bar->maximum) {
-    bar->position = bar->maximum;
   }
 }
 
@@ -2037,11 +2041,11 @@ void UIScrollBar2::Paint() {
 
   std::string path = "유저인터페이스\\basic_interface\\";
   switch (this->vertical) {
-  case 1: {
+  case SCROLLBAR_VERTICAL: {
     this->FillRegion(0, 11, 10, this->geometry.height - 21, 0);
-    if (this->state == 1) {
+    if (this->state == SCROLLBAR_STATE_UP_HOVER) {
       this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_up.bmp").c_str()))), false);
-    } else if (this->state == 4) {
+    } else if (this->state == SCROLLBAR_STATE_UP_PRESSED) {
       this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_up.bmp").c_str()))), false);
     } else {
       this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_up.bmp").c_str()))), false);
@@ -2049,9 +2053,9 @@ void UIScrollBar2::Paint() {
 
     const int thumb = this->ThumbOffset() + this->arrowLength;
     this->FillRegion(0, thumb + 1, 10, this->ThumbLength() - 1, 0xAFAAA5);
-    if (this->state == 2) {
+    if (this->state == SCROLLBAR_STATE_DOWN_HOVER) {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength - 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_down.bmp").c_str()))), false);
-    } else if (this->state == 5) {
+    } else if (this->state == SCROLLBAR_STATE_DOWN_PRESSED) {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength - 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_down.bmp").c_str()))), false);
     } else {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength - 1, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_down.bmp").c_str()))), false);
@@ -2071,11 +2075,11 @@ void UIScrollBar3::Paint() {
 
   std::string path = "유저인터페이스\\basic_interface\\";
   switch (this->vertical) {
-  case 1: {
+  case SCROLLBAR_VERTICAL: {
     this->FillRegion(0, 10, 9, this->geometry.height - 20, 0xF1F1F1);
-    if (this->state == 1) {
+    if (this->state == SCROLLBAR_STATE_UP_HOVER) {
       this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_up1.bmp").c_str()))), false);
-    } else if (this->state == 4) {
+    } else if (this->state == SCROLLBAR_STATE_UP_PRESSED) {
       this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_up1.bmp").c_str()))), false);
     } else {
       this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_up1.bmp").c_str()))), false);
@@ -2092,9 +2096,9 @@ void UIScrollBar3::Paint() {
     }
 
     this->FillRegion(0, thumb + 1, 9, length - 1, 0xE9E9E9);
-    if (this->state == 2) {
+    if (this->state == SCROLLBAR_STATE_DOWN_HOVER) {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_down1.bmp").c_str()))), false);
-    } else if (this->state == 5) {
+    } else if (this->state == SCROLLBAR_STATE_DOWN_PRESSED) {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_down1.bmp").c_str()))), false);
     } else {
       this->DrawBitmap(0, this->geometry.height - this->arrowLength, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "dialscr_down1.bmp").c_str()))), false);
@@ -2115,7 +2119,7 @@ void UIScrollBar4::Paint() {
   }
 
   std::string path = "유저인터페이스\\basic_interface\\";
-  if (this->vertical == 0) {
+  if (this->vertical == SCROLLBAR_HORIZONTAL) {
     this->DrawBitmap(0, 0, static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve((path + "scrollbar.bmp").c_str()))), true);
 
     const int offset = this->ThumbOffset();
@@ -2134,7 +2138,7 @@ void UIScrollBar_Custom::Paint() {
   }
 
   switch (this->vertical) {
-  case 1: {
+  case SCROLLBAR_VERTICAL: {
     int top = 0;
     if (this->m_trackTop) {
       top = this->m_trackTop->image.height;
@@ -2165,10 +2169,10 @@ void UIScrollBar_Custom::Paint() {
 
     int length = this->geometry.height;
     switch (this->vertical) {
-    case 0:
+    case SCROLLBAR_HORIZONTAL:
       length = this->geometry.width;
       break;
-    case 1:
+    case SCROLLBAR_VERTICAL:
       length = this->geometry.height;
       break;
     }
@@ -2217,10 +2221,10 @@ void UIZeroQuestScrollBar::Paint() {
 
   int extent = this->geometry.height;
   switch (this->vertical) {
-  case 0:
+  case SCROLLBAR_HORIZONTAL:
     extent = this->geometry.width;
     break;
-  case 1:
+  case SCROLLBAR_VERTICAL:
     extent = this->geometry.height;
     break;
   }
@@ -2247,7 +2251,7 @@ void UIChatHisBox2::OnCreate(int width, int height) {
   auto* vertical = new UIScrollBar();
   this->verticalBar = vertical;
   const int verticalWidth = vertical->thickness;
-  vertical->vertical = 1;
+  vertical->vertical = SCROLLBAR_VERTICAL;
   vertical->UIWindow::Resize(verticalWidth, height);
   vertical->Move(width - 13, 0);
   vertical->OnCreate(verticalWidth, height);
@@ -2257,7 +2261,7 @@ void UIChatHisBox2::OnCreate(int width, int height) {
   auto* horizontal = new UIScrollBar2();
   this->horizontalBar = horizontal;
   const int horizontalHeight = horizontal->thickness;
-  horizontal->vertical = 0;
+  horizontal->vertical = SCROLLBAR_HORIZONTAL;
   horizontal->UIWindow::Resize(width - 13, horizontalHeight);
   horizontal->Move(0, height - 13);
   horizontal->OnCreate(width - 13, horizontalHeight);
@@ -2271,7 +2275,7 @@ void UIChatHisBox3::OnCreate(int width, int height) {
   auto* vertical = new UIScrollBar3();
   this->verticalBar = vertical;
   const int verticalWidth = vertical->thickness;
-  vertical->vertical = 1;
+  vertical->vertical = SCROLLBAR_VERTICAL;
   vertical->UIWindow::Resize(verticalWidth, height);
   vertical->Move(width - 10, 0);
   vertical->OnCreate(verticalWidth, height);
@@ -2281,7 +2285,7 @@ void UIChatHisBox3::OnCreate(int width, int height) {
   auto* horizontal = new UIScrollBar3();
   this->horizontalBar = horizontal;
   const int horizontalHeight = horizontal->thickness;
-  horizontal->vertical = 0;
+  horizontal->vertical = SCROLLBAR_HORIZONTAL;
   horizontal->UIWindow::Resize(width - 10, horizontalHeight);
   horizontal->Move(0, height - 10);
   horizontal->OnCreate(width - 10, horizontalHeight);
@@ -2295,7 +2299,7 @@ void UIChatHisBox::OnCreate(int width, int height) {
   auto* vertical = new UIScrollBar2();
   this->verticalBar = vertical;
   const int verticalWidth = vertical->thickness;
-  vertical->vertical = 1;
+  vertical->vertical = SCROLLBAR_VERTICAL;
   vertical->UIWindow::Resize(verticalWidth, height);
   vertical->Move(width - 13, 0);
   vertical->OnCreate(verticalWidth, height);
@@ -2305,7 +2309,7 @@ void UIChatHisBox::OnCreate(int width, int height) {
   auto* horizontal = new UIScrollBar2();
   this->horizontalBar = horizontal;
   const int horizontalHeight = horizontal->thickness;
-  horizontal->vertical = 0;
+  horizontal->vertical = SCROLLBAR_HORIZONTAL;
   horizontal->UIWindow::Resize(width - 13, horizontalHeight);
   horizontal->Move(0, height - 13);
   horizontal->OnCreate(width - 13, horizontalHeight);
@@ -2391,13 +2395,13 @@ void UIBmpRadioBtn::Paint() {
   this->ClearSurface(0xFFFF00FF);
   CBitmapRes* bitmap;
   if (this->m_disabled == true) {
-    bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_names[3].c_str())));
+    bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_disabledName.c_str())));
   } else if (this->geometry.state == 1) {
-    bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_names[2].c_str())));
+    bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_pressedName.c_str())));
   } else if (this->m_hovered == true) {
-    bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_names[1].c_str())));
+    bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_hoverName.c_str())));
   } else {
-    bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_names[0].c_str())));
+    bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(this->m_normalName.c_str())));
   }
 
   this->DrawBitmap(0, 0, bitmap, false);
@@ -2544,7 +2548,7 @@ void UIListBoxID::OnCreate(int width, int height) {
   auto* vertical = new UIScrollBar();
   this->verticalBar = vertical;
   const int verticalWidth = vertical->thickness;
-  vertical->vertical = 1;
+  vertical->vertical = SCROLLBAR_VERTICAL;
   vertical->UIWindow::Resize(verticalWidth, height);
   vertical->Move((width - 13), 0);
   vertical->OnCreate(verticalWidth, height);
@@ -2554,7 +2558,7 @@ void UIListBoxID::OnCreate(int width, int height) {
   auto* horizontal = new UIScrollBar();
   this->horizontalBar = horizontal;
   const int horizontalHeight = horizontal->thickness;
-  horizontal->vertical = 0;
+  horizontal->vertical = SCROLLBAR_HORIZONTAL;
   horizontal->UIWindow::Resize((width - 13), horizontalHeight);
   horizontal->Move(0, (height - 13));
   horizontal->OnCreate((width - 13), horizontalHeight);
@@ -2573,7 +2577,7 @@ void UITreeView::OnCreate(int width, int height) {
   auto* vertical = new UIScrollBar3();
   this->verticalBar = vertical;
   const int verticalWidth = vertical->thickness;
-  vertical->vertical = 1;
+  vertical->vertical = SCROLLBAR_VERTICAL;
   vertical->UIWindow::Resize(verticalWidth, height);
   vertical->Move((width - 10), 0);
   vertical->OnCreate(verticalWidth, height);
@@ -2972,9 +2976,9 @@ void UIItemTagButton::OnLBtnDown(int x, int y) {
   }
 
   if (x < 0 || x >= this->geometry.width || y < 0 || y >= this->geometry.height) {
-    this->geometry.state = 0;
+    this->geometry.state = BUTTON_STATE_NORMAL;
   } else {
-    this->geometry.state = 1;
+    this->geometry.state = BUTTON_STATE_HOVER;
     if (this->parent) {
       this->parent->SendMsg(this, UM_TEXT_LBTN_UP, this->geometry.id, this->m_value, reinterpret_cast<std::intptr_t>(&this->item), 0);
       this->Invalidate();

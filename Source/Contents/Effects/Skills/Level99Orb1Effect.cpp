@@ -1,4 +1,5 @@
 #include "Contents/Effects/Skills/Level99Orb1Effect.h"
+#include "Contents/Effects/Core/EffectTypes.h"
 
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
@@ -25,7 +26,7 @@ namespace {
 
 // OFFSET: 0x00B6B210
 // FUNCTION: fn_19089
-CLevel99Orb1Effect::CLevel99Orb1Effect() : CEffect(976) {
+CLevel99Orb1Effect::CLevel99Orb1Effect() : CEffect(EF_LEVEL99_ORB1) {
 }
 
 // OFFSET: 0x00B6B2B0
@@ -61,8 +62,13 @@ void CLevel99Orb1Effect::Open() {
         particle->alpha = 0;
 
         EffectPoint offset;
+        offset.x = 0.0f;
         offset.y = static_cast<float>(Random(100));
-        this->offsets[row * 4 + column] = offset;
+        offset.z = 0.0f;
+        EffectPoint& target = this->offsets[row * 4 + column];
+        target.x = offset.x;
+        target.y = offset.y;
+        target.z = offset.z;
 
         for (int i = 0; i < 4; ++i) {
           particle->animationValues[i] = static_cast<float>(Random(360));

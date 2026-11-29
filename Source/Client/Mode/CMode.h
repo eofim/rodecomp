@@ -16,6 +16,7 @@ enum CursorAction : int {
   CURSOR_ACTION_DEFAULT = 0,
   CURSOR_ACTION_INTERACT = 1,
   CURSOR_ACTION_BUTTON = 2,
+  CURSOR_ACTION_WORLD_POINTER = 3,
   CURSOR_ACTION_ROTATE_CAMERA = 4,
   CURSOR_ACTION_ATTACK = 5,
   CURSOR_ACTION_WARP = 7,
@@ -65,7 +66,7 @@ public:
   void DrawFadeIn();
   void DrawTexture(const tagRECT& rect, int angle, float rhw, std::uint32_t color, CTexture* texture, TextureRegion region);
   void DrawActionSprite(
-    int x, int y, const CActRes* action, const CSprRes* sprite, int animation, int frame, float scale, float angle, std::uint32_t color, std::uint16_t flags
+    int x, int y, const CActRes* action, const CSprRes* sprite, int animation, int frame, float scale, float angle, std::uint32_t color, int flags
   );
 };
 

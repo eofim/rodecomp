@@ -1,4 +1,5 @@
 #include "Contents/Effects/Skills/Level99Orb2Effect.h"
+#include "Contents/Effects/Core/EffectTypes.h"
 
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
@@ -25,7 +26,7 @@ namespace {
 
 // OFFSET: 0x00B6BE00
 // FUNCTION: fn_19096
-CLevel99Orb2Effect::CLevel99Orb2Effect() : CEffect(977) {
+CLevel99Orb2Effect::CLevel99Orb2Effect() : CEffect(EF_LEVEL99_ORB2) {
 }
 
 // OFFSET: 0x00B6BEA0
@@ -49,29 +50,29 @@ void CLevel99Orb2Effect::Open() {
   for (int row = 0; row < 4; ++row) {
     for (int column = 0; column < 4; ++column) {
       CParticle* particle = CreateParticle(&this->positionVector, 13);
-      if (!particle) {
-        continue;
+      if (particle) {
+        particle->SetTexture("effect\\freezing_circle.bmp");
+        particle->effectId = this->id;
+        particle->columnIndex = column;
+        particle->rowIndex = row;
+        particle->groupIndex = 2;
+        particle->speedParameter = 0.15f;
+        particle->scale = 0.55f;
+        particle->alpha = 0;
+
+        EffectPoint offset;
+        offset.y = static_cast<float>(Random(100));
+        EffectPoint& target = this->offsets[row * 4 + column];
+        target.x = offset.x;
+        target.y = offset.y;
+        target.z = offset.z;
+
+        for (int i = 0; i < 4; ++i) {
+          particle->animationValues[i] = static_cast<float>(Random(360));
+        }
+
+        this->particles.push_back(particle);
       }
-
-      particle->SetTexture("effect\\freezing_circle.bmp");
-      particle->effectId = this->id;
-      particle->columnIndex = column;
-      particle->rowIndex = row;
-      particle->groupIndex = 2;
-      particle->speedParameter = 0.15f;
-      particle->scale = 0.55f;
-      particle->alpha = 0;
-
-      EffectPoint offset;
-      offset.y = static_cast<float>(Random(100));
-      this->offsets[row * 4 + column] = offset;
-
-      float* angle = &particle->animationParameter;
-      for (int i = 0; i < 4; ++i) {
-        *angle++ = static_cast<float>(Random(360));
-      }
-
-      this->particles.push_back(particle);
     }
   }
 }

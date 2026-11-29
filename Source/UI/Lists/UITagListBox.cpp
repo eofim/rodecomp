@@ -9,6 +9,7 @@
 #include "Contents/Skin/SkinMgr.h"
 #include "Network/TextEncoding.h"
 #include "UI/Buttons/UITagButton.h"
+#include "UI/Edit/ItemTagRetirement.h"
 #include "UI/Lists/UIScrollBar.h"
 #include "UI/Text/ColoredText.h"
 #include "UI/Text/CreateLineInfo.h"
@@ -181,21 +182,21 @@ void UITagListBox::DecodeItemFields(const std::string& text, std::vector<int>& f
       }
 
       switch (type) {
-      case 7: {
+      case ITEM_LINK_DELIMITER_CARD: {
         if (!value.empty()) {
           fields[index] = this->DecodeNumber(value);
         }
         int end = static_cast<int>(text.size());
-        cardIndex = this->DecodeCards(fields, buffer, position, delimiters[7], end, 6);
+        cardIndex = this->DecodeCards(fields, buffer, position, delimiters[ITEM_LINK_DELIMITER_CARD], end, 6);
         break;
       }
-      case 9: {
+      case ITEM_LINK_DELIMITER_OPTION_ID: {
         ++optionCount;
         if (!value.empty()) {
           fields[index] = this->DecodeNumber(value);
         }
         int end = static_cast<int>(text.size());
-        this->DecodeValues(options, buffer, position, end, delimiters[10], delimiters[11]);
+        this->DecodeValues(options, buffer, position, end, delimiters[ITEM_LINK_DELIMITER_OPTION_PARAMETER], delimiters[ITEM_LINK_DELIMITER_OPTION_VALUE]);
         break;
       }
       default:
@@ -299,7 +300,7 @@ void UITagListBox::DecodeValues(std::vector<unsigned int>& values, const char* t
 int UITagListBox::DecodeCards(std::vector<int>& fields, const char* text, int& position, const char& separator, const int& end, int index) {
   std::string value = "";
   int count = 1;
-  std::vector<std::int32_t> cards;
+  std::vector<unsigned int> cards;
   bool done = false;
 
   while (++position < end + 1) {
@@ -521,7 +522,9 @@ std::pair<std::string, std::string> UITagListBox::ParseTag(std::string text, int
     std::string marker = infoTagOpening;
     const std::size_t start = g_textTagRegistry[tagIndex].opening.size();
     result.first = text.substr(start, opening - start);
-    result.second = text.substr(opening + marker.size(), closing - marker.size() - opening);
+    const std::size_t markerLength = marker.size();
+    closing -= markerLength;
+    result.second = text.substr(markerLength + opening, closing - opening);
     break;
   }
   case LINE_SEGMENT_ITEM_LINK: {
@@ -562,7 +565,7 @@ void UITagListBox::OnTagClick(std::intptr_t type, UIWindow* sender) {
       int code = std::atoi(button->GetString(4).c_str());
       if (code == -222) {
         std::string tag = "$$DB ";
-        if (mode != 3) {
+        if (mode != NAVIGATION_SEARCH_MOB) {
           tag.clear();
         }
 
@@ -708,6 +711,8 @@ void UITagListBox::AppendTaggedLines(std::string text, std::vector<STagInfoV2>& 
 // FUNCTION: fn_45779
 __forceinline std::pair<unsigned int, int> UITagListBox::FindTagPosition(int offset, int lineCount) {
   std::pair<unsigned int, int> position;
+  position.second = 0;
+  position.first = 0;
   const std::string* text = this->lines.data();
   const unsigned int count = static_cast<unsigned int>(this->lines.size());
   int bytes = 0;

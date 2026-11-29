@@ -67,7 +67,7 @@ void TextContext::SetFont(int family, int height, unsigned char bold, unsigned c
   const signed char language = g_language;
   if (family == 0) {
     switch (language) {
-    case 1:
+    case LANGUAGE_ENGLISH:
       if (g_serviceType == ServiceIndonesia) {
         family = 8;
         height = (height + 2);
@@ -82,21 +82,21 @@ void TextContext::SetFont(int family, int height, unsigned char bold, unsigned c
         }
       }
       break;
-    case 2:
+    case LANGUAGE_JAPANESE:
       family = 2;
       break;
-    case 3:
+    case LANGUAGE_CHINESE:
       family = 3;
       break;
-    case 4:
+    case LANGUAGE_TAIWANESE:
       family = 4;
       break;
-    case 5:
+    case LANGUAGE_THAI:
       family = 5;
       height = (height + 3);
       break;
-    case 6:
-    case 8:
+    case LANGUAGE_PORTUGUESE:
+    case LANGUAGE_UNKNOWN_8:
       family = 7;
       height = (height + 3);
       if (g_serviceType == ServiceBrazil) {
@@ -109,11 +109,11 @@ void TextContext::SetFont(int family, int height, unsigned char bold, unsigned c
         }
       }
       break;
-    case 7:
+    case LANGUAGE_VIETNAMESE:
       family = 10;
       height = (height + 3);
       break;
-    case 12:
+    case LANGUAGE_ARABIC:
       family = 11;
       height = (height + 3);
       break;

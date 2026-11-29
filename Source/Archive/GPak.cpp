@@ -516,8 +516,8 @@ namespace {
   }
 
   // INLINED
-  inline std::uint32_t IdeaAddInv(std::uint32_t x) {
-    return (0 - x) & 0xFFFF;
+  inline std::uint16_t IdeaAddInv(std::uint16_t x) {
+    return static_cast<std::uint16_t>(0 - x);
   }
 
   // INLINED
@@ -861,6 +861,7 @@ void GPakEx::GOST::Dec::ProcessAndXorBlock(const std::uint8_t* inBlock, const st
 
 // OFFSET: 0x00643CC0
 // FUNCTION: fn_04840
+// VIRTUALIZED: emulated 0x00643CCC
 void GPakEx::GOST::Enc::ProcessAndXorBlock(const std::uint8_t* inBlock, const std::uint8_t* xorBlock, std::uint8_t* outBlock) const {
   std::uint32_t n1;
   std::uint32_t n2;
@@ -950,16 +951,6 @@ GPakEx::OFB_Base::OFB_Base() {
 // OFFSET: 0x00649FB0
 // FUNCTION: fn_04903
 template <class CIPHER, GPakEx::CipherDir DIR, class BLOCKCIPHER, class MODE> GPakEx::CipherModeFinal<CIPHER, DIR, BLOCKCIPHER, MODE>::~CipherModeFinal() {
-}
-
-// OFFSET: 0x0064A730
-// FUNCTION: fn_04908
-GPakEx::RC6::Base::~Base() {
-}
-
-// OFFSET: 0x0064A880
-// FUNCTION: fn_04909
-GPakEx::RC5::Base::~Base() {
 }
 
 // OFFSET: 0x00654400
@@ -1114,7 +1105,7 @@ unsigned int GPakEx::GOST::Base::KeyLength() const {
 
 // OFFSET: 0x0065A760
 // FUNCTION: fn_46752
-void GPakEx::IDEA::Base::DeKey() {
+__declspec(noinline) void GPakEx::IDEA::Base::DeKey() {
   FixedSecureBlock<std::uint32_t, 6 * ROUNDS + 4> tempkey;
   unsigned int i;
   for (i = 0; i < ROUNDS; ++i) {
@@ -1134,7 +1125,7 @@ void GPakEx::IDEA::Base::DeKey() {
 
 // OFFSET: 0x0065A920
 // FUNCTION: fn_46753
-void GPakEx::IDEA::Base::EnKey(const std::uint8_t* userKey) {
+__declspec(noinline) void GPakEx::IDEA::Base::EnKey(const std::uint8_t* userKey) {
   unsigned int i;
   for (i = 0; i < 8; ++i) {
     this->m_key[i] = (static_cast<std::uint32_t>(userKey[2 * i]) << 8) | userKey[2 * i + 1];
@@ -1158,7 +1149,7 @@ unsigned int IdeaMulInv(unsigned int x) {
 
 // OFFSET: 0x0065AA70
 // FUNCTION: fn_05134
-// VIRTUALIZED: 2025-12-02 0x00603EF0
+// VIRTUALIZED: 2026-01-07 0x00659C00
 void GPakEx::IDEA::Base::ProcessAndXorBlock(const std::uint8_t* inBlock, const std::uint8_t* xorBlock, std::uint8_t* outBlock) const {
   const std::uint32_t* key = this->m_key.m_data;
   std::uint32_t x0;
@@ -1203,30 +1194,31 @@ void GPakEx::IDEA::Base::SetKey(std::span<const std::uint8_t> key) {
 // FUNCTION: fn_05136
 // VIRTUALIZED: 2025-12-02 0x006045F0
 void GPakEx::RC6::Enc::ProcessAndXorBlock(const std::uint8_t* inBlock, const std::uint8_t* xorBlock, std::uint8_t* outBlock) const {
+  const std::uint32_t* in = reinterpret_cast<const std::uint32_t*>(inBlock);
   const std::uint32_t* sptr = this->m_sTable.data();
-  std::uint32_t a;
-  std::uint32_t b;
-  std::uint32_t c;
-  std::uint32_t d;
-  BlockGetter<std::uint32_t, false>(inBlock)(a)(b)(c)(d);
-  b += sptr[0];
-  d += sptr[1];
-  sptr += 2;
-  for (unsigned int i = 0; i < ROUNDS; ++i) {
-    std::uint32_t t = _rotl(b * (2 * b + 1), 5);
+  std::uint32_t a = in[0];
+  std::uint32_t b = in[1] + sptr[0];
+  std::uint32_t c = in[2];
+  std::uint32_t d = in[3] + sptr[1];
+  for (unsigned int i = 1; i <= ROUNDS; ++i) {
+    const std::uint32_t t = _rotl(b * (2 * b + 1), 5);
     const std::uint32_t u = _rotl(d * (2 * d + 1), 5);
-    a = _rotl(a ^ t, u & 31) + sptr[0];
-    c = _rotl(c ^ u, t & 31) + sptr[1];
-    t = a;
+    a = _rotl(a ^ t, u) + sptr[2 * i];
+    c = _rotl(c ^ u, t) + sptr[2 * i + 1];
+    const std::uint32_t tmp = a;
     a = b;
     b = c;
     c = d;
-    d = t;
-    sptr += 2;
+    d = tmp;
   }
-  a += sptr[0];
-  c += sptr[1];
-  BlockPutter<std::uint32_t, false>(xorBlock, outBlock)(a)(b)(c)(d);
+  a += sptr[2 * ROUNDS + 2];
+  c += sptr[2 * ROUNDS + 3];
+  const std::uint32_t* mask = reinterpret_cast<const std::uint32_t*>(xorBlock);
+  std::uint32_t* out = reinterpret_cast<std::uint32_t*>(outBlock);
+  out[0] = a ^ (mask ? mask[0] : 0);
+  out[1] = b ^ (mask ? mask[1] : 0);
+  out[2] = c ^ (mask ? mask[2] : 0);
+  out[3] = d ^ (mask ? mask[3] : 0);
 }
 
 // OFFSET: 0x0065B2E0
@@ -1548,7 +1540,7 @@ struct PakHeaderDecryptor {
 // FUNCTION: fn_46751
 static std::shared_ptr<AES> CreateHeaderCipher(const PakObfuscated<PakKeyMaterial>& key, std::shared_ptr<AES> cipher) {
   PakKeyMaterial material = key.Unmask();
-  cipher->Initialize(std::span<UCHAR>(material.key, sizeof(material.key)), AES::CBC);
+  cipher->Initialize(material.key, AES::CBC);
   SecureZeroMemory(&material, sizeof(material));
   return cipher;
 }
@@ -1582,11 +1574,13 @@ bool PakHeaderDecryptor::Decrypt(std::shared_ptr<AES>& cipher, const PakObfuscat
 
   cipher->SetIV(iv);
   cipher->SetMode(mode);
-  return cipher->Decrypt(this->input, this->output, 0) == RevealConstant<0x60, 0xF63071D0, 0x13F3B990>();
+  const ULONG decrypted = cipher->Decrypt(this->input, this->output, 0);
+  return decrypted == RevealConstant<0x60, 0xF63071D0, 0x13F3B990>();
 }
 
 // OFFSET: 0x00659000
 // FUNCTION: fn_05117
+// VIRTUALIZED: emulated 0x0065903E
 void PakAuxiliary::Initialize() {
   PakKeyMaterial material;
   utility::FillRandomBytes(std::span<std::uint8_t>(reinterpret_cast<std::uint8_t*>(&material), sizeof(material)), 9999);
@@ -1642,7 +1636,7 @@ bool PakAuxiliary::Extract(
   }
 
   std::uint8_t key[60];
-  if (header.keyId == 0) {
+  if (0 == header.keyId) {
     std::memcpy(key, header.material, sizeof(key));
   } else {
     const PakArchiveKeyMap::const_iterator found = this->m_archiveKeys.find(header.keyId);
@@ -1650,7 +1644,15 @@ bool PakAuxiliary::Extract(
       return false;
     }
 
-    PakArchiveKeyRecord record = found->second.Unmask();
+    PakArchiveKeyRecord record;
+    std::uint8_t bytes[sizeof(record)];
+    const std::uint8_t* source = found->second.m_data;
+    const std::uint8_t* mask = found->second.m_mask;
+    std::uint8_t* destination = bytes;
+    for (std::size_t i = 0; i < sizeof(record); ++i) {
+      *destination++ = source[i] ^ mask[i % 4] ^ mask[i % 4 + 1];
+    }
+    record = std::bit_cast<PakArchiveKeyRecord>(bytes);
     std::memcpy(key, record.material, sizeof(key));
     SecureZeroMemory(&record, sizeof(record));
   }
@@ -1678,7 +1680,8 @@ bool PakAuxiliary::Extract(
   }
 
   if (header.compression == static_cast<std::uint8_t>(RevealConstant<1, 0x817B6EC5, 0x077B8495>())) {
-    if (utility::DecompressZlib(work, output, outputSize) < 0) {
+    const std::span<std::uint8_t> destination(static_cast<std::uint8_t*>(output), outputSize);
+    if (utility::DecompressZlib(std::span<const std::uint8_t>(work), destination) < 0) {
       return false;
     }
   } else if (header.compression == static_cast<std::uint8_t>(RevealConstant<2, 0x568000F0, 0x7F8F35D2>())) {
@@ -1715,10 +1718,10 @@ bool PakAuxiliary::DecodeHeader(std::span<const std::uint8_t> name, std::uint8_t
     return false;
   }
 
-  std::span<std::uint8_t> input =
-    std::span<std::uint8_t>(data, size).subspan(RevealConstant<8, 0xEB082218, 0x9C2B76A5>(), RevealConstant<0x60, 0xEB082218, 0x9C2B76A5>());
   std::span<std::uint8_t> output = std::span<std::uint8_t, sizeof(PakAuxiliaryHeader)>(reinterpret_cast<std::uint8_t*>(header), sizeof(PakAuxiliaryHeader))
                                      .subspan(RevealConstant<8, 0xB575CB53, 0x7FD9BE32>(), RevealConstant<0x60, 0xB575CB53, 0x7FD9BE32>());
+  std::span<std::uint8_t> input =
+    std::span<std::uint8_t>(data, size).subspan(RevealConstant<8, 0xEB082218, 0x9C2B76A5>(), RevealConstant<0x60, 0xEB082218, 0x9C2B76A5>());
   const PakHeaderSource source = {name, header};
   const PakHeaderDecryptor decryptor = {source, input, output};
 
@@ -1749,6 +1752,7 @@ bool PakAuxiliary::DecodeHeader(std::span<const std::uint8_t> name, std::uint8_t
 
 // OFFSET: 0x00659B60
 // FUNCTION: fn_05118
+// VIRTUALIZED: emulated 0x00659B94
 __declspec(noinline) bool PakAuxiliary::Apply(std::span<const std::uint8_t> data, std::span<const std::uint8_t> auxiliary) {
   this->m_archiveKeys.clear();
   if (auxiliary.size() < sizeof(PakArchiveKeyBlock)) {
@@ -1811,10 +1815,8 @@ bool CGPak::ApplyAuxiliary(std::span<const std::uint8_t> data) {
 
 // OFFSET: 0x00AEC9F0
 // FUNCTION: fn_18137
-void CGPak::ApplyAuxiliary(const void* data, std::uint32_t size, const void* auxData, std::uint32_t auxSize) {
-  this->m_auxiliary.Apply(
-    std::span<const std::uint8_t>(static_cast<const std::uint8_t*>(data), size), std::span<const std::uint8_t>(static_cast<const std::uint8_t*>(auxData), auxSize)
-  );
+void CGPak::ApplyAuxiliary(const void* data, std::uint32_t size, std::span<const std::uint8_t> auxiliary) {
+  this->m_auxiliary.Apply(std::span<const std::uint8_t>(static_cast<const std::uint8_t*>(data), size), auxiliary);
 }
 
 // OFFSET: 0x00654BB0
@@ -1876,7 +1878,7 @@ void DataHashBlockTransform(
   std::span<const std::uint8_t> name, std::span<const std::uint8_t, 60> parameters, std::span<const std::uint8_t, 16> hash, std::span<std::uint8_t, 16> output
 ) {
   const std::span<const std::uint8_t> iv = parameters.subspan(
-    GPakEx::Obfuscated<0x53F9360C, 0x4CC36824, std::size_t>(IV_OFFSET), GPakEx::Obfuscated<0x53F9360C, 0x4CC36824, std::size_t>(GPakEx::CipherSizes<CIPHER>::BLOCKSIZE)
+    GPakEx::Obfuscated<0x53F9360C, 0x3972ED7C, std::size_t>(IV_OFFSET), GPakEx::Obfuscated<0x53F9360C, 0x3972ED7C, std::size_t>(GPakEx::CipherSizes<CIPHER>::BLOCKSIZE)
   );
   std::array<std::uint8_t, 16> key = std::bit_cast<std::array<std::uint8_t, 16>>(XXH3_128bits(name.data(), name.size()));
   GPakEx::CipherModeFinal<CIPHER, GPakEx::ENCRYPTION, GPakEx::BlockCipherFinal<GPakEx::ENCRYPTION, typename CIPHER::Base>, GPakEx::CBC_Encryption> cipher;
@@ -1898,7 +1900,7 @@ void DataHashKeyTransform(
   std::span<const std::uint8_t> name, std::span<const std::uint8_t, 60> parameters, std::span<const std::uint8_t, 16> hash, std::span<std::uint8_t, 16> output
 ) {
   const std::span<const std::uint8_t> iv = parameters.subspan(
-    GPakEx::Obfuscated<0x53F9360C, 0x4CC36824, std::size_t>(IV_OFFSET), GPakEx::Obfuscated<0x53F9360C, 0x4CC36824, std::size_t>(GPakEx::CipherSizes<CIPHER>::BLOCKSIZE)
+    GPakEx::Obfuscated<0x53F9360C, 0x3972ED7C, std::size_t>(IV_OFFSET), GPakEx::Obfuscated<0x53F9360C, 0x3972ED7C, std::size_t>(GPakEx::CipherSizes<CIPHER>::BLOCKSIZE)
   );
   std::array<std::uint8_t, 16> nameHash = std::bit_cast<std::array<std::uint8_t, 16>>(XXH3_128bits(name.data(), name.size()));
   GPakEx::CipherModeFinal<CIPHER, GPakEx::ENCRYPTION, GPakEx::BlockCipherFinal<GPakEx::ENCRYPTION, typename CIPHER::Base>, GPakEx::CBC_Encryption> cipher;
@@ -1964,9 +1966,9 @@ bool GPakEx::Crypter_SUB_XOR_AES_A<ID, AES_MODE, KEY_OFFSET, IV_OFFSET, MASK_CIP
   DataHashTransform<MASK_CIPHER, MASK_BY_NAME, MASK_IV_OFFSET>(name, parameters, hash, mask);
 
   const std::span<const std::uint8_t> key =
-    parameters.subspan(Obfuscated<0x508EF2F3, 0xBFDC0C82, std::size_t>(KEY_OFFSET), Obfuscated<0x508EF2F3, 0xBFDC0C82, std::size_t>(16));
+    parameters.subspan(Obfuscated<0x508EF2F3, 0xF0E29F8F, std::size_t>(KEY_OFFSET), Obfuscated<0x508EF2F3, 0xF0E29F8F, std::size_t>(16));
   const std::span<const std::uint8_t> iv =
-    parameters.subspan(Obfuscated<0xA101B199, 0x10F4BC62, std::size_t>(IV_OFFSET), Obfuscated<0xA101B199, 0x10F4BC62, std::size_t>(16));
+    parameters.subspan(Obfuscated<0xA101B199, 0x9F068E6D, std::size_t>(IV_OFFSET), Obfuscated<0xA101B199, 0x9F068E6D, std::size_t>(16));
   AES aes;
   if (!aes.Initialize(MutableBytes(key), MutableBytes(iv), AES_MODE)) {
     return false;
@@ -1977,15 +1979,22 @@ bool GPakEx::Crypter_SUB_XOR_AES_A<ID, AES_MODE, KEY_OFFSET, IV_OFFSET, MASK_CIP
     XorWithKey16(mask, input, output);
   } else if (input.size() <= PLAIN_SIZE + encryptedSize) {
     XorWithKey16(mask, input.first(PLAIN_SIZE), output.first(PLAIN_SIZE));
-    if (aes.Decrypt(MutableBytes(input.subspan(PLAIN_SIZE)), output.subspan(PLAIN_SIZE), BCRYPT_BLOCK_PADDING) != output.size() - PLAIN_SIZE) {
+    const std::span<const std::uint8_t> encryptedInput = input.subspan(PLAIN_SIZE);
+    const std::span<std::uint8_t> decryptedOutput = output.subspan(PLAIN_SIZE);
+    const std::size_t expectedSize = decryptedOutput.size();
+    if (expectedSize != aes.Decrypt(MutableBytes(encryptedInput), decryptedOutput, BCRYPT_BLOCK_PADDING)) {
       return false;
     }
   } else {
     XorWithKey16(mask, input.first(PLAIN_SIZE), output.first(PLAIN_SIZE));
-    if (aes.Decrypt(MutableBytes(input.subspan(PLAIN_SIZE, encryptedSize)), output.subspan(PLAIN_SIZE, BLOCK_SIZE), BCRYPT_BLOCK_PADDING) != BLOCK_SIZE) {
+    const std::span<const std::uint8_t> encryptedInput = input.subspan(PLAIN_SIZE, encryptedSize);
+    const std::span<std::uint8_t> decryptedOutput = output.subspan(PLAIN_SIZE, BLOCK_SIZE);
+    if (aes.Decrypt(MutableBytes(encryptedInput), decryptedOutput, BCRYPT_BLOCK_PADDING) != BLOCK_SIZE) {
       return false;
     }
-    XorWithKey16(mask, input.subspan(PLAIN_SIZE + encryptedSize), output.subspan(PLAIN_SIZE + BLOCK_SIZE));
+    const std::span<const std::uint8_t> remainingInput = input.subspan(PLAIN_SIZE + encryptedSize);
+    const std::span<std::uint8_t> remainingOutput = output.subspan(PLAIN_SIZE + BLOCK_SIZE);
+    XorWithKey16(mask, remainingInput, remainingOutput);
   }
   return true;
 }
@@ -2055,10 +2064,10 @@ bool GPakEx::Crypter_SUB_XOR_BlockCipher_A<ID, CIPHER, MODE, KEY_OFFSET, IV_OFFS
   DataHashTransform<MASK_CIPHER, MASK_BY_NAME, MASK_IV_OFFSET>(name, material, hash, mask);
 
   const std::span<const std::uint8_t> key = std::span<const std::uint8_t, 60>(material).subspan(
-    Obfuscated<0xC0C9A189, 0x9DD8961C, std::size_t>(KEY_OFFSET), Obfuscated<0xC0C9A189, 0x9DD8961C, std::size_t>(CipherSizes<CIPHER>::DEFAULT_KEYLENGTH)
+    Obfuscated<0xC0C9A189, 0xB6643F1D, std::size_t>(KEY_OFFSET), Obfuscated<0xC0C9A189, 0xB6643F1D, std::size_t>(CipherSizes<CIPHER>::DEFAULT_KEYLENGTH)
   );
   const std::span<const std::uint8_t> iv = std::span<const std::uint8_t, 60>(material).subspan(
-    Obfuscated<0x3D1F34CF, 0x7D456D99, std::size_t>(IV_OFFSET), Obfuscated<0x3D1F34CF, 0x7D456D99, std::size_t>(CipherSizes<CIPHER>::BLOCKSIZE)
+    Obfuscated<0x3D1F34CF, 0x73F70B1B, std::size_t>(IV_OFFSET), Obfuscated<0x3D1F34CF, 0x73F70B1B, std::size_t>(CipherSizes<CIPHER>::BLOCKSIZE)
   );
   typename MODE::template Decryption<CIPHER> cipher;
   cipher.SetKeyWithIV(key, iv);
@@ -2111,7 +2120,7 @@ template <
   int ID, int AES_MODE, std::size_t KEY_OFFSET, std::size_t IV_OFFSET, class MASK_CIPHER, bool MASK_BY_NAME, std::size_t MASK_IV_OFFSET, std::size_t PLAIN_SIZE,
   std::size_t BLOCK_SIZE>
 int GPakEx::Crypter_SUB_XOR_AES_A<ID, AES_MODE, KEY_OFFSET, IV_OFFSET, MASK_CIPHER, MASK_BY_NAME, MASK_IV_OFFSET, PLAIN_SIZE, BLOCK_SIZE>::Id() const {
-  return Obfuscated<0x3821881D, 0xC8B24BB8, int>(ID);
+  return Obfuscated<0x3821881D, 0x842316C1, int>(ID);
 }
 
 // OFFSET: 0x006546D0
@@ -2166,7 +2175,7 @@ template <
   int ID, class CIPHER, class MODE, std::size_t KEY_OFFSET, std::size_t IV_OFFSET, class MASK_CIPHER, bool MASK_BY_NAME, std::size_t MASK_IV_OFFSET,
   std::size_t PLAIN_SIZE, std::size_t BLOCK_SIZE>
 int GPakEx::Crypter_SUB_XOR_BlockCipher_A<ID, CIPHER, MODE, KEY_OFFSET, IV_OFFSET, MASK_CIPHER, MASK_BY_NAME, MASK_IV_OFFSET, PLAIN_SIZE, BLOCK_SIZE>::Id() const {
-  return Obfuscated<0x2B225215, 0xD6A9A41E, int>(ID);
+  return Obfuscated<0x2B225215, 0x9DF4E919, int>(ID);
 }
 
 template void DataHashBlockTransform<GPakEx::IDEA, 0x34>(std::span<const std::uint8_t>, std::span<const std::uint8_t, 60>, std::span<const std::uint8_t, 16>, std::span<std::uint8_t, 16>);
@@ -2235,45 +2244,45 @@ bool DecryptSubXorAesBody(
   );
 
   const std::span<const std::uint8_t> key =
-    parameters.subspan(GPakEx::Obfuscated<0x4CBFFD22, 0x063C6555, std::size_t>(KEY_OFFSET), GPakEx::Obfuscated<0x4CBFFD22, 0x063C6555, std::size_t>(16));
+    parameters.subspan(GPakEx::Obfuscated<0x4CBFFD22, 0x71C77F8A, std::size_t>(KEY_OFFSET), GPakEx::Obfuscated<0x4CBFFD22, 0x71C77F8A, std::size_t>(16));
   const std::span<const std::uint8_t> iv =
-    parameters.subspan(GPakEx::Obfuscated<0xEDF22406, 0x73B94AD2, std::size_t>(IV_OFFSET), GPakEx::Obfuscated<0xEDF22406, 0x73B94AD2, std::size_t>(16));
+    parameters.subspan(GPakEx::Obfuscated<0xEDF22406, 0x7F5C93BE, std::size_t>(IV_OFFSET), GPakEx::Obfuscated<0xEDF22406, 0x7F5C93BE, std::size_t>(16));
   AES aes;
   if (!aes.Initialize(MutableBytes(key), MutableBytes(iv), AES_MODE)) {
     return false;
   }
 
-  if (input.size() <= GPakEx::Obfuscated<0xA32C8BB1, 0x48052735, std::size_t>(PLAIN_SIZE)) {
+  if (input.size() <= GPakEx::Obfuscated<0xA32C8BB1, 0xFD1FAF65, std::size_t>(PLAIN_SIZE)) {
     XorWithKey16(mask, input, output);
-  } else if (input.size() <= GPakEx::Obfuscated<0x584C0F94, 0x3D9B43B4, std::size_t>(PLAIN_SIZE + (BLOCK_SIZE / 16 + 1) * 16)) {
+  } else if (input.size() <= GPakEx::Obfuscated<0x584C0F94, 0xFF7114A4, std::size_t>(PLAIN_SIZE + (BLOCK_SIZE / 16 + 1) * 16)) {
     XorWithKey16(
-      mask, input.subspan(0, GPakEx::Obfuscated<0x9E1F4D5F, 0xB469CC8C, std::size_t>(PLAIN_SIZE)),
-      output.subspan(0, GPakEx::Obfuscated<0x5EC52F52, 0x1FECA855, std::size_t>(PLAIN_SIZE))
+      mask, input.subspan(0, GPakEx::Obfuscated<0x9E1F4D5F, 0x59D8FCEB, std::size_t>(PLAIN_SIZE)),
+      output.subspan(0, GPakEx::Obfuscated<0x5EC52F52, 0x3E0F577A, std::size_t>(PLAIN_SIZE))
     );
-    const std::span<std::uint8_t> tail = output.subspan(GPakEx::Obfuscated<0xCDE8F136, 0xA29C35F3, std::size_t>(PLAIN_SIZE));
-    if (aes.Decrypt(MutableBytes(input.subspan(GPakEx::Obfuscated<0xC47071A4, 0xC080ABD2, std::size_t>(PLAIN_SIZE))), tail, BCRYPT_BLOCK_PADDING) != tail.size()) {
+    const std::span<std::uint8_t> tail = output.subspan(GPakEx::Obfuscated<0xCDE8F136, 0x8CD2C2AE, std::size_t>(PLAIN_SIZE));
+    if (aes.Decrypt(MutableBytes(input.subspan(GPakEx::Obfuscated<0xC47071A4, 0x5D4BDDF4, std::size_t>(PLAIN_SIZE))), tail, BCRYPT_BLOCK_PADDING) != tail.size()) {
       return false;
     }
   } else {
     XorWithKey16(
-      mask, input.subspan(0, GPakEx::Obfuscated<0xC8344285, 0x43344C73, std::size_t>(PLAIN_SIZE)),
-      output.subspan(0, GPakEx::Obfuscated<0xA76A2507, 0x50DB30F7, std::size_t>(PLAIN_SIZE))
+      mask, input.subspan(0, GPakEx::Obfuscated<0xC8344285, 0x337C9449, std::size_t>(PLAIN_SIZE)),
+      output.subspan(0, GPakEx::Obfuscated<0xA76A2507, 0x67E538B3, std::size_t>(PLAIN_SIZE))
     );
     const std::span<std::uint8_t> block = output.subspan(
-      GPakEx::Obfuscated<0xDB023E9F, 0x590434B6, std::size_t>(PLAIN_SIZE), GPakEx::Obfuscated<0xDB023E9F, 0x590434B6, std::size_t>(BLOCK_SIZE)
+      GPakEx::Obfuscated<0xDB023E9F, 0xC1F49F2B, std::size_t>(PLAIN_SIZE), GPakEx::Obfuscated<0xDB023E9F, 0xC1F49F2B, std::size_t>(BLOCK_SIZE)
     );
     if (aes.Decrypt(
           MutableBytes(input.subspan(
-            GPakEx::Obfuscated<0xDF06F6A9, 0xCA9C78CF, std::size_t>(PLAIN_SIZE),
-            GPakEx::Obfuscated<0xDF06F6A9, 0xCA9C78CF, std::size_t>((BLOCK_SIZE / 16 + 1) * 16)
+            GPakEx::Obfuscated<0xDF06F6A9, 0x944796BD, std::size_t>(PLAIN_SIZE),
+            GPakEx::Obfuscated<0xDF06F6A9, 0x944796BD, std::size_t>((BLOCK_SIZE / 16 + 1) * 16)
           )),
           block, BCRYPT_BLOCK_PADDING
         ) != block.size()) {
       return false;
     }
     XorWithKey16(
-      mask, input.subspan(GPakEx::Obfuscated<0xBB5E26F6, 0xF5C5F83D, std::size_t>(PLAIN_SIZE + (BLOCK_SIZE / 16 + 1) * 16)),
-      output.subspan(GPakEx::Obfuscated<0x767283BC, 0x2C63347A, std::size_t>(PLAIN_SIZE + BLOCK_SIZE))
+      mask, input.subspan(GPakEx::Obfuscated<0xBB5E26F6, 0xEDBD736E, std::size_t>(PLAIN_SIZE + (BLOCK_SIZE / 16 + 1) * 16)),
+      output.subspan(GPakEx::Obfuscated<0x767283BC, 0x23A596EC, std::size_t>(PLAIN_SIZE + BLOCK_SIZE))
     );
   }
   return true;
@@ -2304,15 +2313,15 @@ bool DecryptXorAesBody080(
   DataHashKeyTransform<GPakEx::IDEA, 0x31>(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(name.data()), name.size()), parameters, hash, mask);
 
   const std::span<const std::uint8_t> key =
-    parameters.subspan(GPakEx::Obfuscated<0xBA26A7FC, 0xC658A09A, std::size_t>(44), GPakEx::Obfuscated<0xBA26A7FC, 0xC658A09A, std::size_t>(16));
+    parameters.subspan(GPakEx::Obfuscated<0xBA26A7FC, 0x13D4082C, std::size_t>(44), GPakEx::Obfuscated<0xBA26A7FC, 0x13D4082C, std::size_t>(16));
   const std::span<const std::uint8_t> iv =
-    parameters.subspan(GPakEx::Obfuscated<0x646AC844, 0x2F74AD24, std::size_t>(28), GPakEx::Obfuscated<0x646AC844, 0x2F74AD24, std::size_t>(16));
+    parameters.subspan(GPakEx::Obfuscated<0x646AC844, 0x99182514, std::size_t>(28), GPakEx::Obfuscated<0x646AC844, 0x99182514, std::size_t>(16));
   AES aes;
   if (!aes.Initialize(MutableBytes(key), MutableBytes(iv), AES::CBC)) {
     return false;
   }
 
-  if (input.size() < GPakEx::Obfuscated<0x0BE08B9C, 0xBD4F0E9F, std::size_t>(0xC00)) {
+  if (input.size() < GPakEx::Obfuscated<0x0BE08B9C, 0x5D55404C, std::size_t>(0xC00)) {
     const std::size_t length = input.size() - input.size() % 16;
     const std::span<std::uint8_t> block = output.subspan(0, length);
     if (aes.Decrypt(block, block, 0) != length) {
@@ -2320,8 +2329,8 @@ bool DecryptXorAesBody080(
     }
   } else {
     const std::span<std::uint8_t> block =
-      output.subspan(GPakEx::Obfuscated<0xA3C9E6EC, 0x02C46CAC, std::size_t>(0x800), GPakEx::Obfuscated<0xA3C9E6EC, 0x02C46CAC, std::size_t>(0x400));
-    if (aes.Decrypt(block, block, 0) != GPakEx::Obfuscated<0x0DF26A1E, 0x0C1D6160, std::size_t>(0x400)) {
+      output.subspan(GPakEx::Obfuscated<0xA3C9E6EC, 0x451553DC, std::size_t>(0x800), GPakEx::Obfuscated<0xA3C9E6EC, 0x451553DC, std::size_t>(0x400));
+    if (aes.Decrypt(block, block, 0) != GPakEx::Obfuscated<0x0DF26A1E, 0x4F8A10B6, std::size_t>(0x400)) {
       return false;
     }
   }
@@ -2351,41 +2360,41 @@ bool DecryptSubXorBlockCipherBody(
   );
 
   const std::span<const std::uint8_t> key = parameters.subspan(
-    GPakEx::Obfuscated<0x96CFF05E, 0x5050D543, std::size_t>(KEY_OFFSET),
-    GPakEx::Obfuscated<0x96CFF05E, 0x5050D543, std::size_t>(GPakEx::CipherSizes<CIPHER>::DEFAULT_KEYLENGTH)
+    GPakEx::Obfuscated<0x96CFF05E, 0xBA514BF6, std::size_t>(KEY_OFFSET),
+    GPakEx::Obfuscated<0x96CFF05E, 0xBA514BF6, std::size_t>(GPakEx::CipherSizes<CIPHER>::DEFAULT_KEYLENGTH)
   );
   const std::span<const std::uint8_t> iv = parameters.subspan(
-    GPakEx::Obfuscated<0x16554CCA, 0x4F238189, std::size_t>(IV_OFFSET), GPakEx::Obfuscated<0x16554CCA, 0x4F238189, std::size_t>(GPakEx::CipherSizes<CIPHER>::BLOCKSIZE)
+    GPakEx::Obfuscated<0x16554CCA, 0x6F209352, std::size_t>(IV_OFFSET), GPakEx::Obfuscated<0x16554CCA, 0x6F209352, std::size_t>(GPakEx::CipherSizes<CIPHER>::BLOCKSIZE)
   );
   typename MODE::template Decryption<CIPHER> cipher;
   cipher.SetKeyWithIV(key, iv);
 
-  const std::size_t encryptedSize = cipher.CiphertextLength(GPakEx::Obfuscated<0x588A4B2C, 0x8656ECC9, std::size_t>(BLOCK_SIZE), true);
-  if (input.size() <= GPakEx::Obfuscated<0xF261E719, 0x6A9DC46A, std::size_t>(PLAIN_SIZE)) {
+  const std::size_t encryptedSize = cipher.CiphertextLength(GPakEx::Obfuscated<0x588A4B2C, 0xC5BD051C, std::size_t>(BLOCK_SIZE), true);
+  if (input.size() <= GPakEx::Obfuscated<0xF261E719, 0x44AC41ED, std::size_t>(PLAIN_SIZE)) {
     XorWithKey16(mask, input, output);
-  } else if (input.size() <= GPakEx::Obfuscated<0x31E5270B, 0xD384431F, std::size_t>(PLAIN_SIZE) + encryptedSize) {
+  } else if (input.size() <= GPakEx::Obfuscated<0x31E5270B, 0x85FEE287, std::size_t>(PLAIN_SIZE) + encryptedSize) {
     XorWithKey16(
-      mask, input.subspan(0, GPakEx::Obfuscated<0xE9F8CC60, 0x6D0D3DD6, std::size_t>(PLAIN_SIZE)),
-      output.subspan(0, GPakEx::Obfuscated<0x0BEAF6FA, 0xB4EC07A0, std::size_t>(PLAIN_SIZE))
+      mask, input.subspan(0, GPakEx::Obfuscated<0xE9F8CC60, 0xFED137E0, std::size_t>(PLAIN_SIZE)),
+      output.subspan(0, GPakEx::Obfuscated<0x0BEAF6FA, 0xC6B34342, std::size_t>(PLAIN_SIZE))
     );
-    const std::span<std::uint8_t> tail = output.subspan(GPakEx::Obfuscated<0x8A3747F3, 0x0CE217A4, std::size_t>(PLAIN_SIZE));
-    if (cipher.Process(input.subspan(GPakEx::Obfuscated<0xC2A91B0E, 0x5A72F7BA, std::size_t>(PLAIN_SIZE)), tail, true) != tail.size()) {
+    const std::span<std::uint8_t> tail = output.subspan(GPakEx::Obfuscated<0x8A3747F3, 0x3116F88F, std::size_t>(PLAIN_SIZE));
+    if (cipher.Process(input.subspan(GPakEx::Obfuscated<0xC2A91B0E, 0x25557666, std::size_t>(PLAIN_SIZE)), tail, true) != tail.size()) {
       return false;
     }
   } else {
     XorWithKey16(
-      mask, input.subspan(0, GPakEx::Obfuscated<0xCF2A3959, 0x9278DE31, std::size_t>(PLAIN_SIZE)),
-      output.subspan(0, GPakEx::Obfuscated<0xD8D14CE1, 0x0393D53B, std::size_t>(PLAIN_SIZE))
+      mask, input.subspan(0, GPakEx::Obfuscated<0xCF2A3959, 0x809CB92D, std::size_t>(PLAIN_SIZE)),
+      output.subspan(0, GPakEx::Obfuscated<0xD8D14CE1, 0xF3DC6255, std::size_t>(PLAIN_SIZE))
     );
     const std::span<std::uint8_t> block = output.subspan(
-      GPakEx::Obfuscated<0x277A64D7, 0xDC111EEA, std::size_t>(PLAIN_SIZE), GPakEx::Obfuscated<0x277A64D7, 0xDC111EEA, std::size_t>(BLOCK_SIZE)
+      GPakEx::Obfuscated<0x277A64D7, 0x13117AC3, std::size_t>(PLAIN_SIZE), GPakEx::Obfuscated<0x277A64D7, 0x13117AC3, std::size_t>(BLOCK_SIZE)
     );
-    if (cipher.Process(input.subspan(GPakEx::Obfuscated<0x4BDCE5E1, 0x530722FA, std::size_t>(PLAIN_SIZE), encryptedSize), block, true) != block.size()) {
+    if (cipher.Process(input.subspan(GPakEx::Obfuscated<0x4BDCE5E1, 0xFB8CCF55, std::size_t>(PLAIN_SIZE), encryptedSize), block, true) != block.size()) {
       return false;
     }
     XorWithKey16(
-      mask, input.subspan(GPakEx::Obfuscated<0x1FA9A208, 0x02182E64, std::size_t>(PLAIN_SIZE) + encryptedSize),
-      output.subspan(GPakEx::Obfuscated<0x2C321ED5, 0x1F5FEFAB, std::size_t>(PLAIN_SIZE + BLOCK_SIZE))
+      mask, input.subspan(GPakEx::Obfuscated<0x1FA9A208, 0x431B89A8, std::size_t>(PLAIN_SIZE) + encryptedSize),
+      output.subspan(GPakEx::Obfuscated<0x2C321ED5, 0x6F0B1CD9, std::size_t>(PLAIN_SIZE + BLOCK_SIZE))
     );
   }
   return true;
@@ -2468,13 +2477,6 @@ namespace {
   // GLOBAL: gl_26225
   GPakEx::Crypter_SUB_XOR_BlockCipher_A<0x203, GPakEx::ThreeWay, GPakEx::OFB_Mode, 24, 44, GPakEx::IDEA, true, 0x31, 1024, 1024> s_crypter203;
 
-  // INLINED
-  template <class CRYPTER> inline void RegisterCrypter(CRYPTER& crypter) {
-    CRYPTER* instance = &crypter;
-    std::uint16_t id = static_cast<std::uint16_t>(crypter.Id());
-    g_pakCrypters.emplace(id, instance);
-  }
-
   class PakCrypterRegistrar {
   public:
     PakCrypterRegistrar();
@@ -2483,53 +2485,53 @@ namespace {
   // OFFSET: 0x00647310
   // FUNCTION: fn_46739
   PakCrypterRegistrar::PakCrypterRegistrar() {
-    RegisterCrypter(s_crypter005);
-    RegisterCrypter(s_crypter006);
-    RegisterCrypter(s_crypter007);
-    RegisterCrypter(s_crypter008);
-    RegisterCrypter(s_crypter009);
-    RegisterCrypter(s_crypter00A);
-    RegisterCrypter(s_crypter00B);
-    RegisterCrypter(s_crypter00C);
-    RegisterCrypter(s_crypter00D);
-    RegisterCrypter(s_crypter00E);
-    RegisterCrypter(s_crypter00F);
-    RegisterCrypter(s_crypter080);
-    RegisterCrypter(s_crypter081);
-    RegisterCrypter(s_crypter082);
-    RegisterCrypter(s_crypter100);
-    RegisterCrypter(s_crypter101);
-    RegisterCrypter(s_crypter102);
-    RegisterCrypter(s_crypter103);
-    RegisterCrypter(s_crypter104);
-    RegisterCrypter(s_crypter105);
-    RegisterCrypter(s_crypter106);
-    RegisterCrypter(s_crypter107);
-    RegisterCrypter(s_crypter108);
-    RegisterCrypter(s_crypter109);
-    RegisterCrypter(s_crypter10A);
-    RegisterCrypter(s_crypter10B);
-    RegisterCrypter(s_crypter10C);
-    RegisterCrypter(s_crypter10D);
-    RegisterCrypter(s_crypter10E);
-    RegisterCrypter(s_crypter10F);
-    RegisterCrypter(s_crypter110);
-    RegisterCrypter(s_crypter111);
-    RegisterCrypter(s_crypter112);
-    RegisterCrypter(s_crypter113);
-    RegisterCrypter(s_crypter201);
-    RegisterCrypter(s_crypter202);
-    RegisterCrypter(s_crypter203);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter005.Id()), &s_crypter005);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter006.Id()), &s_crypter006);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter007.Id()), &s_crypter007);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter008.Id()), &s_crypter008);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter009.Id()), &s_crypter009);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter00A.Id()), &s_crypter00A);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter00B.Id()), &s_crypter00B);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter00C.Id()), &s_crypter00C);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter00D.Id()), &s_crypter00D);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter00E.Id()), &s_crypter00E);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter00F.Id()), &s_crypter00F);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter080.Id()), &s_crypter080);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter081.Id()), &s_crypter081);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter082.Id()), &s_crypter082);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter100.Id()), &s_crypter100);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter101.Id()), &s_crypter101);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter102.Id()), &s_crypter102);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter103.Id()), &s_crypter103);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter104.Id()), &s_crypter104);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter105.Id()), &s_crypter105);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter106.Id()), &s_crypter106);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter107.Id()), &s_crypter107);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter108.Id()), &s_crypter108);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter109.Id()), &s_crypter109);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter10A.Id()), &s_crypter10A);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter10B.Id()), &s_crypter10B);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter10C.Id()), &s_crypter10C);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter10D.Id()), &s_crypter10D);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter10E.Id()), &s_crypter10E);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter10F.Id()), &s_crypter10F);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter110.Id()), &s_crypter110);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter111.Id()), &s_crypter111);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter112.Id()), &s_crypter112);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter113.Id()), &s_crypter113);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter201.Id()), &s_crypter201);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter202.Id()), &s_crypter202);
+    g_pakCrypters.emplace(static_cast<std::uint16_t>(s_crypter203.Id()), &s_crypter203);
 
     g_pakDecryptFunctions.emplace(0x005, DecryptSubXorAesBody<1, 0, 16, GPakEx::IDEA, true, 0x30, 0, 1024>);
     g_pakDecryptFunctions.emplace(0x006, DecryptSubXorAesBody<2, 16, 32, GPakEx::IDEA, true, 0x31, 0, 1024>);
     g_pakDecryptFunctions.emplace(0x007, DecryptSubXorAesBody<1, 28, 44, GPakEx::IDEA, false, 0x34, 0, 1024>);
     g_pakDecryptFunctions.emplace(0x008, DecryptSubXorAesBody<1, 0, 16, GPakEx::IDEA, true, 0x32, 1024, 1024>);
     g_pakDecryptFunctions.emplace(0x080, DecryptXorAesBody080);
-    g_pakDecryptFunctions.emplace(0x100, DecryptSubXorBlockCipherBody<GPakEx::TEA, GPakEx::CFB_Mode, 28, 44, GPakEx::IDEA, true, 0x31, 1024, 1024>);
-    g_pakDecryptFunctions.emplace(0x101, DecryptSubXorBlockCipherBody<GPakEx::RC5, GPakEx::OFB_Mode, 16, 32, GPakEx::IDEA, true, 0x31, 0, 1024>);
-    g_pakDecryptFunctions.emplace(0x106, DecryptSubXorBlockCipherBody<GPakEx::TEA, GPakEx::CFB_Mode, 0, 32, GPakEx::IDEA, false, 0x32, 0, 1024>);
     g_pakDecryptFunctions.emplace(0x10D, DecryptSubXorBlockCipherBody<GPakEx::RC5, GPakEx::OFB_Mode, 16, 0, GPakEx::IDEA, true, 0x32, 2048, 1024>);
+    g_pakDecryptFunctions.emplace(0x106, DecryptSubXorBlockCipherBody<GPakEx::TEA, GPakEx::CFB_Mode, 0, 32, GPakEx::IDEA, false, 0x32, 0, 1024>);
+    g_pakDecryptFunctions.emplace(0x101, DecryptSubXorBlockCipherBody<GPakEx::RC5, GPakEx::OFB_Mode, 16, 32, GPakEx::IDEA, true, 0x31, 0, 1024>);
+    g_pakDecryptFunctions.emplace(0x100, DecryptSubXorBlockCipherBody<GPakEx::TEA, GPakEx::CFB_Mode, 28, 44, GPakEx::IDEA, true, 0x31, 1024, 1024>);
   }
 
   // GLOBAL: gl_26228

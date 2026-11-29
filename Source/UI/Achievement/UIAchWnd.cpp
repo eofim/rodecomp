@@ -167,7 +167,8 @@ void UIAchTab::DrawGroup(int group) {
       }
     }
   } else {
-    const char* bitmap = group == this->hoverGroup ? "유저인터페이스\\achievement_re\\tab_over.bmp" : "유저인터페이스\\achievement_re\\tab_out.bmp";
+    const bool hovered = group == this->hoverGroup;
+    const char* bitmap = hovered ? "유저인터페이스\\achievement_re\\tab_over.bmp" : "유저인터페이스\\achievement_re\\tab_out.bmp";
     CBitmapRes* background = AchievementBitmap(bitmap);
     this->DrawBitmap(0, y, background, false);
     this->DrawTextAt(11, textY, name.c_str(), 0, 0, this->fontHeight, this->groupColor, 1, 0);
@@ -222,11 +223,11 @@ void UIAchievementWnd::CreateTab() {
   tab->tabWidth = 102;
   tab->groupHeight = 40;
   tab->subHeight = 26;
-  tab->tabState = 0;
   tab->selectedGroupColor = 0x9C1810;
   tab->groupColor = 0x9C6B5A;
   tab->selectedSubColor = 0x9B6A59;
   tab->subColor = 0x9B6A59;
+  tab->tabState = 0;
   tab->ClearGroups();
 
   tab->scrollBar = new UIAchScrollBar();

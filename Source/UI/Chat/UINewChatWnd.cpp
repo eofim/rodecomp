@@ -38,6 +38,11 @@
 #include <string>
 #include <vector>
 
+enum ChatMenuMode : int {
+  CHAT_MENU_WHISPER_HISTORY = 0,
+  CHAT_MENU_TARGET = 1,
+};
+
 // GLOBAL: gl_25380
 const std::string s_chatItemLinkOpening = "<ITEML>";
 
@@ -262,25 +267,25 @@ int UINewChatWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
   }
   case UM_COMBOBOX_SELECTED:
     switch (this->m_menuMode) {
-    case 1:
+    case CHAT_MENU_TARGET:
       g_session.m_chatTarget = a;
       switch (a) {
-      case 0:
+      case CHAT_TARGET_ALL:
         this->m_chatEdit->TextColor(0, 0, 0, 0xFFFFFFFF);
         break;
-      case 1:
+      case CHAT_TARGET_PARTY:
         this->m_chatEdit->TextColor(0x80, 0, 0x80, 0xFFFFFFFF);
         break;
-      case 2:
+      case CHAT_TARGET_GUILD:
         this->m_chatEdit->TextColor(0, 0x80, 0x80, 0xFFFFFFFF);
         break;
-      case 4:
+      case CHAT_TARGET_ALLY:
         this->m_chatEdit->TextColor(0x94, 0, 0xD3, 0xFFFFFFFF);
         break;
       }
       this->Invalidate();
       return 0;
-    case 0: {
+    case CHAT_MENU_WHISPER_HISTORY: {
       const int count = static_cast<int>(this->m_whisperEdit->history.size());
       if (a >= 0 && a <= count) {
         if (a == count) {
@@ -302,15 +307,31 @@ int UINewChatWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
   case UM_ADDCHAT:
   case UM_ADDCHAT2:
     if (message != UM_ADDCHAT2) {
-      char name[25] = {};
       std::vector<std::string> lines;
+      char name[25] = {};
       if (d != 0) {
         std::strcpy(name, reinterpret_cast<const char*>(d));
       }
 
+      switch (c) {
+      case CHAT_MESSAGE_GENERAL:
+      case CHAT_MESSAGE_PARTY:
+      case CHAT_MESSAGE_GUILD:
+      case CHAT_MESSAGE_CLAN: {
+        std::string text(reinterpret_cast<const char*>(a));
+        const int length = static_cast<int>(std::strlen(reinterpret_cast<const char*>(a)));
+        const int position = static_cast<int>(text.find(" :"));
+        if (position > 0 && position < length && position < 24) {
+          std::memcpy(name, reinterpret_cast<const char*>(a), position);
+          name[position] = '\0';
+        }
+        break;
+      }
+      }
+
       bool hasLink = false;
-      NavigationLinkParser* parser = g_navigationLinkParser;
       std::string plain = RemoveTextColors(reinterpret_cast<const char*>(a));
+      NavigationLinkParser* parser = g_navigationLinkParser;
       if (parser->HasLink(plain)) {
         hasLink = true;
         lines.push_back(plain);
@@ -320,24 +341,7 @@ int UINewChatWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
         );
       }
 
-      switch (c) {
-      case 1:
-      case 3:
-      case 4:
-      case 21: {
-        std::string text(reinterpret_cast<const char*>(a));
-        const int position = static_cast<int>(text.find(" :"));
-        const int length = static_cast<int>(std::strlen(reinterpret_cast<const char*>(a)));
-        if (position > 0 && position < length && position < 24) {
-          std::memcpy(name, reinterpret_cast<const char*>(a), position);
-          name[position] = '\0';
-        }
-        break;
-      }
-      }
-
-      const std::size_t nameLength = std::strlen(name);
-      if (g_serviceType == ServiceGermany && nameLength > 24) {
+      if (g_serviceType == ServiceGermany && std::strlen(name) > 24) {
         return 0;
       }
 
@@ -346,7 +350,7 @@ int UINewChatWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
       }
 
       bool everyTab = false;
-      if (c == 25 || (c == 0 && b == 0xFF)) {
+      if (c == CHAT_MESSAGE_ALL_TABS || (c == CHAT_MESSAGE_STANDARD && b == 0xFF)) {
         everyTab = true;
       }
       int index = 0;
@@ -412,7 +416,7 @@ int UINewChatWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
       this->SendMsg(this, UM_DETACH_CHAT_TAB, this->m_currentTab, 0, 0, 0);
       return 0;
     case ID_TALKTOWHOCOMBO: {
-      this->m_menuMode = 1;
+      this->m_menuMode = CHAT_MENU_TARGET;
       if (g_windowMgr.comboBoxWnd != nullptr) {
         g_windowMgr.CloseWindow(WID_COMBOBOXWND);
       }
@@ -432,7 +436,7 @@ int UINewChatWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
       return 0;
     }
     case ID_WHISPERCOMBO: {
-      this->m_menuMode = 0;
+      this->m_menuMode = CHAT_MENU_WHISPER_HISTORY;
       if (g_windowMgr.comboBoxWnd != nullptr) {
         g_windowMgr.CloseWindow(WID_COMBOBOXWND);
       }
@@ -507,7 +511,7 @@ int UINewChatWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
       this->m_chatEdit->PushHistory();
       this->m_inputEdit = this->m_chatEdit;
       g_windowMgr.SetFocus(this->m_chatEdit);
-      this->m_chatEdit->linkedText.clear();
+      this->m_chatEdit->linkedText = "";
       if (std::strlen(buffer) == 0) {
         return 0;
       }

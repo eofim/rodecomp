@@ -118,7 +118,7 @@ int UIJobListWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argument1
       int job = -1;
       bool enabled;
       if (check != nullptr) {
-        if (check->geometry.state != 0) {
+        if (check->geometry.state != CHECKBOX_UNCHECKED) {
           ++selected;
           enabled = true;
           job = static_cast<std::uint16_t>(it->first);
@@ -166,20 +166,19 @@ void UIJobListWnd::RefreshJobs() {
   for (auto it = g_partyBookingJobs.begin(); it != end; ++it, ++index) {
     this->m_jobChecks[index] = new UICheckBox();
     this->m_jobChecks[index]->SetSize(120, 15);
-    const int job = it->first;
-    if (job == -1) {
+    if (it->first == -1) {
       continue;
     }
 
-    if (job - 1 < 4) {
+    if (it->first - 1 < 4) {
       this->m_jobChecks[index]->SetImages(
         (path + "basic_interface\\" + "grp_online" + ".bmp").c_str(), (path + "basic_interface\\" + "grp_offline" + ".bmp").c_str(),
-        LookupMessage(job + 0x6AF)
+        LookupMessage(it->first - 1 + MSI_JOB_ATTACKER)
       );
     } else {
       this->m_jobChecks[index]->SetImages(
         (path + "basic_interface\\" + "grp_online" + ".bmp").c_str(), (path + "basic_interface\\" + "grp_offline" + ".bmp").c_str(),
-        LookupMessage(job + 0x658)
+        LookupMessage(it->first - 5 + MSI_JOB_SWORDMAN)
       );
     }
 

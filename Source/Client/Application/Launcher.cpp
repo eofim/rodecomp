@@ -215,7 +215,7 @@ struct SaktestexeProcessName {
 };
 
 // INLINED
-static void ToUpperName(char* name) {
+static __forceinline void ToUpperName(char* name) {
   for (char* cursor = name; *cursor; ++cursor) {
     if (islower(*cursor)) {
       *cursor -= 'a' - 'A';
@@ -303,8 +303,12 @@ static bool CheckClientProcessNT() {
 
       DWORD processes[1024];
       DWORD needed;
-      if (!enumProcesses || !enumProcessModules || !getModuleBaseName || !enumProcesses(processes, sizeof(processes), &needed)) {
-        __leave;
+      if (!enumProcesses || !enumProcessModules || !getModuleBaseName) {
+        return false;
+      }
+
+      if (!enumProcesses(processes, sizeof(processes), &needed)) {
+        return false;
       }
 
       const DWORD count = needed / sizeof(DWORD);
@@ -475,6 +479,7 @@ EncryptedName<15, 0x0F0F8B6B8F9D19D1ULL>& SaktestexeProcessName::operator()() co
 // OFFSET: 0x00E57B50
 // FUNCTION: fn_24359
 int RemovePath(std::string path, int depth, bool file) {
+  int d = *(volatile int*)&depth;
   std::string pattern = path;
 
   if (file == true) {
@@ -489,7 +494,7 @@ int RemovePath(std::string path, int depth, bool file) {
   WIN32_FIND_DATAA data;
   HANDLE find = FindFirstFileA(pattern.c_str(), &data);
   if (find == INVALID_HANDLE_VALUE) {
-    if (depth > 0) {
+    if (d > 0) {
       RemoveDirectoryA(path.c_str());
     }
 
@@ -506,7 +511,7 @@ int RemovePath(std::string path, int depth, bool file) {
 
     if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
       if (std::strcmp(data.cFileName, ".") != 0 && std::strcmp(data.cFileName, "..") != 0) {
-        RemovePath(child, depth + 1, false);
+        RemovePath(child, d + 1, false);
       }
     } else {
       DeleteFileA(child.c_str());
@@ -517,7 +522,7 @@ int RemovePath(std::string path, int depth, bool file) {
 
   FindClose(find);
 
-  if (depth > 0) {
+  if (d > 0) {
     RemoveDirectoryA(path.c_str());
   }
 
@@ -606,6 +611,10 @@ char g_launchAccountSex;
 
 // GLOBAL: gl_25078
 bool g_launchPassCommandLine;
+
+enum LaunchServerKind : char {
+  LAUNCH_SERVER_KIND_UNKNOWN_2 = 2,
+};
 
 // GLOBAL: gl_25446
 char g_launchServerKind;
@@ -1160,7 +1169,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR commandLine, in
   const std::array<char, 7> replaySource = OBFUSCATE_SOURCE_ARRAY_CHAR("Replay", 0xFFBF43D1FFD5FF49ULL);
   EncryptedName<sizeof(replaySource), 0xFFBF43D1FFD5FF49ULL>& replay = OBFUSCATE_DECRYPT_NAME(0xFFBF43D1FFD5FF49ULL, replaySource);
   g_replayMode = std::strstr(commandLine, replay.Text()) != nullptr;
-  Replay::Instance().SetState(1);
+  Replay::Instance().SetState(REPLAY_STATE_IDLE);
 
   const std::array<char, 5> qmSource = OBFUSCATE_SOURCE_ARRAY_CHAR("1qm1", 0x7DB1050779034DE7ULL);
   EncryptedName<sizeof(qmSource), 0x7DB1050779034DE7ULL>& qm = OBFUSCATE_DECRYPT_NAME(0x7DB1050779034DE7ULL, qmSource);
@@ -1244,12 +1253,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR commandLine, in
       const std::array<char, 10> nonPaySource = OBFUSCATE_SOURCE_ARRAY_CHAR("NonPayRag", 0x8BBF792B47E72173ULL);
       EncryptedName<sizeof(nonPaySource), 0x8BBF792B47E72173ULL>& nonPay = OBFUSCATE_DECRYPT_NAME(0x8BBF792B47E72173ULL, nonPaySource);
       if (std::strstr(g_launchServerName, nonPay.Text())) {
-        g_launchServerKind = 2;
+        g_launchServerKind = LAUNCH_SERVER_KIND_UNKNOWN_2;
       } else {
         const std::array<char, 6> eventSource = OBFUSCATE_SOURCE_ARRAY_CHAR("Event", 0x9B9D51AD3515F779ULL);
         EncryptedName<sizeof(eventSource), 0x9B9D51AD3515F779ULL>& event = OBFUSCATE_DECRYPT_NAME(0x9B9D51AD3515F779ULL, eventSource);
         if (std::strstr(g_launchServerName, event.Text())) {
-          g_launchServerKind = 2;
+          g_launchServerKind = LAUNCH_SERVER_KIND_UNKNOWN_2;
         }
       }
     } else {

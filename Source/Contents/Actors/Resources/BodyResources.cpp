@@ -1,5 +1,6 @@
 #include "Contents/Actors/Resources/BodyResources.h"
 #include "Client/Session/Session.h"
+#include "Contents/Actors/ActorEnums.h"
 #include "Contents/Actors/Resources/EquipmentResourceMgr.h"
 #include "Contents/Jobs/JobId.h"
 #include "Utility/Cipher/XorBytes.h"
@@ -94,7 +95,7 @@ std::string EquipmentResourceMgr::GetBodyResourceName(int type, int job, int sex
              static_cast<const std::string&>(FormatOwnedString("\\몸통\\%s\\%s_%s.%s", sexName.c_str(), jobName.c_str(), sexName.c_str(), g_equipmentResourceExtensions[type]));
   }
 
-  if (costume == 2) {
+  if (costume == MADOGEAR_TYPE_ARMOR) {
     std::size_t found = result.rfind("마도기어_");
     if (found != std::string::npos) {
       result.replace(found, 9, "마도아머_", 9);
@@ -374,6 +375,12 @@ EncryptedName<14, 0xBDADDD87C5A50B6BULL>& MagicianBodyPath3() {
 // FUNCTION: fn_23077
 EncryptedName<10, 0x7989830DE73B9DBDULL>& ArcherBodyPath3() {
   OBFUSCATE_STRING_BODY("궁수\\궁수", 0x7989830DE73B9DBDULL);
+}
+
+// OFFSET: 0x00DCC480
+// FUNCTION: fn_46760
+EncryptedName<14, 0x5FFD7FABB5D1EF57ULL>& AcolyteBodyPath3Encrypted() {
+  OBFUSCATE_ARRAY_BODY("성직자\\성직자", 0x5FFD7FABB5D1EF57ULL, char);
 }
 
 // OFFSET: 0x00DCC550

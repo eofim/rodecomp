@@ -13,6 +13,7 @@
 #include "Render/Projection/RenderProjection.h"
 #include "Render/Primitives/TextureQuad.h"
 #include "Utility/Math/AffineMatrix.h"
+#include "Utility/Math/ClientAngles.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Session/Session.h"
@@ -25,6 +26,7 @@
 #include "Client/Replay/Replay.h"
 #include "Contents/Skills/ClientSkills.h"
 #include "UI/Cooldowns/CooldownOwner.h"
+#include "UI/Gauges/UIPcGage.h"
 #include "Render/Drawing/SpriteGeometry.h"
 #include "Render/Primitives/SpriteQuad.h"
 #include "Resource/Sprites/ActionResource.h"
@@ -56,6 +58,12 @@ float g_masterReachDistance = 3.0f;
 
 // GLOBAL: gl_26003
 float g_fireflyNormalDrift = 0.05f;
+
+// GLOBAL: gl_26023
+float g_unshadedColorScale = 255.0f;
+
+// GLOBAL: gl_26002
+float g_fireflyWideDrift = 0.2f;
 
 // GLOBAL: gl_26024
 float g_layeredGlowModeTwentyScale = 1.3f;
@@ -146,8 +154,8 @@ void CEffectPrim::DrawEffectPrimitive15(matrix& wtm) {
   RenderVertex vertex;
   point.x = tvert[0].x + this->render.position.x;
   point.y = tvert[0].y + this->render.position.y;
-  point.z = tvert[0].z + this->render.position.z;
   vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
+  point.z = tvert[0].z + this->render.position.z;
   g_renderer->Project(&point.x, wtm.values, vertex);
   this->state.triangles[0].vertices[0] = vertex;
   this->state.triangles[0].vertices[0].diffuse = this->state.argb;
@@ -193,8 +201,8 @@ void CEffectPrim::DrawEffectPrimitive15(matrix& wtm) {
   this->state.triangles[1].vertices[1].u = 0.0f;
   point.x = tvert[1].x + this->render.position.x;
   point.y = tvert[1].y + this->render.position.y;
-  point.z = tvert[1].z + this->render.position.z;
   vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
+  point.z = tvert[1].z + this->render.position.z;
   g_renderer->Project(&point.x, wtm.values, vertex);
   this->state.triangles[1].vertices[2] = vertex;
   this->state.triangles[1].vertices[2].diffuse = this->state.argb;
@@ -206,7 +214,7 @@ void CEffectPrim::DrawEffectPrimitive15(matrix& wtm) {
     RenderTriangle& triangle = this->state.triangles[index];
 
     if (triangle.Visible()) {
-      g_renderer->SubmitTriangle(triangle, static_cast<std::uint16_t>(this->state.renderFlag));
+      g_renderer->SubmitTriangle(triangle, this->state.renderFlag);
     }
   }
 }
@@ -269,23 +277,23 @@ void CEffectPrim::Render(int argument) {
     case PP_3DPARTICLESPLINE:
     case PP_3DPARTICLE_NOMASTER:
     case PP_SAKURA:
-    case 46:
-    case 51:
+    case PP_CHIMTO:
+    case PP_BOTTOMSPR:
     case PP_GHOST:
     case PP_SUPERANGEL:
     case PP_KOUENKA:
       this->RenderSegmentSprites2(wtm);
       break;
-    case 167:
+    case PP_3D_SLOT_PARTICLE:
       this->RenderSegmentSprites(wtm);
       break;
-    case 152:
+    case PP_WANDERING_SLOTS:
       this->RenderSegmentSpriteTrail(wtm);
       break;
-    case 153:
+    case PP_SEGMENT_SPRITE_GLOW:
       this->RenderSegmentSpriteGlow(wtm);
       break;
-    case 168:
+    case PP_GROUND_SPRITE:
       this->RenderGroundSprite(wtm);
       break;
     case PP_3DQUADHORN:
@@ -348,8 +356,8 @@ void CEffectPrim::Render(int argument) {
       this->state.triangles[1].vertices[2].u = 1.0f;
       this->state.triangles[1].vertices[2].v = 1.0f;
       this->state.triangles[1].texture = this->state.textures[this->render.curMotion];
-      g_renderer->SubmitTriangle(this->state.triangles[0], static_cast<std::uint16_t>(this->state.renderFlag));
-      g_renderer->SubmitTriangle(this->state.triangles[1], static_cast<std::uint16_t>(this->state.renderFlag));
+      g_renderer->SubmitTriangle(this->state.triangles[0], this->state.renderFlag);
+      g_renderer->SubmitTriangle(this->state.triangles[1], this->state.renderFlag);
       break;
     }
     case PP_3DCROSSTEXTURE:
@@ -364,22 +372,22 @@ void CEffectPrim::Render(int argument) {
     case PP_HALFSPHERE:
       this->RenderHalfSphere(wtm);
       break;
-    case 146:
+    case PP_DRIFTING_RINGS:
       this->RenderTrailingArc(wtm);
       break;
-    case 144:
+    case PP_GROUND_ARC_STEP:
       this->RenderGroundArcStep(wtm);
       break;
-    case 149:
+    case PP_WAVE_HEIGHTS:
       this->RenderGroundArcGlow(wtm);
       break;
-    case 158:
+    case PP_GROUND_ARC:
       this->RenderGroundArc(wtm);
       break;
-    case 173:
+    case PP_WAVE_HEIGHTS_SLOW:
       this->RenderGroundArc2(wtm);
       break;
-    case 137:
+    case PP_HEIGHT_RAMP:
       this->RenderArcWalls(wtm);
       break;
     case PP_SMA2:
@@ -391,7 +399,7 @@ void CEffectPrim::Render(int argument) {
     case PP_GUARD:
       this->RenderSphereCage(wtm);
       break;
-    case 105:
+    case PP_ATTACKENERGY:
       this->RenderCone(wtm);
       break;
     case PP_ATTACKENERGY2:
@@ -410,28 +418,28 @@ void CEffectPrim::Render(int argument) {
     case PP_WIND:
       this->RenderRiseArc(wtm);
       break;
-    case 26:
-    case 28:
-    case 39:
-    case 67:
-    case 88:
-    case 161:
+    case PP_MAPMAGICZONE:
+    case PP_3DAURA:
+    case PP_LANDPROTECTOR:
+    case PP_FOOT:
+    case PP_GROUNDSHAKE:
+    case PP_TWIN_SPIN:
       this->RenderSizedSquare(wtm);
       break;
-    case 143:
+    case PP_TEXTURE_SPIN:
       this->RenderGroundSquare(wtm);
       break;
-    case 148:
+    case PP_GROUND_SQUARE_BLEND:
       this->RenderGroundSquareBlend(wtm);
       break;
     case PP_HERMODE:
       this->RenderHermode(wtm);
       break;
     case PP_ASURACASTING:
-    case 147:
+    case PP_RISING_FAN:
       this->RenderHaloLayers(wtm);
       break;
-    case 131:
+    case PP_RISING_FAN2:
       this->RenderRipple(wtm);
       break;
     case PP_HITLINE:
@@ -440,13 +448,13 @@ void CEffectPrim::Render(int argument) {
     case PP_HITLINE3:
       this->RenderHitLine3(wtm);
       break;
-    case 103:
+    case PP_STORMKICK:
       this->RenderStackedRings(wtm);
       break;
     case PP_ELECTRIC:
       this->RenderLightningArc(wtm);
       break;
-    case 135:
+    case PP_TRAIL_SHIFT:
       this->RenderJitterSweeps(wtm);
       break;
     case PP_ELECTRIC2:
@@ -455,31 +463,31 @@ void CEffectPrim::Render(int argument) {
     case PP_MAPPARTICLE:
       this->RenderGroundBubbles(wtm);
       break;
-    case 29:
-    case 80:
+    case PP_3DAURA_2:
+    case PP_FALLING_PETALS:
       this->RenderGroundFog(wtm);
       break;
-    case 150:
+    case PP_FALLING_PETALS2:
       this->RenderHoverSquares(wtm);
       break;
-    case 130:
+    case PP_DRIFTING_SQUARES:
       this->RenderFacingQuads(wtm);
       break;
     case PP_SOULPARTICLE:
-    case 115:
+    case PP_3DAURA_3:
       this->RenderSoulParticle(wtm);
       break;
-    case 155:
-    case 170:
+    case PP_WANDERING_FLAMES:
+    case PP_WANDERING_FLAMES2:
       this->RenderTwinGlowSquares(wtm);
       break;
-    case 157:
+    case PP_ORBIT_FADE:
       this->RenderGlowSquare(wtm);
       break;
     case PP_SOULLINK:
       this->RenderSoulLink(wtm);
       break;
-    case 151:
+    case PP_SPIRAL_FADE:
       this->RenderLaunchEffects(wtm);
       break;
     case PP_PEONGUP:
@@ -488,7 +496,7 @@ void CEffectPrim::Render(int argument) {
     case PP_PEONG:
       this->RenderPeong(wtm);
       break;
-    case 35: {
+    case PP_GUMGANG: {
       this->RenderOrbitIcons(wtm, 1.0f, 100, 100, 255);
       break;
     }
@@ -498,24 +506,24 @@ void CEffectPrim::Render(int argument) {
     case PP_3DCASTING:
     case PP_3DCASTING_2:
     case PP_3DCASTING_3:
-    case 30:
-    case 31:
-    case 41:
-    case 50:
-    case 57:
-    case 60:
-    case 63:
+    case PP_GI_1:
+    case PP_GI_2:
+    case PP_MAPPILLAR:
+    case PP_GI_5:
+    case PP_TELEPORTATION2:
+    case PP_HEAL:
+    case PP_PORTAL:
     case PP_3DCASTING_4:
     case PP_3DCASTING_5:
     case PP_FLOWERCAST:
-    case 113:
+    case PP_GI_EXPLOSION:
     case PP_ACIDDEMON:
-    case 139:
+    case PP_BREATHING_WAVE:
       this->Render3DCasting(wtm);
       break;
-    case 36:
+    case PP_GI_4:
     case PP_HEAL_LOW:
-    case 169:
+    case PP_GROUND_RING:
       this->Render3DCasting_LowPolygon(wtm);
       break;
     case PP_GI_3:
@@ -533,43 +541,43 @@ void CEffectPrim::Render(int argument) {
     case PP_RECT_UP2:
       this->RenderRectUp2(wtm);
       break;
-    case 132:
+    case PP_COLOR_PANEL:
       this->RenderColorPanel(wtm);
       break;
     case PP_INTIMIDATE:
       this->RenderOrbitSquare(wtm);
       break;
-    case 44:
+    case PP_TEIHIT1:
       this->RenderRotatedPlate(wtm);
       break;
-    case 86:
-    case 92:
+    case PP_SOULBREAKER:
+    case PP_SOULBREAKER2:
       this->RenderFloorSquare(wtm);
       break;
-    case 119:
-    case 122:
+    case PP_STIN:
+    case PP_STIN2:
     case PP_STIN4:
       this->RenderFloorSquare2(wtm);
       break;
-    case 126:
+    case PP_STIN5:
       this->RenderRotatedRing(wtm);
       break;
     case PP_SMA:
       this->RenderSMA3(wtm);
       break;
-    case 98:
+    case PP_AIRTEXTURE:
       this->RenderRing(wtm);
       break;
-    case 32:
+    case PP_CHOOKGI:
       this->RenderLayeredGlow(wtm);
       break;
-    case 145:
+    case PP_DRIFTING_SPARKS:
       this->RenderPillarSquares(wtm);
       break;
-    case 138:
+    case PP_TWIN_FACING_SQUARES:
       this->RenderTwinFacingSquares(wtm);
       break;
-    case 33:
+    case PP_CLOUD:
     case PP_SHIELDBOOMERANG:
     case PP_TEIHIT2:
     case PP_BOTTOM:
@@ -577,59 +585,59 @@ void CEffectPrim::Render(int argument) {
     case PP_THROWITEM:
     case PP_FIRSTAID:
     case PP_PARTICLE_UP:
-    case 87:
+    case PP_PRESSURE:
     case PP_TANJI2:
     case PP_SHIELDBOOMERANG3:
     case PP_TWILIGHT:
     case PP_BUBBLE_DROP:
       this->RenderFieldPanel(wtm);
       break;
-    case 156:
+    case PP_HOVER_FOLLOW:
       this->RenderJitterQuads(wtm);
       break;
-    case 136:
+    case PP_RANDOM_SPIN:
       this->RenderSpinSquares(wtm);
       break;
-    case 82:
+    case PP_EFFECTTEXTURE:
     case PP_EFFECTTEXTURE2:
     case PP_EFFECTTEXTURE_ANI:
-    case 140:
+    case PP_FRAME_FADE:
       this->RenderTeiFacingSlots(wtm);
       break;
-    case 160:
+    case PP_GLOW_FOLLOW:
       this->RenderPolygonFrames(wtm);
       break;
-    case 141:
+    case PP_RISE_FOLLOW:
       this->RenderTaperedQuad(wtm);
       break;
-    case 133:
+    case PP_ANIMATED_FLASH:
       this->RenderSpiralBlades(wtm);
       break;
-    case 134:
+    case PP_BLADE_TRAIL:
       this->RenderBladeTrail(wtm);
       break;
     case PP_CHEMICALPROTECTION:
       this->RenderChemical(wtm);
       break;
-    case 89:
+    case PP_BASH3D:
       this->RenderFanBeam(wtm);
       break;
-    case 159:
+    case PP_SPIRAL_COLLAPSE:
       this->RenderBladeQuads(wtm);
       break;
-    case 162:
+    case PP_FAN_SLICE:
       this->RenderFanSlice(wtm);
       break;
-    case 163:
+    case PP_FAN_WEDGE:
       this->RenderFanWedge(wtm);
       break;
-    case 164:
+    case PP_FRAME_SCROLL:
       this->RenderFanTrail(wtm);
       break;
-    case 165:
+    case PP_CURVED_FAN_TRAIL:
       this->RenderCurvedFanTrail(wtm);
       break;
-    case 166:
+    case PP_FOLDING_RIBBON:
       this->RenderFoldingRibbon(wtm);
       break;
     case PP_CHEMICAL2:
@@ -638,22 +646,22 @@ void CEffectPrim::Render(int argument) {
     case PP_CHEMICAL3:
       this->RenderGroundBar(wtm);
       break;
-    case 154:
+    case PP_BLADE_FINS:
       this->RenderBladeFins(wtm);
       break;
-    case 112:
+    case PP_GROUNDSAMPLE:
       this->RenderMagicTarget(wtm);
       break;
-    case 74:
+    case PP_CALLZONE:
       this->RenderHalfSphere2(wtm);
       break;
     case PP_BLIND:
       this->RenderBlind(wtm);
       break;
-    case 72:
+    case PP_POISON:
       this->RenderGrid(wtm);
       break;
-    case 172: {
+    case PP_COLORED_FLASH: {
       int rpCnt = 0;
       EffectPrimitiveSlot& slot = this->state.slots[0];
       if (slot.life == 1 && slot.alphaB > 0) {
@@ -690,13 +698,13 @@ void CEffectPrim::Render(int argument) {
     case PP_LINELINK:
       this->RenderTube(wtm);
       break;
-    case 69:
+    case PP_TRIPLEATTACK:
       this->RenderPentaRing(wtm);
       break;
     case PP_FOREST:
       this->RenderPentagon(wtm);
       break;
-    case 129: {
+    case PP_BOBBING: {
       vector3d prevB{};
       vector3d curB{};
       vector3d curT{};
@@ -729,16 +737,16 @@ void CEffectPrim::Render(int argument) {
       }
       break;
     }
-    case 79:
+    case PP_WATERFALL:
       this->RenderScrollColumn(wtm);
       break;
-    case 142:
+    case PP_WATERFALL_PANELS:
       this->RenderStandingPanels(wtm);
       break;
     case PP_RAINBOW:
       this->RenderRainbow(wtm);
       break;
-    case 81:
+    case PP_LIGHTSPHERE:
       this->RenderBeam(wtm);
       break;
     case PP_BOTTOM2:
@@ -814,7 +822,7 @@ void CEffectPrim::Render(int argument) {
       g_renderer->SubmitTriangle(this->state.triangles[0], 5);
       break;
     }
-    case 171:
+    case PP_GLOW_DISC:
       this->RenderGlowDisc(wtm);
       break;
   }
@@ -900,7 +908,7 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiRect(
     }
   } else if (extra == 3) {
     alignas(16) RenderVertex vertex = TransformVert(wtm, this->render.position);
-    const float width = std::fabs(this->state.triangles[*rpCnt].vertices[0].x - this->state.triangles[*rpCnt].vertices[1].x) * 0.5f;
+    const float width = std::fabs(this->state.triangles[*rpCnt].vertices[0].x - this->state.triangles[*rpCnt].vertices[1].x) * g_depthAverageHalf;
     this->state.triangles[*rpCnt].vertices[0].x = vertex.x + width;
     this->state.triangles[*rpCnt].vertices[1].x = vertex.x - width;
     this->state.triangles[*rpCnt].vertices[2].x = vertex.x - width;
@@ -916,7 +924,7 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiRect(
   }
 
   if (this->state.triangles[*rpCnt].Visible()) {
-    g_renderer->SubmitTriangle(this->state.triangles[*rpCnt], this->state.renderFlag);
+    g_renderer->SubmitTriangle(this->state.triangles[*rpCnt], static_cast<std::uint16_t>(this->state.renderFlag));
     ++*rpCnt;
   }
 
@@ -969,7 +977,7 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiRect(
     }
   } else if (extra == 3) {
     alignas(16) RenderVertex vertex = TransformVert(wtm, this->render.position);
-    const float width = std::fabs(this->state.triangles[*rpCnt].vertices[0].x - this->state.triangles[*rpCnt].vertices[1].x) * 0.5f;
+    const float width = std::fabs(this->state.triangles[*rpCnt].vertices[0].x - this->state.triangles[*rpCnt].vertices[1].x) * g_depthAverageHalf;
     this->state.triangles[*rpCnt].vertices[0].x = vertex.x + width;
     this->state.triangles[*rpCnt].vertices[1].x = vertex.x - width;
     this->state.triangles[*rpCnt].vertices[2].x = vertex.x + width;
@@ -985,7 +993,7 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiRect(
   }
 
   if (this->state.triangles[*rpCnt].Visible()) {
-    g_renderer->SubmitTriangle(this->state.triangles[*rpCnt], this->state.renderFlag);
+    g_renderer->SubmitTriangle(this->state.triangles[*rpCnt], static_cast<std::uint16_t>(this->state.renderFlag));
     ++*rpCnt;
   }
 }
@@ -1003,229 +1011,230 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiRect(
   unsigned char red = 255;
   unsigned char green = 255;
   unsigned char blue = 255;
+  int alpha = alphaB;
   float textureV = g_projectionDepthNumerator;
 
   switch (static_cast<int>(this->state.size)) {
-  case 0:
+  case TEI_RECT_WHITE_ALPHA_BLEND:
     blend = 6;
     break;
-  case 1:
+  case TEI_RECT_PALE_RED:
     red = 255;
     green = 175;
     blue = 175;
     break;
-  case 2:
+  case TEI_RECT_PALE_BLUE_ALPHA_BLEND:
     red = 195;
     green = 195;
     blue = 255;
     blend = 6;
     break;
-  case 3:
-    alphaB = 80;
+  case TEI_RECT_FAINT_WHITE_ALPHA_BLEND:
+    alpha = 80;
     blend = 6;
     break;
-  case 4:
+  case TEI_RECT_SOFT_BLUE:
     red = 100;
     green = 100;
     blue = 255;
     break;
-  case 6:
+  case TEI_RECT_SOFT_RED:
     red = 255;
     green = 100;
     blue = 100;
     break;
-  case 7:
+  case TEI_RECT_SOFT_GREEN:
     red = 100;
     green = 255;
     blue = 100;
     break;
-  case 8:
+  case TEI_RECT_PALE_YELLOW:
     red = 255;
     green = 255;
     blue = 170;
     break;
-  case 9:
+  case TEI_RECT_MUTED_GREEN:
     red = 140;
     green = 210;
     blue = 140;
     break;
-  case 10:
+  case TEI_RECT_ROSE_PINK:
     red = 255;
     green = 89;
     blue = 182;
     break;
-  case 11:
+  case TEI_RECT_LAVENDER_BLUE:
     red = 170;
     green = 170;
     blue = 255;
     break;
-  case 12:
+  case TEI_RECT_DARK_GRAY_ALPHA_BLEND:
     red = 50;
     green = 50;
     blue = 50;
     blend = 6;
     break;
-  case 13:
+  case TEI_RECT_MAGENTA_ALPHA_BLEND:
     red = 255;
     green = 50;
     blue = 255;
     blend = 6;
     break;
-  case 14:
+  case TEI_RECT_BLUE_ALPHA_BLEND:
     red = 120;
     green = 120;
     blue = 255;
     blend = 6;
     break;
-  case 15:
+  case TEI_RECT_BRIGHT_GREEN:
     red = 10;
     green = 255;
     blue = 10;
     break;
-  case 16:
+  case TEI_RECT_LIME_GREEN:
     red = 20;
     green = 255;
     blue = 20;
     break;
-  case 17:
+  case TEI_RECT_BLUE:
     red = 0;
     green = 0;
     blue = 255;
     break;
-  case 18:
+  case TEI_RECT_RED:
     red = 255;
     green = 0;
     blue = 0;
     break;
-  case 19:
+  case TEI_RECT_GREEN:
     red = 0;
     green = 255;
     blue = 0;
     break;
-  case 20:
+  case TEI_RECT_YELLOW:
     red = 255;
     green = 255;
     blue = 0;
     break;
-  case 21:
+  case TEI_RECT_MAGENTA:
     red = 255;
     green = 0;
     blue = 255;
     break;
-  case 22:
+  case TEI_RECT_CYAN:
     red = 0;
     green = 255;
     blue = 255;
     break;
-  case 23:
+  case TEI_RECT_STEEL_BLUE_ALPHA_BLEND:
     red = 41;
     green = 94;
     blue = 188;
     blend = 6;
     break;
-  case 24:
+  case TEI_RECT_DARK_BLUE:
     red = 10;
     green = 66;
     blue = 114;
     break;
-  case 25:
+  case TEI_RECT_CERULEAN:
     red = 35;
     green = 146;
     blue = 185;
     break;
-  case 26:
+  case TEI_RECT_LIGHT_BLUE:
     red = 164;
     green = 205;
     blue = 254;
     break;
-  case 27:
+  case TEI_RECT_SKY_BLUE:
     red = 84;
     green = 169;
     blue = 205;
     break;
-  case 28:
+  case TEI_RECT_BLUE_VIOLET:
     red = 108;
     green = 26;
     blue = 255;
     break;
-  case 29:
+  case TEI_RECT_YELLOW_GREEN:
     red = 177;
     green = 255;
     blue = 58;
     break;
-  case 30:
+  case TEI_RECT_DEEP_VIOLET:
     red = 85;
     green = 30;
     blue = 185;
     break;
-  case 31:
+  case TEI_RECT_PEACH:
     red = 244;
     green = 187;
     blue = 124;
     break;
-  case 32:
+  case TEI_RECT_BLACK_ALPHA_BLEND:
     red = green = blue = 0;
     blend = 6;
     break;
-  case 40:
+  case TEI_RECT_VIVID_BLUE:
     red = 70;
     green = 70;
     blue = 255;
     break;
-  case 41:
+  case TEI_RECT_DEEP_BLUE:
     red = 30;
     green = 30;
     blue = 255;
     break;
-  case 42:
+  case TEI_RECT_CHARCOAL_ALPHA_BLEND:
     red = 43;
     green = 40;
     blue = 46;
     blend = 6;
     break;
-  case 43:
+  case TEI_RECT_SEA_GREEN_ALPHA_BLEND:
     red = 125;
     green = 182;
     blue = 160;
     blend = 6;
     break;
-  case 44:
+  case TEI_RECT_BRICK_RED_ALPHA_BLEND:
     red = 180;
     green = 55;
     blue = 30;
     blend = 6;
     break;
-  case 45:
+  case TEI_RECT_AZURE:
     red = 65;
     green = 141;
     blue = 231;
     break;
-  case 46:
+  case TEI_RECT_RUST_RED:
     red = 164;
     green = 47;
     blue = 29;
     break;
-  case 47:
+  case TEI_RECT_DARK_GOLD:
     red = 172;
     green = 154;
     blue = 56;
     break;
-  case 48:
+  case TEI_RECT_MAROON:
     red = 80;
     green = 20;
     blue = 20;
     break;
-  case 49:
+  case TEI_RECT_COPPER:
     red = 200;
     green = 130;
     blue = 84;
     break;
-  case 50:
+  case TEI_RECT_AMBER:
     red = 255;
     green = 198;
     blue = 91;
     break;
-  case 100:
+  case TEI_RECT_ICE_WHITE_CROPPED:
     red = 250;
     green = 250;
     blue = 255;
@@ -1237,14 +1246,14 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiRect(
   }
 
   const RagEffectState& master = this->state.master->state;
-  const int destBlend = master.colorChannels[3] != -1 ? master.colorChannels[3] : blend;
   const unsigned char finalRed = master.colorChannels[0] != -1 ? static_cast<unsigned char>(master.colorChannels[0]) : red;
   const unsigned char finalGreen = master.colorChannels[1] != -1 ? static_cast<unsigned char>(master.colorChannels[1]) : green;
   const unsigned char finalBlue = master.colorChannels[2] != -1 ? static_cast<unsigned char>(master.colorChannels[2]) : blue;
-  const std::uint32_t color = (((((static_cast<std::uint32_t>(alphaB) << 8) + finalRed) << 8) + finalGreen) << 8) + finalBlue;
+  const int destBlend = master.colorChannels[3] == -1 ? blend : master.colorChannels[3];
+  const std::uint32_t color = (((((static_cast<std::uint32_t>(alpha) << 8) + finalRed) << 8) + finalGreen) << 8) + finalBlue;
 
-  float left;
   float right;
+  float left;
   if (texPart >= 100) {
     if (texPart == 100) {
       left = 0.35f;
@@ -1270,58 +1279,69 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiRect(
   vec3 += position;
   vec4 += position;
 
-  alignas(16) RenderVertex vertex;
   this->state.triangles[*rpCnt].sourceBlend = 5;
   this->state.triangles[*rpCnt].destinationBlend = destBlend;
-  vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
-  g_renderer->Project(&vec1.x, wtm.values, vertex);
-  this->state.triangles[*rpCnt].vertices[0] = vertex;
+  {
+    alignas(16) RenderVertex vertex{0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
+    g_renderer->Project(&vec1.x, wtm.values, vertex);
+    this->state.triangles[*rpCnt].vertices[0] = vertex;
+  }
   this->state.triangles[*rpCnt].vertices[0].diffuse = color;
   this->state.triangles[*rpCnt].vertices[0].u = left;
   this->state.triangles[*rpCnt].vertices[0].v = textureV;
-  vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
-  g_renderer->Project(&vec2.x, wtm.values, vertex);
-  this->state.triangles[*rpCnt].vertices[1] = vertex;
+  {
+    alignas(16) RenderVertex vertex{0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
+    g_renderer->Project(&vec2.x, wtm.values, vertex);
+    this->state.triangles[*rpCnt].vertices[1] = vertex;
+  }
   this->state.triangles[*rpCnt].vertices[1].diffuse = color;
   this->state.triangles[*rpCnt].vertices[1].u = right;
   this->state.triangles[*rpCnt].vertices[1].v = textureV;
-  vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
-  g_renderer->Project(&vec3.x, wtm.values, vertex);
-  this->state.triangles[*rpCnt].vertices[2] = vertex;
+  {
+    alignas(16) RenderVertex vertex{0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
+    g_renderer->Project(&vec3.x, wtm.values, vertex);
+    this->state.triangles[*rpCnt].vertices[2] = vertex;
+  }
   this->state.triangles[*rpCnt].vertices[2].diffuse = color;
   this->state.triangles[*rpCnt].vertices[2].u = right;
   this->state.triangles[*rpCnt].vertices[2].v = 0.0f;
   this->state.triangles[*rpCnt].texture = this->state.textures[pw];
 
   if (this->state.triangles[*rpCnt].Visible()) {
-    g_renderer->SubmitTriangle(this->state.triangles[*rpCnt], static_cast<std::uint16_t>(this->state.renderFlag));
+    g_renderer->SubmitTriangle(this->state.triangles[*rpCnt], this->state.renderFlag);
     ++*rpCnt;
   }
 
   this->state.triangles[*rpCnt].sourceBlend = 5;
   this->state.triangles[*rpCnt].destinationBlend = destBlend;
-  vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
-  g_renderer->Project(&vec4.x, wtm.values, vertex);
-  this->state.triangles[*rpCnt].vertices[0] = vertex;
+  {
+    alignas(16) RenderVertex vertex{0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
+    g_renderer->Project(&vec4.x, wtm.values, vertex);
+    this->state.triangles[*rpCnt].vertices[0] = vertex;
+  }
   this->state.triangles[*rpCnt].vertices[0].diffuse = color;
   this->state.triangles[*rpCnt].vertices[0].u = left;
   this->state.triangles[*rpCnt].vertices[0].v = 0.0f;
-  vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
-  g_renderer->Project(&vec3.x, wtm.values, vertex);
-  this->state.triangles[*rpCnt].vertices[1] = vertex;
+  {
+    alignas(16) RenderVertex vertex{0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
+    g_renderer->Project(&vec3.x, wtm.values, vertex);
+    this->state.triangles[*rpCnt].vertices[1] = vertex;
+  }
   this->state.triangles[*rpCnt].vertices[1].diffuse = color;
   this->state.triangles[*rpCnt].vertices[1].u = right;
   this->state.triangles[*rpCnt].vertices[1].v = 0.0f;
-  vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
-  g_renderer->Project(&vec1.x, wtm.values, vertex);
-  this->state.triangles[*rpCnt].vertices[2] = vertex;
+  {
+    alignas(16) RenderVertex vertex{0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
+    g_renderer->Project(&vec1.x, wtm.values, vertex);
+    this->state.triangles[*rpCnt].vertices[2] = vertex;
+  }
   this->state.triangles[*rpCnt].vertices[2].diffuse = color;
   this->state.triangles[*rpCnt].vertices[2].u = left;
   this->state.triangles[*rpCnt].vertices[2].v = textureV;
   this->state.triangles[*rpCnt].texture = this->state.textures[pw];
 
   if (this->state.triangles[*rpCnt].Visible()) {
-    g_renderer->SubmitTriangle(this->state.triangles[*rpCnt], static_cast<std::uint16_t>(this->state.renderFlag));
+    g_renderer->SubmitTriangle(this->state.triangles[*rpCnt], this->state.renderFlag);
     ++*rpCnt;
   }
 }
@@ -1357,10 +1377,9 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiRect(
   vec3 += position;
   vec4 += position;
 
-  alignas(16) RenderVertex vertex;
+  alignas(16) RenderVertex vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
   this->state.triangles[*rpCnt].sourceBlend = 5;
   this->state.triangles[*rpCnt].destinationBlend = destBlend;
-  vertex = {0.0f, 0.0f, 0.0f, 0.0f, 0, 0xFF000000, 0.0f, 0.0f};
   g_renderer->Project(&vec1.x, wtm.values, vertex);
   this->state.triangles[*rpCnt].vertices[0] = vertex;
   this->state.triangles[*rpCnt].vertices[0].diffuse = color;
@@ -1441,7 +1460,7 @@ void CEffectPrim::RenderPentaRing(matrix& wtm) {
         if (pass == 0) {
           radius = slot.maxHeight;
         } else if (pass == 1) {
-          if (slot.height[4] == 3.0f) {
+          if (slot.height[4] == g_masterReachDistance) {
             radius = slot.maxHeight + slot.maxHeight;
           } else {
             radius = slot.maxHeight + 0.25f;
@@ -1516,8 +1535,8 @@ void CEffectPrim::RenderScrollColumn(matrix& wtm) {
     int cycle;
     float scroll;
     if (frames == 0) {
-      cycle = 0;
       scroll = 40.0f;
+      cycle = 0;
       frames = 1;
     } else {
       cycle = this->state.slots[ec].process % (frames * 3);
@@ -1673,11 +1692,11 @@ static __forceinline void RenderFacingQuad(
   const int doubled = alphaValue * 2;
   const int alpha = doubled >= 0 ? doubled : 0;
 
-  if (slot.flag1[5] == 7) {
+  if (slot.flag1[5] == FACING_QUAD_PINK_RED) {
     prim.RenderTeiRect(rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 70, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-  } else if (slot.flag1[5] == 8) {
+  } else if (slot.flag1[5] == FACING_QUAD_YELLOW) {
     prim.RenderTeiRect(rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 10, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-  } else if (slot.flag1[5] == 10) {
+  } else if (slot.flag1[5] == FACING_QUAD_WHITE) {
     prim.RenderTeiRect(rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
   } else {
     prim.RenderTeiRect(rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
@@ -1861,11 +1880,12 @@ void CEffectPrim::RenderHermode(matrix& wtm) {
     int angle = slot.rotStart;
     float cs = g_cosTable[angle];
     float sn = g_sinTable[angle];
+    const float heightOffset = sn * 2.0f;
     const double radius = slot.distance * 0.8 + rx;
 
     slot.vecBPre.x = static_cast<float>(cs * radius);
     slot.vecBPre.z = static_cast<float>(sn * radius);
-    slot.vecBPre.y = sn * 2.0f + slot.height[0];
+    slot.vecBPre.y = slot.height[0] + heightOffset;
     angle += 90;
     if (angle >= 360) {
       angle -= 360;
@@ -1874,7 +1894,7 @@ void CEffectPrim::RenderHermode(matrix& wtm) {
     sn = g_sinTable[angle];
     slot.vecBNow.x = static_cast<float>(cs * radius);
     slot.vecBNow.z = static_cast<float>(sn * radius);
-    slot.vecBNow.y = slot.vecBPre.y;
+    slot.vecBNow.y = slot.height[0] + heightOffset;
     angle += 90;
     if (angle >= 360) {
       angle -= 360;
@@ -1883,7 +1903,7 @@ void CEffectPrim::RenderHermode(matrix& wtm) {
     sn = g_sinTable[angle];
     slot.vecTNow.x = static_cast<float>(cs * radius);
     slot.vecTNow.z = static_cast<float>(sn * radius);
-    slot.vecTNow.y = slot.vecBPre.y;
+    slot.vecTNow.y = slot.height[0] + heightOffset;
     angle += 90;
     if (angle >= 360) {
       angle -= 360;
@@ -1892,7 +1912,7 @@ void CEffectPrim::RenderHermode(matrix& wtm) {
     sn = g_sinTable[angle];
     slot.vecTPre.x = static_cast<float>(cs * radius);
     slot.vecTPre.z = static_cast<float>(sn * radius);
-    slot.vecTPre.y = slot.vecBPre.y;
+    slot.vecTPre.y = slot.height[0] + heightOffset;
 
     vec1 = slot.vecBPre;
     vec1.y -= slot.distance;
@@ -2104,15 +2124,12 @@ void CEffectPrim::RenderHitLine(matrix& wtm) {
       for (int i = 0; i < this->state.slots[ec].flag1[j + 1]; ++i) {
         radius *= 0.7f;
       }
-      vecB.y *= radius;
 
+      vecB.y *= radius;
       vecB.x = speed * g_cosTable[this->state.slots[ec].riseAngle];
       vecB.z = speed * g_sinTable[this->state.slots[ec].riseAngle];
 
-      std::int16_t angle;
-      {
-        const float y = vecA.z - vecB.z;
-        const float x = vecA.x - vecB.x;
+      const auto bearing = [](float x, float y) -> std::int16_t {
         const float length = SquareRoot(x * x + y * y);
         const float normalY = y / length;
         const float normalX = x / length;
@@ -2120,27 +2137,21 @@ void CEffectPrim::RenderHitLine(matrix& wtm) {
 
         for (; index <= 180; ++index) {
           if (normalX >= g_cosTable[index]) {
-            break;
+            return normalY >= 0.0f ? index : static_cast<std::int16_t>(360 - index);
           }
         }
 
-        if (index <= 180) {
-          if (normalY >= 0.0f) {
-            angle = index;
-          } else {
-            angle = 360 - index;
-          }
-        } else {
-          angle = 180;
-        }
-      }
+        return 180;
+      };
+      std::int16_t angle = bearing(vecA.x - vecB.x, vecA.z - vecB.z);
       vecA += this->state.slots[ec].vecBNow;
       vecB += this->state.slots[ec].vecBNow;
       angle = static_cast<std::int16_t>((angle + 90) % 360);
 
       for (int i = 0; i <= 3; ++i) {
-        const float tx = this->state.slots[ec].maxHeight * g_cosTable[i * 120];
-        const float ry = this->state.slots[ec].maxHeight * g_sinTable[i * 120];
+        radius = this->state.slots[ec].maxHeight;
+        const float ry = radius * g_sinTable[i * 120];
+        const float tx = radius * g_cosTable[i * 120];
         const float rx = tx * g_cosTable[angle];
         const float rz = tx * g_sinTable[angle];
         vec2.Set(vecA.x + rx, vecA.y + ry, vecA.z + rz);
@@ -2236,7 +2247,7 @@ __declspec(safebuffers) void CEffectPrim::RenderRipple(matrix& wtm) {
     for (int ring = 10; ring >= 1; --ring) {
       const char kind = this->state.slots[ec].flag1[4];
       int spread = 10 - ring;
-      if (kind != 2) {
+      if (kind != RIPPLE_TIGHT_RAISED_LAYERS) {
         spread *= 3;
       }
 
@@ -2252,7 +2263,7 @@ __declspec(safebuffers) void CEffectPrim::RenderRipple(matrix& wtm) {
       SetVector(vec4, this->state.slots[ec].height[0] + this->state.slots[ec].vecTPre.x, 0.0f, this->state.slots[ec].vecTPre.z);
       this->Tei_TowardScreen(vec1, vec2, vec3, vec4, this->state.slots[0].alphaT, this->state.slots[1].alphaT);
 
-      const float drop = kind == 2 ? 40.0f : 30.0f;
+      const float drop = kind == RIPPLE_TIGHT_RAISED_LAYERS ? 40.0f : 30.0f;
       vec1.y -= drop;
       vec2.y -= drop;
       vec3.y -= drop;
@@ -2391,46 +2402,44 @@ void CEffectPrim::RenderRing(matrix& wtm) {
 // FUNCTION: fn_19888
 void CEffectPrim::RenderPentagon(matrix& wtm) {
   vector3d vec1 = {0.0f, 0.0f, 0.0f};
-  vector3d vec4 = {0.0f, 0.0f, 0.0f};
   vector3d vec2 = {0.0f, 0.0f, 0.0f};
+  vector3d vec4 = {0.0f, 0.0f, 0.0f};
   vector3d vec3 = {0.0f, 0.0f, 0.0f};
   int rpCnt = 0;
 
   for (int ec = 0; ec < 4; ++ec) {
-    const EffectPrimitiveSlot& slot = this->state.slots[ec];
-
-    if (slot.life != 1 || slot.alphaB <= 0) {
+    if (this->state.slots[ec].life != 1 || this->state.slots[ec].alphaB <= 0) {
       continue;
     }
 
-    const float topY = slot.vecTPre.y;
-    const float topX = slot.vecTPre.x;
-    const float topZ = slot.vecTPre.z;
-    const float radius = slot.maxHeight;
+    const float topY = this->state.slots[ec].vecTPre.y;
+    const float topX = this->state.slots[ec].vecTPre.x;
+    const float topZ = this->state.slots[ec].vecTPre.z;
+    const float radius = this->state.slots[ec].maxHeight;
 
     for (int point = 0; point <= 5; ++point) {
-      vec2 = slot.vecTNow;
+      vec2 = this->state.slots[ec].vecTNow;
       vec3.x = topX;
       vec3.y = topY;
       vec3.z = topZ;
 
-      short angle = static_cast<short>(slot.rotStart + point * 72);
+      short angle = static_cast<short>(this->state.slots[ec].rotStart + point * 72);
       if (angle >= 360) {
         angle -= 360;
       }
 
       const float dx = radius * g_cosTable[angle];
       const float dz = radius * g_sinTable[angle];
-      vec2.x += dx;
       vec2.z += dz;
+      vec2.x += dx;
       vec3.x += dx;
       vec3.z += dz;
 
       if (point != 0) {
-        if (slot.flag1[0] == 13) {
-          this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        if (this->state.slots[ec].flag1[0] == 13) {
+          this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         } else {
-          this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 230, 255, 230, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+          this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 230, 255, 230, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         }
       }
 
@@ -2519,8 +2528,8 @@ void CEffectPrim::RenderBeam(matrix& wtm) {
 void CEffectPrim::RenderCone(matrix& wtm) {
   vector3d vec1 = {0.0f, 0.0f, 0.0f};
   vector3d vec4 = {0.0f, 0.0f, 0.0f};
-  vector3d vec3 = {0.0f, 0.0f, 0.0f};
   vector3d vec2 = {0.0f, 0.0f, 0.0f};
+  vector3d vec3 = {0.0f, 0.0f, 0.0f};
   int rpCnt = 0;
 
   for (int ec = 0; ec < 4; ++ec) {
@@ -2547,16 +2556,17 @@ void CEffectPrim::RenderCone(matrix& wtm) {
       const float sn2 = g_sinTable[this->state.slots[ec].rotStart];
       const float scale = this->state.slots[ec].height[0];
 
-      float dist = this->state.slots[ec].distance;
+      const float baseDist = this->state.slots[ec].distance;
+      float dist = baseDist;
       vec2.y = cs1 * dist;
       dist = sn1 * dist;
       vec2.x = cs2 * dist;
       vec2.z = sn2 * dist;
       vec2.y -= this->state.slots[ec].maxHeight;
+      dist = scale * baseDist * 0.1f + baseDist;
       vec2.x += this->state.slots[ec].vecTNow.x;
       vec2.z += this->state.slots[ec].vecTNow.z;
 
-      dist = scale * this->state.slots[ec].distance * 0.1f + this->state.slots[ec].distance;
       vec3.y = cs1 * dist;
       dist = sn1 * dist;
       vec3.x = cs2 * dist;
@@ -2573,8 +2583,8 @@ void CEffectPrim::RenderCone(matrix& wtm) {
         texPart = 20;
       }
 
-      vec1 = vec2;
       vec4 = vec3;
+      vec1 = vec2;
     }
   }
 }
@@ -2633,11 +2643,15 @@ void CEffectPrim::RenderFloorRect(matrix& wtm) {
     const float back = this->state.slots[ec].maxHeight;
     const float width = this->state.slots[ec].height[0];
 
-    int angle = rot < 90 ? rot + 270 : rot - 90;
+    int angle = rot + (rot >= 90 ? -90 : 270);
     const float widthX = width * g_cosTable[angle];
     const float widthZ = width * g_sinTable[angle];
     int& backAngle = angle;
-    backAngle = rot < 90 ? rot + 270 : rot - 90;
+    if (rot < 90) {
+      backAngle = rot + 270;
+    } else {
+      backAngle = rot - 90;
+    }
     const float baseX = back * g_cosTable[angle] + widthX;
     const float baseZ = back * g_sinTable[angle] + widthZ;
 
@@ -2680,8 +2694,8 @@ void CEffectPrim::RenderFloorRect(matrix& wtm) {
 // OFFSET: 0x00BE0B40
 // FUNCTION: fn_19913
 void CEffectPrim::RenderRotatedRing(matrix& wtm) {
-  ZeroVector3d corners[4];
   int rpCnt = 0;
+  ZeroVector3d corners[4];
 
   for (int ec = 0; ec < 4; ++ec) {
     const EffectPrimitiveSlot& slot = this->state.slots[ec];
@@ -2694,12 +2708,12 @@ void CEffectPrim::RenderRotatedRing(matrix& wtm) {
     const float dist = slot.distance;
     const float sn = g_sinTable[slot.rotStart];
     const vector3d& center = slot.vecBNow;
-    int angle = slot.riseAngle;
+    int angle = slot.riseAngle + (slot.riseAngle < 270 ? 90 : -270);
 
     for (int index = 0; index < 4; ++index) {
-      angle += angle + 90 < 360 ? 90 : -270;
       const float radial = dist * g_cosTable[angle];
       corners[index].Set(cs * radial + center.x, dist * g_sinTable[angle] + center.y, radial * sn + center.z);
+      angle += angle + 90 < 360 ? 90 : -270;
     }
 
     this->RenderTeiRect(&rpCnt, slot.alphaB, corners[0], corners[1], corners[2], corners[3], wtm, 0, 0, 1, 80, 255, 80, 0.0f, 1.0f, 0.0f, 1.0f, 0);
@@ -2788,36 +2802,44 @@ void CEffectPrim::RenderFloorSquare2(matrix& wtm) {
 // OFFSET: 0x00BD1CB0
 // FUNCTION: fn_19873
 void CEffectPrim::RenderColorPlane(matrix& wtm) {
-  ZeroVector3d vec4;
   ZeroVector3d vec1;
   ZeroVector3d vec2;
   ZeroVector3d vec3;
+  ZeroVector3d vec4;
   int rpCnt = 0;
 
   for (int ec = 0; ec < 4; ++ec) {
-    const EffectPrimitiveSlot& slot = this->state.slots[ec];
-
-    if (slot.life != 1 || slot.alphaB <= 0) {
+    if (this->state.slots[ec].life != 1 || this->state.slots[ec].alphaB <= 0) {
       continue;
     }
 
-    const float height = -slot.maxHeight;
-    vec1.Set(slot.vecBNow.x, 0.0f, slot.vecBNow.z);
-    vec2.Set(slot.vecBPre.x, 0.0f, slot.vecBPre.z);
-    vec3.Set(slot.vecBPre.x, height, slot.vecBPre.z);
-    vec4.Set(slot.vecBNow.x, height, slot.vecBNow.z);
-    const float kind = slot.height[0];
+    vec1.x = this->state.slots[ec].vecBNow.x;
+    vec1.z = this->state.slots[ec].vecBNow.z;
+    vec1.y = -this->state.slots[ec].maxHeight;
 
-    if (kind == 1.0f) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 155, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 2.0f) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 155, 255, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 3.0f) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 4.0f) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 150, 150, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    vec2.x = this->state.slots[ec].vecBNow.x;
+    vec2.z = this->state.slots[ec].vecBNow.z;
+    vec2.y = 0.0f;
+
+    vec3.x = this->state.slots[ec].vecBPre.x;
+    vec3.z = this->state.slots[ec].vecBPre.z;
+    vec3.y = 0.0f;
+
+    vec4.x = this->state.slots[ec].vecBPre.x;
+    vec4.z = this->state.slots[ec].vecBPre.z;
+    vec4.y = -this->state.slots[ec].maxHeight;
+    const float kind = this->state.slots[ec].height[0];
+
+    if (kind == static_cast<float>(COLOR_PLANE_PALE_RED_ALPHA_BLEND)) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec3, vec4, vec1, wtm, 1, 0, 0, 255, 155, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (kind == static_cast<float>(COLOR_PLANE_PALE_GREEN_ALPHA_BLEND)) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec3, vec4, vec1, wtm, 1, 0, 0, 155, 255, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (kind == static_cast<float>(COLOR_PLANE_YELLOW)) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec3, vec4, vec1, wtm, 0, 0, 0, 255, 255, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (kind == static_cast<float>(COLOR_PLANE_PALE_RED_ADDITIVE)) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec3, vec4, vec1, wtm, 0, 0, 0, 255, 150, 150, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     } else {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec3, vec4, vec1, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
   }
 }
@@ -2837,11 +2859,11 @@ void CEffectPrim::RenderRotatedPlate(matrix& wtm) {
       continue;
     }
 
+    const int tilt = this->state.slots[ec].fullDisplayAngle;
     const float shift = static_cast<float>(this->state.slots[ec].flag1[1]) * this->state.slots[ec].height[1];
     const float outer = shift + this->state.slots[ec].distance;
     const float inner = this->state.slots[ec].distance - shift;
     const float height = this->state.slots[ec].height[1];
-    const int tilt = this->state.slots[ec].fullDisplayAngle;
     const int turn = this->state.slots[ec].riseAngle;
 
     float across;
@@ -2989,7 +3011,7 @@ void CEffectPrim::RenderColorPanel(matrix& wtm) {
 
     const float mode = this->state.slots[ec].height[5];
     const float level = this->state.slots[ec].height[3];
-    if (mode == 2.0f) {
+    if (mode == static_cast<float>(COLOR_PANEL_FOREGROUND_GREEN)) {
       if (level == 0.0f) {
         red = 105;
         blue = 105;
@@ -3010,7 +3032,7 @@ void CEffectPrim::RenderColorPanel(matrix& wtm) {
       if (size > 0.0f) {
         this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 1);
       }
-    } else if (mode == 3.0f) {
+    } else if (mode == static_cast<float>(COLOR_PANEL_FOREGROUND_BLUE)) {
       if (level == 0.0f) {
         red = 105;
         green = 105;
@@ -3031,7 +3053,7 @@ void CEffectPrim::RenderColorPanel(matrix& wtm) {
       if (size > 0.0f) {
         this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 1);
       }
-    } else if (mode == 4.0f) {
+    } else if (mode == static_cast<float>(COLOR_PANEL_FOREGROUND_YELLOW)) {
       if (level == 0.0f) {
         blue = 105;
         red = 255;
@@ -3052,7 +3074,7 @@ void CEffectPrim::RenderColorPanel(matrix& wtm) {
       if (size > 0.0f) {
         this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 1);
       }
-    } else if (mode == 5.0f) {
+    } else if (mode == static_cast<float>(COLOR_PANEL_FOREGROUND_RED)) {
       if (level == 0.0f) {
         green = 105;
         blue = 105;
@@ -3073,7 +3095,7 @@ void CEffectPrim::RenderColorPanel(matrix& wtm) {
       if (size > 0.0f) {
         this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 1);
       }
-    } else if (mode == 6.0f) {
+    } else if (mode == static_cast<float>(COLOR_PANEL_FOREGROUND_MAGENTA)) {
       if (level == 0.0f) {
         green = 105;
         blue = 255;
@@ -3094,7 +3116,7 @@ void CEffectPrim::RenderColorPanel(matrix& wtm) {
       if (size > 0.0f) {
         this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 1);
       }
-    } else if (mode == 7.0f) {
+    } else if (mode == static_cast<float>(COLOR_PANEL_FOREGROUND_CYAN)) {
       if (level == 0.0f) {
         red = 105;
         blue = 255;
@@ -3115,7 +3137,7 @@ void CEffectPrim::RenderColorPanel(matrix& wtm) {
       if (size > 0.0f) {
         this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 1);
       }
-    } else if (mode == 8.0f) {
+    } else if (mode == static_cast<float>(COLOR_PANEL_FOREGROUND_GRAYSCALE)) {
       if (level == 0.0f) {
         red = 105;
         green = 105;
@@ -3171,8 +3193,8 @@ void CEffectPrim::RenderGlowDisc(matrix& wtm) {
   }
 
   int rpCnt = 0;
-  float rx = (static_cast<float>(slot.alphaB) / 255.0f * 0.2f + 1.0f) * slot.distance
-    + slot.distance * g_sinTable[static_cast<int>(slot.height[8])] * 0.05f;
+  float rx = (static_cast<float>(slot.alphaB) / g_unshadedColorScale * g_fireflyWideDrift + g_projectionDepthNumerator) * slot.distance
+    + slot.distance * g_sinTable[static_cast<int>(slot.height[8])] * g_fireflyNormalDrift;
   ZeroVector3d vec1;
   ZeroVector3d vec2;
   ZeroVector3d vec3;
@@ -3192,7 +3214,7 @@ void CEffectPrim::RenderGlowDisc(matrix& wtm) {
   glowTm.AppendTranslate(offset);
   this->RenderTeiRect(&rpCnt, slot.alphaB, p1, p2, p3, p4, glowTm, 0, 0, 0, 180, 180, 180, 0.0f, 1.0f, 0.0f, 1.0f, 0);
 
-  rx = slot.distance * g_sinTable[static_cast<int>(slot.height[8])] * 0.05f + slot.distance;
+  rx = slot.distance * g_sinTable[static_cast<int>(slot.height[8])] * g_fireflyNormalDrift + slot.distance;
   vec1.Set(g_cosTable[45] * rx, 0.0f, g_sinTable[45] * rx);
   vec2.Set(g_cosTable[135] * rx, 0.0f, g_sinTable[135] * rx);
   vec3.Set(g_cosTable[225] * rx, 0.0f, g_sinTable[225] * rx);
@@ -3232,17 +3254,17 @@ __declspec(safebuffers) void CEffectPrim::RenderSpiralBlades(matrix& wtm) {
       vec1.z = rx * g_sinTable[angle];
       vec1.y = 0.0f;
 
-      if (shape == 0.0f) {
+      if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
         angle -= 90;
         if (angle < 0) {
           angle += 360;
         }
-      } else if (shape == 1.0f) {
+      } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
         angle -= 60;
         if (angle < 0) {
           angle += 360;
         }
-      } else if (shape == 2.0f) {
+      } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_130_50)) {
         angle -= 130;
         if (angle < 0) {
           angle += 360;
@@ -3252,17 +3274,17 @@ __declspec(safebuffers) void CEffectPrim::RenderSpiralBlades(matrix& wtm) {
       vec2.z = rx * g_sinTable[angle];
       vec2.y = 0.0f;
 
-      if (shape == 0.0f) {
+      if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
         angle -= 90;
         if (angle < 0) {
           angle += 360;
         }
-      } else if (shape == 1.0f) {
+      } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
         angle -= 120;
         if (angle < 0) {
           angle += 360;
         }
-      } else if (shape == 2.0f) {
+      } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_130_50)) {
         angle -= 50;
         if (angle < 0) {
           angle += 360;
@@ -3272,17 +3294,17 @@ __declspec(safebuffers) void CEffectPrim::RenderSpiralBlades(matrix& wtm) {
       vec3.z = rx * g_sinTable[angle];
       vec3.y = 0.0f;
 
-      if (shape == 0.0f) {
+      if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
         angle -= 90;
         if (angle < 0) {
           angle += 360;
         }
-      } else if (shape == 1.0f) {
+      } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
         angle -= 60;
         if (angle < 0) {
           angle += 360;
         }
-      } else if (shape == 2.0f) {
+      } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_130_50)) {
         angle -= 130;
         if (angle < 0) {
           angle += 360;
@@ -3307,11 +3329,11 @@ __declspec(safebuffers) void CEffectPrim::RenderSpiralBlades(matrix& wtm) {
       const vector3d p4 = Sum(base, vec4);
 
       switch (this->state.slots[0].flag1[2]) {
-      case 0:
-      case 3:
+      case SPIRAL_BLADE_UNKNOWN_0:
+      case SPIRAL_BLADE_UNKNOWN_3:
         this->RenderTeiRect(&rpCnt, slot.alphaB, p1, p2, p3, p4, wtm, 1, static_cast<unsigned char>(slot.flag1[0]), 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 4:
+      case SPIRAL_BLADE_TORCH_RED:
         this->RenderTeiRect(
           &rpCnt, slot.alphaB, p2, p1, p4, p3, wtm, 0, static_cast<short>(i + slot.flag1[0]) % static_cast<int>(this->state.totalTexture), 1, 255, 150, 150, 0.0f, 1.0f, 0.0f, 1.0f, 0
         );
@@ -3429,22 +3451,23 @@ void CEffectPrim::RenderFieldPanel(matrix& wtm) {
   int rpCnt = 0;
 
   for (int ec = 0; ec < 4; ++ec) {
+    EffectPrimitiveSlot& slot = this->state.slots[ec];
 
-    if (this->state.slots[ec].life != 1 || this->state.slots[ec].alphaB <= 0) {
+    if (slot.life != 1 || slot.alphaB <= 0) {
       continue;
     }
 
     const bool field = std::string(g_modeMgr.GetGameMode()->mapName) == "ecl_fild01.rsw";
-    if (field && this->state.slots[ec].alphaB > 100) {
-      this->state.slots[ec].alphaB = 100;
+    if (field && slot.alphaB > 100) {
+      slot.alphaB = 100;
     }
 
-    if (this->state.slots[ec].height[8] >= 360.0f || this->state.slots[ec].height[8] < 0.0f) {
-      this->state.slots[ec].height[8] = 0.0f;
+    if (slot.height[8] >= g_fullCircleAngle || slot.height[8] < 0.0f) {
+      slot.height[8] = 0.0f;
     }
 
-    const float rx = this->state.slots[ec].distance * g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * 0.05f + this->state.slots[ec].distance;
-    const int angle1 = this->state.slots[ec].fullDisplayAngle;
+    const float rx = slot.distance * g_sinTable[static_cast<int>(slot.height[8])] * g_fireflyNormalDrift + slot.distance;
+    const int angle1 = slot.fullDisplayAngle;
     const int angle2 = angle1 + (angle1 < 270 ? 90 : -270);
     const int angle3 = angle2 + (angle2 + 90 >= 360 ? -270 : 90);
     const int angle4 = angle3 + (angle3 + 90 >= 360 ? -270 : 90);
@@ -3452,102 +3475,102 @@ void CEffectPrim::RenderFieldPanel(matrix& wtm) {
     vec2 = {rx * g_cosTable[angle2], 0.0f, rx * g_sinTable[angle2]};
     vec3 = {rx * g_cosTable[angle3], 0.0f, rx * g_sinTable[angle3]};
     vec4 = {rx * g_cosTable[angle4], 0.0f, rx * g_sinTable[angle4]};
-    if (this->state.slots[ec].height[9] == 10.0f) {
-      vec1.x += 4.0f;
-      vec2.x += 4.0f;
-      vec3.x += 4.0f;
-      vec4.x += 4.0f;
+    if (slot.height[9] == g_projectionDepthOffset) {
+      vec1.x += g_effectIconRadius;
+      vec2.x += g_effectIconRadius;
+      vec3.x += g_effectIconRadius;
+      vec4.x += g_effectIconRadius;
     }
     this->Tei_TowardScreen(vec1, vec2, vec3, vec4, this->state.slots[0].alphaT, this->state.slots[1].alphaT);
-    vec1 = {this->state.slots[ec].vecBNow.x + vec1.x, this->state.slots[ec].vecBNow.y + vec1.y, this->state.slots[ec].vecBNow.z + vec1.z};
-    vec2 = {this->state.slots[ec].vecBNow.x + vec2.x, this->state.slots[ec].vecBNow.y + vec2.y, this->state.slots[ec].vecBNow.z + vec2.z};
-    vec3 = {this->state.slots[ec].vecBNow.x + vec3.x, this->state.slots[ec].vecBNow.y + vec3.y, this->state.slots[ec].vecBNow.z + vec3.z};
-    vec4 = {this->state.slots[ec].vecBNow.x + vec4.x, this->state.slots[ec].vecBNow.y + vec4.y, this->state.slots[ec].vecBNow.z + vec4.z};
+    vec1 = slot.vecBNow + vec1;
+    vec2 = slot.vecBNow + vec2;
+    vec3 = slot.vecBNow + vec3;
+    vec4 = slot.vecBNow + vec4;
 
-    const unsigned char texture = static_cast<unsigned char>(this->state.slots[ec].flag1[0]);
+    const unsigned char texture = static_cast<unsigned char>(slot.flag1[0]);
     switch (this->state.slots[0].flag1[2]) {
-      case 0:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_WHITE_ALPHA_BLEND:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 1:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, texture, 1, 150, 150, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_PALE_BLUE:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, texture, 1, 150, 150, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 2:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 130, 130, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_REVERSED_BLUE:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 130, 130, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 3:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 200, 200, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_MUTED_YELLOW:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 200, 200, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 4:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_REVERSED_WHITE_ALPHA_BLEND:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 7:
-      case 23:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_REVERSED_WHITE:
+      case FIELD_PANEL_ANIMATED_WHITE:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 8:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 135, 255, 135, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_PALE_GREEN:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 135, 255, 135, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 10:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 250, 250, 150, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_PALE_YELLOW:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 250, 250, 150, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 11:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 220, 250, 220, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_PALE_MINT:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 220, 250, 220, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 12:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 252, 171, 143, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_PEACH:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 252, 171, 143, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 13:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 250, 100, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_SOFT_RED:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 250, 100, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 14:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 94, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_DARK_RED:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 94, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 15:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, texture, 1, 255, 200, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_PALE_MAGENTA:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, texture, 1, 255, 200, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 16:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 0, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_BLACK:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 0, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 17:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 180, 180, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_PALE_RED:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 180, 180, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 18:
-        this->RenderTeiRect(&rpCnt, static_cast<short>(this->state.slots[ec].alphaB / 2), vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_HALF_ALPHA_WHITE:
+        this->RenderTeiRect(&rpCnt, static_cast<short>(slot.alphaB / 2), vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 24:
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 63, 72, 204, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      case FIELD_PANEL_INDIGO:
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 63, 72, 204, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 9:
+      case FIELD_PANEL_SELECTED_TINT:
         switch (this->state.slots[0].flag1[3]) {
-        case 1:
-          this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 135, 135, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        case FIELD_PANEL_TINT_RED:
+          this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 135, 135, 0.0f, 1.0f, 0.0f, 1.0f, 0);
           break;
-        case 2:
-          this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 205, 135, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        case FIELD_PANEL_TINT_ORANGE:
+          this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 205, 135, 0.0f, 1.0f, 0.0f, 1.0f, 0);
           break;
-        case 3:
-          this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 255, 135, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        case FIELD_PANEL_TINT_YELLOW:
+          this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 255, 135, 0.0f, 1.0f, 0.0f, 1.0f, 0);
           break;
-        case 4:
-          this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        case FIELD_PANEL_TINT_WHITE_ALPHA_BLEND:
+          this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
           break;
-        case 5:
-          this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 135, 135, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        case FIELD_PANEL_TINT_BLUE:
+          this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 1, texture, 1, 135, 135, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
           break;
-        case 6:
-          this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        case FIELD_PANEL_TINT_WHITE_ADDITIVE:
+          this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
           break;
         default:
           break;
         }
         break;
-      case 25:
+      case FIELD_PANEL_LOWERED_WHITE:
         vec1.y -= 110.0f;
         vec2.y -= 110.0f;
         vec3.y -= 110.0f;
         vec4.y -= 110.0f;
-        this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        this->RenderTeiRect(&rpCnt, slot.alphaB, vec2, vec1, vec4, vec3, wtm, 0, texture, 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
       default:
         break;
@@ -3558,10 +3581,10 @@ void CEffectPrim::RenderFieldPanel(matrix& wtm) {
 // OFFSET: 0x00BD4E40
 // FUNCTION: fn_19881
 __declspec(safebuffers) void CEffectPrim::RenderBladeTrail(matrix& wtm) {
-  ZeroVector3d vec1;
   ZeroVector3d vec2;
-  ZeroVector3d vec3;
+  ZeroVector3d vec1;
   ZeroVector3d vec4;
+  ZeroVector3d vec3;
   int rpCnt = 0;
 
   for (int ec = 0; ec < 4; ++ec) {
@@ -3578,17 +3601,17 @@ __declspec(safebuffers) void CEffectPrim::RenderBladeTrail(matrix& wtm) {
     vec1.z = rx * g_sinTable[angle];
     vec1.y = 0.0f;
 
-    if (shape == 0.0f) {
+    if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
       angle -= 90;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 1.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
       angle -= 60;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 2.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_130_50)) {
       angle -= 130;
       if (angle < 0) {
         angle += 360;
@@ -3598,17 +3621,17 @@ __declspec(safebuffers) void CEffectPrim::RenderBladeTrail(matrix& wtm) {
     vec2.z = rx * g_sinTable[angle];
     vec2.y = 0.0f;
 
-    if (shape == 0.0f) {
+    if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
       angle -= 90;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 1.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
       angle -= 120;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 2.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_130_50)) {
       angle -= 50;
       if (angle < 0) {
         angle += 360;
@@ -3618,17 +3641,17 @@ __declspec(safebuffers) void CEffectPrim::RenderBladeTrail(matrix& wtm) {
     vec3.z = rx * g_sinTable[angle];
     vec3.y = 0.0f;
 
-    if (shape == 0.0f) {
+    if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
       angle -= 90;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 1.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
       angle -= 60;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 2.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_130_50)) {
       angle -= 130;
       if (angle < 0) {
         angle += 360;
@@ -3663,16 +3686,16 @@ __declspec(safebuffers) void CEffectPrim::RenderBladeTrail(matrix& wtm) {
       }
 
       switch (this->state.slots[0].flag1[2]) {
-      case 0:
+      case BLADE_TRAIL_BLUE:
         this->RenderTeiRect(&rpCnt, alpha, p2, p1, p4, p3, wtm, 0, static_cast<unsigned char>(slot.flag1[0]), 1, 55, 55, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 1:
+      case BLADE_TRAIL_PALEST_BLUE:
         this->RenderTeiRect(&rpCnt, alpha, p2, p1, p4, p3, wtm, 0, static_cast<unsigned char>(slot.flag1[0]), 1, 105, 105, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 2:
+      case BLADE_TRAIL_SOFT_BLUE:
         this->RenderTeiRect(&rpCnt, alpha, p2, p1, p4, p3, wtm, 0, static_cast<unsigned char>(slot.flag1[0]), 1, 75, 75, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 3:
+      case BLADE_TRAIL_PALE_BLUE:
         this->RenderTeiRect(&rpCnt, alpha, p2, p1, p4, p3, wtm, 0, static_cast<unsigned char>(slot.flag1[0]), 1, 85, 85, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
       }
@@ -3685,78 +3708,137 @@ __declspec(safebuffers) void CEffectPrim::RenderBladeTrail(matrix& wtm) {
 // OFFSET: 0x00BD0CC0
 // FUNCTION: fn_19871
 void CEffectPrim::RenderFanBeam(matrix& wtm) {
+  vector3d vec4 = {0.0f, 0.0f, 0.0f};
+  vector3d vec1 = {0.0f, 0.0f, 0.0f};
+  vector3d vec2 = {0.0f, 0.0f, 0.0f};
+  vector3d vec3 = {0.0f, 0.0f, 0.0f};
   int rpCnt = 0;
-  ZeroVector3d vec1;
-  ZeroVector3d vec2;
-  ZeroVector3d vec3;
-  ZeroVector3d vec4;
+
+  float cs1;
+  float sn1;
+  float dist;
+  int angle;
 
   for (int ec = 0; ec < 4; ++ec) {
-
     if (this->state.slots[ec].life != 1 || this->state.slots[ec].alphaB <= 0) {
       continue;
     }
 
-    float mode = this->state.slots[ec].height[4];
-    float length = this->state.slots[ec].distance;
-    float lift = this->state.slots[ec].height[0];
-    float rotCos = g_cosTable[this->state.slots[ec].rotStart];
-    float rotSin = g_sinTable[this->state.slots[ec].rotStart];
-    vec3 = {0.0f, lift, 0.0f};
-    vec4 = {0.0f, lift, 0.0f};
+    vec3.x = 0.0f;
+    vec3.z = 0.0f;
+    vec3.y = this->state.slots[ec].height[0];
 
-    int left = this->state.slots[ec].riseAngle - (mode == 2.0f ? 1 : 2);
-    if (left < 0) {
-      left += 360;
-    }
-    vec1 = {rotCos * (length * g_cosTable[left]), rotSin * (length * g_cosTable[left]) + lift, length * g_sinTable[left]};
-    int right = this->state.slots[ec].riseAngle + (mode == 2.0f ? 1 : 2);
-    if (right >= 360) {
-      right -= 360;
-    }
-    vec2 = {length * g_cosTable[right] * rotCos, length * g_cosTable[right] * rotSin + lift, length * g_sinTable[right]};
+    vec4.x = 0.0f;
+    vec4.z = 0.0f;
+    vec4.y = this->state.slots[ec].height[0];
 
-    if (mode == 2.0f) {
+    if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_NARROW_BLUE_AND_YELLOW)) {
+      angle = this->state.slots[ec].riseAngle - 1;
+    } else {
+      angle = this->state.slots[ec].riseAngle - 2;
+    }
+    if (angle < 0) {
+      angle += 360;
+    }
+    cs1 = g_cosTable[angle];
+    sn1 = g_sinTable[angle];
+    vec1.x = cs1 * this->state.slots[ec].distance;
+    vec1.z = sn1 * this->state.slots[ec].distance;
+    dist = vec1.x;
+    cs1 = g_cosTable[this->state.slots[ec].rotStart];
+    sn1 = g_sinTable[this->state.slots[ec].rotStart];
+    vec1.x = cs1 * dist;
+    vec1.y = sn1 * dist;
+    vec1.y += this->state.slots[ec].height[0];
+
+    if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_NARROW_BLUE_AND_YELLOW)) {
+      angle = this->state.slots[ec].riseAngle + 1;
+    } else {
+      angle = this->state.slots[ec].riseAngle + 2;
+    }
+    if (angle >= 360) {
+      angle -= 360;
+    }
+    cs1 = g_cosTable[angle];
+    sn1 = g_sinTable[angle];
+    vec2.x = cs1 * this->state.slots[ec].distance;
+    vec2.z = sn1 * this->state.slots[ec].distance;
+    dist = vec2.x;
+    cs1 = g_cosTable[this->state.slots[ec].rotStart];
+    sn1 = g_sinTable[this->state.slots[ec].rotStart];
+    vec2.x = cs1 * dist;
+    vec2.y = sn1 * dist;
+    vec2.y += this->state.slots[ec].height[0];
+
+    if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_NARROW_BLUE_AND_YELLOW)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 0, 0, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 3.0f) {
+    } else if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_WHITE)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 4.0f) {
+    } else if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_BLUE_WITH_ALPHA_BLENDED_YELLOW)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 0, 0, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 5.0f) {
+    } else if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_GRAY_WITH_ALPHA_BLENDED_WHITE)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 50, 50, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 6.0f) {
+    } else if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_FOREGROUND_BLUE)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 0, 0, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
     } else {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 0, 250, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
 
-    mode = this->state.slots[ec].height[4];
-    length = this->state.slots[ec].distance;
-    lift = this->state.slots[ec].height[0];
-    rotCos = g_cosTable[this->state.slots[ec].rotStart];
-    rotSin = g_sinTable[this->state.slots[ec].rotStart];
-    vec3 = {0.0f, lift, 0.0f};
-    vec4 = {0.0f, lift, 0.0f};
-    left = this->state.slots[ec].riseAngle - (mode == 2.0f ? 2 : 5);
-    if (left < 0) {
-      left += 360;
-    }
-    vec1 = {rotCos * (length * g_cosTable[left]), rotSin * (length * g_cosTable[left]) + lift, length * g_sinTable[left]};
-    right = this->state.slots[ec].riseAngle + (mode == 2.0f ? 2 : 5);
-    if (right >= 360) {
-      right -= 360;
-    }
-    vec2 = {length * g_cosTable[right] * rotCos, length * g_cosTable[right] * rotSin + lift, length * g_sinTable[right]};
+    vec3.x = 0.0f;
+    vec3.z = 0.0f;
+    vec3.y = this->state.slots[ec].height[0];
 
-    if (mode == 2.0f) {
+    vec4.x = 0.0f;
+    vec4.z = 0.0f;
+    vec4.y = this->state.slots[ec].height[0];
+
+    if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_NARROW_BLUE_AND_YELLOW)) {
+      angle = this->state.slots[ec].riseAngle - 2;
+    } else {
+      angle = this->state.slots[ec].riseAngle - 5;
+    }
+    if (angle < 0) {
+      angle += 360;
+    }
+    cs1 = g_cosTable[angle];
+    sn1 = g_sinTable[angle];
+    vec1.x = cs1 * this->state.slots[ec].distance;
+    vec1.z = sn1 * this->state.slots[ec].distance;
+    dist = vec1.x;
+    cs1 = g_cosTable[this->state.slots[ec].rotStart];
+    sn1 = g_sinTable[this->state.slots[ec].rotStart];
+    vec1.x = cs1 * dist;
+    vec1.y = sn1 * dist;
+    vec1.y += this->state.slots[ec].height[0];
+
+    if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_NARROW_BLUE_AND_YELLOW)) {
+      angle = this->state.slots[ec].riseAngle + 2;
+    } else {
+      angle = this->state.slots[ec].riseAngle + 5;
+    }
+    if (angle >= 360) {
+      angle -= 360;
+    }
+    cs1 = g_cosTable[angle];
+    sn1 = g_sinTable[angle];
+    vec2.x = cs1 * this->state.slots[ec].distance;
+    vec2.z = sn1 * this->state.slots[ec].distance;
+    dist = vec2.x;
+    cs1 = g_cosTable[this->state.slots[ec].rotStart];
+    sn1 = g_sinTable[this->state.slots[ec].rotStart];
+    vec2.x = cs1 * dist;
+    vec2.y = sn1 * dist;
+    vec2.y += this->state.slots[ec].height[0];
+
+    if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_NARROW_BLUE_AND_YELLOW)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 3.0f) {
+    } else if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_WHITE)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 250, 250, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 4.0f) {
+    } else if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_BLUE_WITH_ALPHA_BLENDED_YELLOW)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 250, 250, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 5.0f) {
+    } else if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_GRAY_WITH_ALPHA_BLENDED_WHITE)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 250, 250, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 6.0f) {
+    } else if (this->state.slots[ec].height[4] == static_cast<float>(FAN_BEAM_FOREGROUND_BLUE)) {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 50, 50, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
     } else {
       this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
@@ -3799,10 +3881,8 @@ void CEffectPrim::RenderStackedRings(matrix& wtm) {
         angle -= 360;
       }
       vec2.Set(radius * g_cosTable[angle], y - 1.0f, radius * g_sinTable[angle]);
-      angle += 90;
-      if (angle >= 360) {
-        angle -= 360;
-      }
+      const short next = static_cast<short>(angle + 90);
+      angle = next >= 360 ? static_cast<short>(next - 360) : next;
       vec3.Set(radius * g_cosTable[angle], y, radius * g_sinTable[angle]);
       angle += 90;
       if (angle >= 360) {
@@ -3811,37 +3891,37 @@ void CEffectPrim::RenderStackedRings(matrix& wtm) {
       vec4.Set(radius * g_cosTable[angle], y, radius * g_sinTable[angle]);
 
       switch (slot.flag1[4]) {
-      case 0:
+      case STACKED_RING_BLUE_ADDITIVE:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 50, 50, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 1:
+      case STACKED_RING_GOLD:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 164, 136, 55, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 2:
+      case STACKED_RING_GREEN:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 155, 255, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 3:
+      case STACKED_RING_BLUE_ALPHA_BLEND:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 130, 130, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 4:
+      case STACKED_RING_RED:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 50, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 5:
+      case STACKED_RING_NEAR_BLACK:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 5, 5, 5, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 6:
+      case STACKED_RING_WHITE:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 7:
+      case STACKED_RING_MAGENTA:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 125, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 8:
+      case STACKED_RING_FAINT_PALE_BLUE:
         this->RenderTeiRect(&rpCnt, static_cast<short>(slot.alphaB / 10), vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 225, 225, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 10:
+      case STACKED_RING_PALE_BLUE_ADDITIVE:
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 125, 125, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
-      case 11:
+      case STACKED_RING_RED_WITH_WHITE_GLOW:
         this->RenderTeiRect(&rpCnt, static_cast<short>(slot.alphaB / 3), vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 55, 55, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         break;
@@ -3888,8 +3968,8 @@ void CEffectPrim::RenderLightningTube(matrix& wtm) {
     do {
       const int next = segment + 1;
       const float sn = g_sinTable[this->state.slots[ec].riseAngle];
-      const float cs = g_cosTable[this->state.slots[ec].riseAngle];
       const float t0 = segment > 0 ? static_cast<float>(segment) / 5.0f * this->state.slots[ec].distance + 0.0f : 0.0f;
+      const float cs = g_cosTable[this->state.slots[ec].riseAngle];
       const float s0 = sn * t0 + jitterZ[segment];
       const float y0 = jitterY[segment] - 8.0f - g_sinTable[static_cast<short>(static_cast<int>(this->state.slots[ec].height[segment]))] * 15.0f * this->state.slots[ec].vecTNow.x;
       const float c0 = cs * t0 + jitterX[segment];
@@ -3944,14 +4024,14 @@ void CEffectPrim::RenderLightningTube(matrix& wtm) {
           }
 
           ++ring;
-          prevStart = ringStart;
           prevEnd = ringEnd;
+          prevStart = ringStart;
         }
       }
 
       segment = next;
-      fade -= 15;
       rise += 15;
+      fade -= 15;
     } while (this->state.slots[ec].vecTNow.y > static_cast<float>(segment));
   }
 }
@@ -3959,10 +4039,10 @@ void CEffectPrim::RenderLightningTube(matrix& wtm) {
 // OFFSET: 0x00BDC3E0
 // FUNCTION: fn_19898
 __declspec(safebuffers) void CEffectPrim::RenderOrbitSquare(matrix& wtm) {
-  ZeroVector3d vec4;
-  ZeroVector3d vec3;
-  ZeroVector3d vec2;
   ZeroVector3d vec1;
+  ZeroVector3d vec2;
+  ZeroVector3d vec3;
+  ZeroVector3d vec4;
   int rpCnt = 0;
 
   for (int ec = 0; ec < 4; ++ec) {
@@ -3981,8 +4061,8 @@ __declspec(safebuffers) void CEffectPrim::RenderOrbitSquare(matrix& wtm) {
     const float radius = slot.height[1];
     const int angle1 = slot.rotStart;
     const int tilt = static_cast<int>(slot.height[2]);
-    const float sn = g_sinTable[tilt];
     const float cs = g_cosTable[tilt];
+    const float sn = g_sinTable[tilt];
     const int angle2 = angle1 + 90 < 360 ? angle1 + 90 : angle1 - 270;
     const int angle3 = angle2 + (angle2 + 90 < 360 ? 90 : -270);
     const int angle4 = angle3 + (angle3 + 90 < 360 ? 90 : -270);
@@ -3993,7 +4073,7 @@ __declspec(safebuffers) void CEffectPrim::RenderOrbitSquare(matrix& wtm) {
     vec3.Set(cs * (radius * g_cosTable[angle3]) - sn * 0.0f, radius * g_sinTable[angle3], sn * (radius * g_cosTable[angle3]) + cs * 0.0f);
     vec4.Set(cs * (radius * g_cosTable[angle4]) - sn * 0.0f, radius * g_sinTable[angle4], sn * (radius * g_cosTable[angle4]) + cs * 0.0f);
 
-    if (kind == 2) {
+    if (kind == ORBIT_SQUARE_FACING_PALE_RED) {
       const int face1 = angle1 + 90 < 360 ? angle1 + 90 : angle1 - 270;
       const int face2 = face1 + (face1 + 90 < 360 ? 90 : -270);
       const int face3 = face2 + (face2 + 90 < 360 ? 90 : -270);
@@ -4002,7 +4082,7 @@ __declspec(safebuffers) void CEffectPrim::RenderOrbitSquare(matrix& wtm) {
       vec3.Set(radius * g_cosTable[face2], 0.0f, radius * g_sinTable[face2]);
       vec4.Set(radius * g_cosTable[face3], 0.0f, radius * g_sinTable[face3]);
       this->Tei_TowardScreen(vec1, vec2, vec3, vec4, this->state.slots[0].alphaT, this->state.slots[1].alphaT);
-    } else if (kind == 8 || kind == 9) {
+    } else if (kind == ORBIT_SQUARE_FACING_BLUE || kind == ORBIT_SQUARE_FACING_GRAY) {
       const int face1 = angle1 + (angle1 < 270 ? 90 : -270);
       const int face2 = face1 + (face1 + 90 < 360 ? 90 : -270);
       const int face3 = face2 + (face2 + 90 < 360 ? 90 : -270);
@@ -4019,25 +4099,25 @@ __declspec(safebuffers) void CEffectPrim::RenderOrbitSquare(matrix& wtm) {
     vec3.Set(offsetX + vec3.x + position.x, offsetY + vec3.y + position.y, offsetZ + vec3.z + position.z);
     vec4.Set(offsetX + vec4.x + position.x, offsetY + vec4.y + position.y, offsetZ + vec4.z + position.z);
 
-    if (kind == 0) {
+    if (kind == ORBIT_SQUARE_LIGHT_BLUE) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 100, 150, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 1) {
+    } else if (kind == ORBIT_SQUARE_PALE_YELLOW) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 250, 250, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 2) {
+    } else if (kind == ORBIT_SQUARE_FACING_PALE_RED) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 250, 100, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 3) {
+    } else if (kind == ORBIT_SQUARE_BLUE) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 50, 50, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 4) {
+    } else if (kind == ORBIT_SQUARE_RED) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 255, 50, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 5) {
+    } else if (kind == ORBIT_SQUARE_GREEN) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 50, 255, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 6) {
+    } else if (kind == ORBIT_SQUARE_FOREGROUND_PALE_RED) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 250, 100, 100, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (kind == 7) {
+    } else if (kind == ORBIT_SQUARE_FOREGROUND_BLUE) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 5, 5, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (kind == 8) {
+    } else if (kind == ORBIT_SQUARE_FACING_BLUE) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 50, 50, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (kind == 9) {
+    } else if (kind == ORBIT_SQUARE_FACING_GRAY) {
       this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 1, 70, 70, 70, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
   }
@@ -4053,22 +4133,20 @@ void CEffectPrim::RenderGroundBar(matrix& wtm) {
   vector3d vec4 = {0.0f, 0.0f, 0.0f};
 
   for (int ec = 0; ec < 4; ++ec) {
-    const EffectPrimitiveSlot& slot = this->state.slots[ec];
-
-    if (slot.life != 1 || slot.alphaB <= 0) {
+    if (this->state.slots[ec].life != 1 || this->state.slots[ec].alphaB <= 0) {
       continue;
     }
 
-    const int angle = slot.riseAngle;
+    const int angle = this->state.slots[ec].riseAngle;
     const int side = angle + (angle >= 90 ? -90 : 270);
-    const float baseX = slot.height[0] * g_cosTable[side];
-    const float baseZ = slot.height[0] * g_sinTable[side];
-    const float width = slot.maxHeight;
+    const float baseX = this->state.slots[ec].height[0] * g_cosTable[side];
+    const float baseZ = this->state.slots[ec].height[0] * g_sinTable[side];
+    const float width = this->state.slots[ec].maxHeight;
     const int back = angle + (angle >= 90 ? -90 : 270);
     const float farX = width * g_cosTable[back] + baseX;
     const float farZ = width * g_sinTable[back] + baseZ;
 
-    float length = slot.height[1];
+    float length = this->state.slots[ec].height[1];
     float reach;
     float cs;
     float sn;
@@ -4076,27 +4154,27 @@ void CEffectPrim::RenderGroundBar(matrix& wtm) {
       const int opposite = angle < 180 ? angle + 180 : angle - 180;
       cs = g_cosTable[opposite];
       sn = g_sinTable[opposite];
-      reach = slot.distance - length;
+      reach = this->state.slots[ec].distance - length;
     } else {
       cs = g_cosTable[angle];
       sn = g_sinTable[angle];
-      reach = length - slot.distance;
+      reach = length - this->state.slots[ec].distance;
     }
 
     const float startX = reach * cs;
     const float startZ = reach * sn;
     vec3 = {startX + farX, -6.0f, startZ + farZ};
 
-    length += slot.height[2];
+    length += this->state.slots[ec].height[2];
     if (100.0f > length) {
       const int opposite = angle + (angle >= 180 ? -180 : 180);
       cs = g_cosTable[opposite];
       sn = g_sinTable[opposite];
-      reach = slot.distance - length;
+      reach = this->state.slots[ec].distance - length;
     } else {
       cs = g_cosTable[angle];
       sn = g_sinTable[angle];
-      reach = length - slot.distance;
+      reach = length - this->state.slots[ec].distance;
     }
 
     const float endX = reach * cs;
@@ -4109,48 +4187,48 @@ void CEffectPrim::RenderGroundBar(matrix& wtm) {
     vec2 = {nearX + startX, -6.0f, nearZ + startZ};
     vec1 = {nearX + endX, -6.0f, nearZ + endZ};
 
-    if (slot.flag1[0] == 0) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 225, 225, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 1) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 205, 205, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 2) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 185, 185, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 10) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 225, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 11) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 205, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 12) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 185, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 20) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 225, 255, 225, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 21) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 205, 255, 205, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 22) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 185, 255, 185, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 30) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 105, 105, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 31) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 65, 65, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 32) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 25, 25, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 33) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 103, 33, 177, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 34) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 66, 1, 104, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 35) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 178, 136, 236, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 36) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 241, 225, 178, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 37) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 202, 77, 65, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 38) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 148, 79, 73, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (slot.flag1[0] == 125) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 126) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 215, 215, 215, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (slot.flag1[0] == 127) {
-      this->RenderTeiRect(&rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 185, 185, 185, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    if (this->state.slots[ec].flag1[0] == 0) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 225, 225, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 1) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 205, 205, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 2) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 185, 185, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 10) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 225, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 11) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 205, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 12) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 185, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 20) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 225, 255, 225, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 21) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 205, 255, 205, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 22) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 185, 255, 185, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 30) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 105, 105, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 31) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 65, 65, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 32) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 25, 25, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 33) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 103, 33, 177, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 34) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 66, 1, 104, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 35) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 178, 136, 236, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 36) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 241, 225, 178, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 37) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 202, 77, 65, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 38) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 148, 79, 73, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (this->state.slots[ec].flag1[0] == 125) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 126) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 215, 215, 215, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (this->state.slots[ec].flag1[0] == 127) {
+      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, 0, 0, 185, 185, 185, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
   }
 }
@@ -4281,7 +4359,7 @@ __declspec(safebuffers) void CEffectPrim::RenderHaloLayers(matrix& wtm) {
       char mode = this->state.slots[ec].flag1[4];
       int angle1;
       int angle2;
-      if (mode == 6 || mode == 7) {
+      if (mode == HALO_LAYER_WIDE_WHITE_WITH_BLUE_GLOW || mode == HALO_LAYER_WIDE_WHITE_WITH_RED_GLOW) {
         angle1 = 35;
         angle2 = 145;
       } else {
@@ -4289,7 +4367,7 @@ __declspec(safebuffers) void CEffectPrim::RenderHaloLayers(matrix& wtm) {
         angle2 = 135;
       }
       int step = 10 - i;
-      if (mode != 2 && mode != 4 && mode != 5) {
+      if (mode != HALO_LAYER_TIGHT_RAISED && mode != HALO_LAYER_TIGHT_RAISED_QUICK_FADE && mode != HALO_LAYER_TIGHT_WHITE_WITH_BLUE_GLOW) {
         step *= 3;
       }
       const float radius = static_cast<float>(step) + this->state.slots[ec].distance;
@@ -4297,12 +4375,12 @@ __declspec(safebuffers) void CEffectPrim::RenderHaloLayers(matrix& wtm) {
       this->state.slots[ec].vecBPre.y = 0.0f;
       this->state.slots[ec].vecBPre.z = g_sinTable[angle1] * radius;
       this->state.slots[ec].vecBNow = {radius * g_cosTable[angle2], 0.0f, g_sinTable[angle2] * radius};
-      unsigned angle3 = static_cast<unsigned>(angle2 + (mode == 6 || mode == 7 ? 70 : 90));
+      unsigned angle3 = static_cast<unsigned>(angle2 + (mode == HALO_LAYER_WIDE_WHITE_WITH_BLUE_GLOW || mode == HALO_LAYER_WIDE_WHITE_WITH_RED_GLOW ? 70 : 90));
       if (angle3 >= 360) {
         angle3 -= 360;
       }
       this->state.slots[ec].vecTNow = {radius * g_cosTable[angle3], 0.0f, g_sinTable[angle3] * radius};
-      int angle4 = static_cast<int>(angle3) + (mode == 6 || mode == 7 ? 110 : 90);
+      int angle4 = static_cast<int>(angle3) + (mode == HALO_LAYER_WIDE_WHITE_WITH_BLUE_GLOW || mode == HALO_LAYER_WIDE_WHITE_WITH_RED_GLOW ? 110 : 90);
       if (angle4 >= 360) {
         angle4 -= 360;
       }
@@ -4314,7 +4392,8 @@ __declspec(safebuffers) void CEffectPrim::RenderHaloLayers(matrix& wtm) {
       vec4.Set(this->state.slots[ec].height[0] + this->state.slots[ec].vecTPre.x, 0.0f, this->state.slots[ec].vecTPre.z);
       this->Tei_TowardScreen(vec1, vec2, vec3, vec4, this->state.slots[0].alphaT, this->state.slots[1].alphaT);
       mode = this->state.slots[ec].flag1[4];
-      const float lift = mode == 2 || mode == 4 || mode == 6 || mode == 7 ? 40.0f : 30.0f;
+      const float lift = mode == HALO_LAYER_TIGHT_RAISED || mode == HALO_LAYER_TIGHT_RAISED_QUICK_FADE ||
+                         mode == HALO_LAYER_WIDE_WHITE_WITH_BLUE_GLOW || mode == HALO_LAYER_WIDE_WHITE_WITH_RED_GLOW ? 40.0f : 30.0f;
       vec1.y -= lift;
       vec2.y -= lift;
       vec4.y -= lift;
@@ -4322,16 +4401,16 @@ __declspec(safebuffers) void CEffectPrim::RenderHaloLayers(matrix& wtm) {
 
       const int alpha = static_cast<int>(this->state.slots[ec].height[i]);
       if (alpha > 0) {
-        if (mode == 0) {
+        if (mode == HALO_LAYER_BLACK_ALPHA_BLEND) {
           this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec2, vec1, vec4, vec3, wtm, 1, static_cast<unsigned char>(this->state.slots[ec].flag1[0]), 0, 0, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-        } else if (mode == 3) {
+        } else if (mode == HALO_LAYER_DARK_GRAY_WITH_OUTER_PASS) {
           if (i == 10) {
             this->RenderTeiRect(&rpCnt, static_cast<short>(alpha / 2), vec2, vec1, vec4, vec3, wtm, 1, static_cast<unsigned char>(this->state.slots[ec].flag1[0]), 0, 10, 10, 10, 0.0f, 1.0f, 0.0f, 1.0f, 0);
           }
           this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec2, vec1, vec4, vec3, wtm, 1, static_cast<unsigned char>(this->state.slots[ec].flag1[0]), 0, 10, 10, 10, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-        } else if (mode == 5) {
+        } else if (mode == HALO_LAYER_TIGHT_WHITE_WITH_BLUE_GLOW) {
           this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec2, vec1, vec4, vec3, wtm, 1, static_cast<unsigned char>(this->state.slots[ec].flag1[0]), 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-        } else if (mode == 6 || mode == 7) {
+        } else if (mode == HALO_LAYER_WIDE_WHITE_WITH_BLUE_GLOW || mode == HALO_LAYER_WIDE_WHITE_WITH_RED_GLOW) {
           this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec2, vec1, vec4, vec3, wtm, 0, static_cast<unsigned char>(this->state.slots[ec].flag1[0]), 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         } else {
           this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec2, vec1, vec4, vec3, wtm, 1, static_cast<unsigned char>(this->state.slots[ec].flag1[0]), 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
@@ -4339,7 +4418,7 @@ __declspec(safebuffers) void CEffectPrim::RenderHaloLayers(matrix& wtm) {
       }
 
       mode = this->state.slots[ec].flag1[4];
-      if (mode == 5 || mode == 6 || mode == 7) {
+      if (mode == HALO_LAYER_TIGHT_WHITE_WITH_BLUE_GLOW || mode == HALO_LAYER_WIDE_WHITE_WITH_BLUE_GLOW || mode == HALO_LAYER_WIDE_WHITE_WITH_RED_GLOW) {
         this->state.slots[ec].vecBPre = {this->state.slots[ec].vecBPre.x * 1.1f, this->state.slots[ec].vecBPre.y * 1.1f, this->state.slots[ec].vecBPre.z * 1.1f};
         this->state.slots[ec].vecBNow = {this->state.slots[ec].vecBNow.x * 1.1f, this->state.slots[ec].vecBNow.y * 1.1f, this->state.slots[ec].vecBNow.z * 1.1f};
         this->state.slots[ec].vecTPre = {this->state.slots[ec].vecTPre.x * 1.1f, this->state.slots[ec].vecTPre.y * 1.1f, this->state.slots[ec].vecTPre.z * 1.1f};
@@ -4349,7 +4428,7 @@ __declspec(safebuffers) void CEffectPrim::RenderHaloLayers(matrix& wtm) {
         vec3.Set(this->state.slots[ec].vecTNow.x + this->state.slots[ec].height[0], this->state.slots[ec].vecTNow.y, this->state.slots[ec].vecTNow.z);
         vec4.Set(this->state.slots[ec].vecTPre.x + this->state.slots[ec].height[0], this->state.slots[ec].vecTPre.y, this->state.slots[ec].vecTPre.z);
         this->Tei_TowardScreen(vec1, vec2, vec3, vec4, this->state.slots[0].alphaT, this->state.slots[1].alphaT);
-        const float outerLift = mode == 5 ? 30.0f : 40.0f;
+        const float outerLift = mode == HALO_LAYER_TIGHT_WHITE_WITH_BLUE_GLOW ? 30.0f : 40.0f;
         vec1.y -= outerLift;
         vec2.y -= outerLift;
         vec3.y -= outerLift;
@@ -4357,7 +4436,7 @@ __declspec(safebuffers) void CEffectPrim::RenderHaloLayers(matrix& wtm) {
 
         const int outerAlpha = static_cast<int>(this->state.slots[ec].height[i]);
         if (outerAlpha > 0) {
-          if (mode == 7) {
+          if (mode == HALO_LAYER_WIDE_WHITE_WITH_RED_GLOW) {
             this->RenderTeiRect(
               &rpCnt, static_cast<short>(outerAlpha), vec2, vec1, vec4, vec3, wtm, 0, static_cast<unsigned char>(this->state.slots[ec].flag1[0]), 0, 255, 5, 5, 0.0f, 1.0f, 0.0f, 1.0f, 0
             );
@@ -4813,13 +4892,18 @@ void CEffectPrim::RenderLayeredGlow(matrix& wtm) {
   float rx;
   const int angle = 0;
 
-  for (int ec = 0; ec < 1; ++ec) {
-    if (this->state.slots[ec].life == 1) {
-      const short alpha = this->state.slots[ec].alphaB;
-      if (alpha > 0) {
-      if (this->state.slots[ec].flag1[0] == 21) {
-        rx = this->state.slots[ec].distance * g_masterReachDistance;
-        rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * g_fireflyNormalDrift;
+  const int ec = 0;
+  if (this->state.slots[ec].life != 1) {
+    return;
+  }
+  const short alpha = this->state.slots[ec].alphaB;
+  if (alpha <= 0) {
+    return;
+  }
+  {
+      if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_TWO_EXTRA_GLOWS) {
+        rx = this->state.slots[ec].distance * 3.0f;
+        rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * 0.05f;
 
         vec1.x = g_cosTable[angle] * rx;
         vec1.z = g_sinTable[angle] * rx;
@@ -4843,8 +4927,8 @@ void CEffectPrim::RenderLayeredGlow(matrix& wtm) {
 
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha / 2), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 0, 0, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
 
-        rx = this->state.slots[ec].distance * g_layeredGlowModeTwentyOneScale;
-        rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * g_fireflyNormalDrift;
+        rx = this->state.slots[ec].distance * 1.7f;
+        rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * 0.05f;
 
         vec1.x = g_cosTable[angle] * rx;
         vec1.z = g_sinTable[angle] * rx;
@@ -4867,9 +4951,9 @@ void CEffectPrim::RenderLayeredGlow(matrix& wtm) {
         vec4 += this->state.slots[ec].vecBNow;
 
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 0, 0, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 20) {
-        rx = this->state.slots[ec].distance * g_layeredGlowModeTwentyScale;
-        rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * g_fireflyNormalDrift;
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_ONE_EXTRA_GLOW) {
+        rx = this->state.slots[ec].distance * 1.3f;
+        rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * 0.05f;
 
         vec1.x = g_cosTable[angle] * rx;
         vec1.z = g_sinTable[angle] * rx;
@@ -4895,7 +4979,7 @@ void CEffectPrim::RenderLayeredGlow(matrix& wtm) {
       }
 
       rx = this->state.slots[ec].distance;
-      rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * g_fireflyNormalDrift;
+      rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * 0.05f;
 
       vec1.x = g_cosTable[angle] * rx;
       vec1.z = g_sinTable[angle] * rx;
@@ -4917,28 +5001,28 @@ void CEffectPrim::RenderLayeredGlow(matrix& wtm) {
       vec3 += this->state.slots[ec].vecBNow;
       vec4 += this->state.slots[ec].vecBNow;
 
-      const short pw = this->state.isChangeProcessed == 1 ? 0 : 10;
+      const short pw = this->state.isChangeProcessed == DRIFTING_ORB_DISPERSING ? 0 : 10;
 
-      if (this->state.slots[ec].flag1[0] == 1) {
+      if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_BROWN_GLOW) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 68, 42, 30, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 10) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_FIRE) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, pw, 0, 0, 255, 50, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 11) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_LIGHTNING) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, pw, 0, 0, 200, 200, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 12) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_WATER) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, pw, 0, 0, 50, 50, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 13) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_STONE) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, pw, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 20) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_ONE_EXTRA_GLOW) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 40, 40, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 21) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_TWO_EXTRA_GLOWS) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 40, 40, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       } else {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 0, 0, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
 
-      rx = this->state.slots[ec].distance * g_depthAverageHalf;
-      rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * g_fireflyNormalDrift;
+      rx = this->state.slots[ec].distance * 0.5f;
+      rx += g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * this->state.slots[ec].distance * 0.05f;
 
       vec1.x = g_cosTable[angle] * rx;
       vec1.z = g_sinTable[angle] * rx;
@@ -4960,25 +5044,23 @@ void CEffectPrim::RenderLayeredGlow(matrix& wtm) {
       vec3 += this->state.slots[ec].vecBNow;
       vec4 += this->state.slots[ec].vecBNow;
 
-      if (this->state.slots[ec].flag1[0] == 1) {
+      if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_BROWN_GLOW) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 10) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_FIRE) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 50, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 11) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_LIGHTNING) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 200, 200, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 12) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_WATER) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 50, 50, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 13) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_STONE) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 100, 150, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 20) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_ONE_EXTRA_GLOW) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 150, 150, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (this->state.slots[ec].flag1[0] == 21) {
+      } else if (this->state.slots[ec].flag1[0] == DRIFTING_ORB_STYLE_TWO_EXTRA_GLOWS) {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       } else {
         this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
-      }
-    }
   }
 }
 
@@ -5231,9 +5313,9 @@ void CEffectPrim::RenderRainbow(matrix& wtm) {
 // FUNCTION: fn_19909
 void CEffectPrim::RenderRectUp2(matrix& wtm) {
   ZeroVector3d vec1;
-  ZeroVector3d vec2;
-  ZeroVector3d vec3;
   ZeroVector3d vec4;
+  ZeroVector3d vec3;
+  ZeroVector3d vec2;
   int rpCnt = 0;
 
   for (int ec = 0; ec < 2; ++ec) {
@@ -5244,7 +5326,7 @@ void CEffectPrim::RenderRectUp2(matrix& wtm) {
     unsigned char r;
     unsigned char g;
     unsigned char b;
-    if (this->state.slots[ec].height[4] < 10.0f) {
+    if (this->state.slots[ec].height[4] < static_cast<float>(FADING_COLUMN_TIMED_BLUE)) {
       r = 200;
       g = 250;
       b = 200;
@@ -5390,36 +5472,53 @@ void CEffectPrim::RenderRectUp(matrix& wtm) {
     const float sn1 = g_sinTable[slot.rotStart];
     float rx = slot.height[0];
     float rz = slot.height[1];
-    slot.vecBPre = {cs1 * rx - sn1 * rz, -1.0f, sn1 * rx + cs1 * rz};
+    slot.vecBPre.x = cs1 * rx - sn1 * rz;
+    slot.vecBPre.z = sn1 * rx + cs1 * rz;
+    slot.vecBPre.y = -1.0f;
+
+    rx = slot.height[0];
     rz = -slot.height[1];
-    slot.vecBNow = {cs1 * rx - sn1 * rz, -1.0f, sn1 * rx + cs1 * rz};
+    slot.vecBNow.x = cs1 * rx - sn1 * rz;
+    slot.vecBNow.z = sn1 * rx + cs1 * rz;
+    slot.vecBNow.y = -1.0f;
+
     rx = -slot.height[0];
-    slot.vecTNow = {cs1 * rx - sn1 * rz, -1.0f, sn1 * rx + cs1 * rz};
+    rz = -slot.height[1];
+    slot.vecTNow.x = cs1 * rx - sn1 * rz;
+    slot.vecTNow.z = sn1 * rx + cs1 * rz;
+    slot.vecTNow.y = -1.0f;
+
+    rx = -slot.height[0];
     rz = slot.height[1];
-    slot.vecTPre = {cs1 * rx - sn1 * rz, -1.0f, sn1 * rx + cs1 * rz};
+    slot.vecTPre.x = cs1 * rx - sn1 * rz;
+    slot.vecTPre.z = sn1 * rx + cs1 * rz;
+    slot.vecTPre.y = -1.0f;
 
-    const float y = -1.0f - slot.height[2];
-    vec1.Set(slot.vecBPre.x, y, slot.vecBPre.z);
-    vec2.Set(slot.vecBNow.x, y, slot.vecBNow.z);
-    vec3.Set(slot.vecTPre.x, y, slot.vecTPre.z);
-    vec4.Set(slot.vecTNow.x, y, slot.vecTNow.z);
+    vec1 = slot.vecBPre;
+    vec1.y -= slot.height[2];
+    vec2 = slot.vecBNow;
+    vec2.y -= slot.height[2];
+    vec3 = slot.vecTPre;
+    vec3.y -= slot.height[2];
+    vec4 = slot.vecTNow;
+    vec4.y -= slot.height[2];
 
-    if (slot.height[3] == 0.0f) {
+    if (slot.height[3] == static_cast<float>(PULSE_RING_WHITE_ADDITIVE)) {
       r = 255;
       g = 255;
       b = 255;
       p = false;
-    } else if (slot.height[3] == 1.0f) {
+    } else if (slot.height[3] == static_cast<float>(PULSE_RING_PALE_GREEN_ALPHA_BLEND)) {
       r = 235;
       g = 255;
       b = 235;
       p = true;
-    } else if (slot.height[3] == 2.0f) {
+    } else if (slot.height[3] == static_cast<float>(PULSE_RING_CROSS_BRACED_GRAY_ALPHA_BLEND)) {
       r = 80;
       g = 80;
       b = 80;
       p = true;
-    } else if (slot.height[3] == 4.0f) {
+    } else if (slot.height[3] == static_cast<float>(PULSE_RING_OSCILLATING_BLUE_CHANNEL)) {
       r = 255;
       g = 255;
       b = static_cast<unsigned char>(static_cast<int>(slot.height[4] + 0.0f + slot.height[5]));
@@ -5431,7 +5530,7 @@ void CEffectPrim::RenderRectUp(matrix& wtm) {
     this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecTNow, slot.vecTPre, vec3, vec4, wtm, p, 0, 0, r, g, b, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecTPre, slot.vecBPre, vec1, vec3, wtm, p, 0, 0, r, g, b, 0.0f, 1.0f, 0.0f, 1.0f, 0);
 
-    if (slot.height[3] == 2.0f) {
+    if (slot.height[3] == static_cast<float>(PULSE_RING_CROSS_BRACED_GRAY_ALPHA_BLEND)) {
       int alpha = slot.alphaB * 2;
 
       if (alpha > 255) {
@@ -5451,8 +5550,8 @@ void CEffectPrim::RenderSMA2(matrix& wtm) {
   float sn1;
   vector3d vec1 = {0.0f, 0.0f, 0.0f};
   vector3d vec3 = {0.0f, 0.0f, 0.0f};
-  vector3d vec4 = {0.0f, 0.0f, 0.0f};
   vector3d vec2 = {0.0f, 0.0f, 0.0f};
+  vector3d vec4 = {0.0f, 0.0f, 0.0f};
   int rpCnt = 0;
   int order;
   int angle;
@@ -5541,54 +5640,67 @@ void CEffectPrim::RenderSaintWing(matrix& wtm) {
     }
 
     for (int i = 0; i < 10; ++i) {
-      const float rx = this->state.slots[ec].distance;
+      float rx = this->state.slots[ec].distance;
       int angle = this->state.slots[ec].rotStart - 65;
-
       if (angle >= 360) {
         angle -= 360;
       }
-
       if (angle < 0) {
         angle += 360;
       }
 
-      SetVector(vec1, rx * g_cosTable[angle], this->state.slots[ec].height[0], rx * g_sinTable[angle]);
-      int angle2 = this->state.slots[ec].rotStart + 65;
+      float cs1 = g_cosTable[angle];
+      float sn1 = g_sinTable[angle];
+      vec1.x = rx * cs1;
+      vec1.z = rx * sn1;
+      vec1.y = this->state.slots[ec].height[0];
 
+      int angle2 = this->state.slots[ec].rotStart + 65;
       if (angle2 >= 360) {
         angle2 -= 360;
       }
-
       if (angle2 < 0) {
         angle2 += 360;
       }
 
-      SetVector(vec4, rx * g_cosTable[angle2], this->state.slots[ec].height[0], rx * g_sinTable[angle2]);
-      const float rz = i < 5 ? this->state.slots[ec].maxHeight : g_sinTable[this->state.slots[ec].riseAngle] * 0.5f + 0.5f + this->state.slots[ec].maxHeight;
+      const float cs2 = g_cosTable[angle2];
+      const float sn2 = g_sinTable[angle2];
+      vec4.x = rx * cs2;
+      vec4.z = rx * sn2;
+      vec4.y = this->state.slots[ec].height[0];
+
+      float rz;
+      if (i < 5) {
+        rz = this->state.slots[ec].maxHeight;
+      } else {
+        rz = this->state.slots[ec].maxHeight + (0.5f * g_sinTable[this->state.slots[ec].riseAngle] + 0.5f);
+      }
 
       angle = this->state.slots[ec].rotStart;
-
       if (angle >= 360) {
         angle -= 360;
       }
-
       if (angle < 0) {
         angle += 360;
       }
 
-      const float sn1 = g_sinTable[angle];
-      const float cs1 = g_cosTable[angle];
-      int add = i / 5 * 45 + i % 5 * 3;
+      sn1 = g_sinTable[angle];
+      cs1 = g_cosTable[angle];
 
+      int add;
       if (i < 5) {
-        add += this->state.slots[ec].fullDisplayAngle;
+        add = (i - i % 5) * 9 + i % 5 * 3 + this->state.slots[ec].fullDisplayAngle;
+      } else {
+        add = (i - i % 5) * 9 + i % 5 * 3;
       }
+      rx = g_cosTable[add] * rz;
+      const float ry = g_sinTable[add] * rz;
 
-      this->state.slots[ec].vecBNow.x = cs1 * rz * g_cosTable[add];
-      this->state.slots[ec].vecBNow.z = sn1 * rz * g_cosTable[add];
-      const float ly = rz * g_sinTable[add];
-      SetVector(vec2, vec1.x + this->state.slots[ec].vecBNow.x, vec1.y - ly, vec1.z + this->state.slots[ec].vecBNow.z);
-      SetVector(vec3, vec4.x + this->state.slots[ec].vecBNow.x, vec4.y - ly, vec4.z + this->state.slots[ec].vecBNow.z);
+      this->state.slots[ec].vecBNow.z = sn1 * rx;
+      this->state.slots[ec].vecBNow.x = cs1 * rx;
+
+      SetVector(vec2, vec1.x + this->state.slots[ec].vecBNow.x, vec1.y - ry, vec1.z + this->state.slots[ec].vecBNow.z);
+      SetVector(vec3, vec4.x + this->state.slots[ec].vecBNow.x, vec4.y - ry, vec4.z + this->state.slots[ec].vecBNow.z);
 
       if (ec == 1) {
         if (i % 5 < 4) {
@@ -6066,6 +6178,7 @@ __declspec(safebuffers) void CEffectPrim::RenderRecordQuads(matrix& wtm) {
 __declspec(safebuffers) void CEffectPrim::RenderRecordRings(matrix& wtm) {
   float innerSize;
   float temp;
+  float i;
   float uInc = 0.0f;
   int rpCnt = 0;
   float cs1;
@@ -6080,9 +6193,10 @@ __declspec(safebuffers) void CEffectPrim::RenderRecordRings(matrix& wtm) {
   temp = g_fullCircleAngle - this->state.arcAngle;
 
   for (int j = 0; j < this->state.numSegment; ++j) {
+    i = 0.0f;
     innerSize = this->state.records[j].radius - this->state.size;
 
-    for (float i = 0.0f; i <= temp; i += this->state.arcAngle) {
+    for (; i <= temp; i += this->state.arcAngle) {
       cs1 = g_cosTable[static_cast<int>(i)];
       sn1 = g_sinTable[static_cast<int>(i)];
       cs2 = g_cosTable[static_cast<int>(i + this->state.arcAngle)];
@@ -6120,7 +6234,7 @@ __declspec(safebuffers) void CEffectPrim::RenderRecordRings(matrix& wtm) {
       this->state.triangles[rpCnt].texture = this->state.textures[0];
 
       if (this->state.triangles[rpCnt].Visible()) {
-        g_renderer->SubmitTriangle(this->state.triangles[rpCnt++], static_cast<std::uint16_t>(this->state.renderFlag));
+        g_renderer->SubmitTriangle(this->state.triangles[rpCnt++], this->state.renderFlag);
       }
 
       projected = {0, 0, 0, 0, 0, 0xFF000000u, 0, 0};
@@ -6146,7 +6260,7 @@ __declspec(safebuffers) void CEffectPrim::RenderRecordRings(matrix& wtm) {
       this->state.triangles[rpCnt].texture = this->state.textures[0];
 
       if (this->state.triangles[rpCnt].Visible()) {
-        g_renderer->SubmitTriangle(this->state.triangles[rpCnt++], static_cast<std::uint16_t>(this->state.renderFlag));
+        g_renderer->SubmitTriangle(this->state.triangles[rpCnt++], this->state.renderFlag);
       }
 
       uInc += 0.25f;
@@ -6163,82 +6277,85 @@ void CEffectPrim::RenderSizedSquare(matrix& wtm) {
   int rpCnt = 0;
 
   for (int ec = 0; ec < 4; ++ec) {
-    if (this->state.slots[ec].life != 1) {
+    EffectPrimitiveSlot& slot = this->state.slots[ec];
+    if (slot.life != 1) {
       continue;
     }
 
     const float size = this->state.size;
     int angle;
-    if (size == 100.0f || size >= 110.0f || (size == 4.0f && this->state.slots[ec].height[4] == 4.0f) || size == 10.0f || size == 0.0f) {
-      angle = this->state.slots[ec].rotStart;
+    if (size == static_cast<float>(SIZED_SQUARE_DOUBLE_WHITE) || size >= static_cast<float>(SIZED_SQUARE_WHITE_ALPHA_BLEND) ||
+        (size == static_cast<float>(SIZED_SQUARE_CONDITIONAL_ROTATION) && slot.height[4] == static_cast<float>(LAND_PROTECTOR_FAST_SPIN)) ||
+        size == static_cast<float>(SIZED_SQUARE_ROTATING_WHITE) || size == static_cast<float>(SIZED_SQUARE_ROTATING_WHITE_ALPHA_BLEND)) {
+      angle = slot.rotStart;
     } else {
       angle = ec * 23;
     }
 
-    const float rx = this->state.slots[ec].distance * 0.1f * (g_sinTable[this->state.slots[ec].riseAngle] + 1.0f);
+    const float rx = slot.distance * 0.1f * (g_sinTable[slot.riseAngle] + 1.0f);
     float cs = g_cosTable[angle];
     float sn = g_sinTable[angle];
-    const double radius = this->state.slots[ec].distance * 0.8 + rx;
-    this->state.slots[ec].vecBPre.x = static_cast<float>(cs * radius);
-    this->state.slots[ec].vecBPre.z = static_cast<float>(sn * radius);
-    this->state.slots[ec].vecBPre.y = this->state.slots[ec].height[0];
+    const double radius = slot.distance * 0.8 + rx;
+    slot.vecBPre.x = static_cast<float>(cs * radius);
+    slot.vecBPre.z = static_cast<float>(sn * radius);
+    slot.vecBPre.y = slot.height[0];
     angle += 90;
     if (angle >= 360) {
       angle -= 360;
     }
     cs = g_cosTable[angle];
     sn = g_sinTable[angle];
-    this->state.slots[ec].vecBNow.x = static_cast<float>(cs * radius);
-    this->state.slots[ec].vecBNow.z = static_cast<float>(sn * radius);
-    this->state.slots[ec].vecBNow.y = this->state.slots[ec].height[0];
+    slot.vecBNow.x = static_cast<float>(cs * radius);
+    slot.vecBNow.z = static_cast<float>(sn * radius);
+    slot.vecBNow.y = slot.height[0];
     angle += 90;
     if (angle >= 360) {
       angle -= 360;
     }
     cs = g_cosTable[angle];
     sn = g_sinTable[angle];
-    this->state.slots[ec].vecTNow.x = static_cast<float>(cs * radius);
-    this->state.slots[ec].vecTNow.z = static_cast<float>(sn * radius);
-    this->state.slots[ec].vecTNow.y = this->state.slots[ec].height[0];
+    slot.vecTNow.x = static_cast<float>(cs * radius);
+    slot.vecTNow.z = static_cast<float>(sn * radius);
+    slot.vecTNow.y = slot.height[0];
     angle += 90;
     if (angle >= 360) {
       angle -= 360;
     }
     cs = g_cosTable[angle];
     sn = g_sinTable[angle];
-    this->state.slots[ec].vecTPre.x = static_cast<float>(cs * radius);
-    this->state.slots[ec].vecTPre.z = static_cast<float>(sn * radius);
-    this->state.slots[ec].vecTPre.y = this->state.slots[ec].height[0];
+    slot.vecTPre.x = static_cast<float>(cs * radius);
+    slot.vecTPre.z = static_cast<float>(sn * radius);
+    slot.vecTPre.y = slot.height[0];
 
     const float mode = this->state.size;
-    if (mode == 101.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 255, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 255, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 102.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 255, 255, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 111.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 55, 55, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 112.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 105, 225, 105, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 100.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 110.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 1, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 113.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 5, 5, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (mode == 114.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 155, 5, 5, 0.0f, 1.0f, 0.0f, 1.0f, 1);
-    } else if (mode == 15.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 35, 255, 35, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 17.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 105, 105, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode == 18.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 35, 35, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    } else if (mode != 0.0f) {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    if (mode == static_cast<float>(SIZED_SQUARE_DOUBLE_RED)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 255, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 255, 0, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_CYAN)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 255, 255, 0, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_ROTATING_BLUE)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 55, 55, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_ROTATING_SOFT_GREEN)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 105, 225, 105, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_DOUBLE_WHITE)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_WHITE_ALPHA_BLEND)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 1, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_FOREGROUND_BLUE)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 5, 5, 255, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_FOREGROUND_RED)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 155, 5, 5, 0.0f, 1.0f, 0.0f, 1.0f, 1);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_GREEN)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 35, 255, 35, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_PALE_BLUE)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 105, 105, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode == static_cast<float>(SIZED_SQUARE_BLUE)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 35, 35, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    } else if (mode != static_cast<float>(SIZED_SQUARE_ROTATING_WHITE_ALPHA_BLEND)) {
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     } else {
-      this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, this->state.slots[ec].vecBPre, this->state.slots[ec].vecBNow, this->state.slots[ec].vecTNow, this->state.slots[ec].vecTPre, wtm, 1, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, slot.alphaB, slot.vecBPre, slot.vecBNow, slot.vecTNow, slot.vecTPre, wtm, 1, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
   }
 }
@@ -6342,6 +6459,9 @@ void CEffectPrim::RenderPyramid(matrix& wtm) {
   ZeroVector3d rotVec[4][3];
   int rpCnt = 0;
   float uVal = 0.0f;
+  vector3d point0;
+  vector3d point1;
+  vector3d point2;
 
   vec[0][0].Set(-this->state.size, -this->state.size, 0.0f);
   vec[0][1].Set(0.0f, 0.0f, this->state.heightSize);
@@ -6369,7 +6489,7 @@ void CEffectPrim::RenderPyramid(matrix& wtm) {
     MatrixMult(rotVec[i][2], vec[i][2], this->state.rotTransform.values);
 
     RenderVertex projected{0, 0, 0, 0, 0, 0xFF000000u, 0, 0};
-    const vector3d point0 = this->render.position + rotVec[i][0];
+    point0 = this->render.position + rotVec[i][0];
     g_renderer->Project(&point0.x, wtm.values, projected);
     this->state.triangles[rpCnt].vertices[0] = projected;
     this->state.triangles[rpCnt].vertices[0].diffuse = this->state.argb;
@@ -6377,7 +6497,7 @@ void CEffectPrim::RenderPyramid(matrix& wtm) {
     this->state.triangles[rpCnt].vertices[0].v = 1.0f;
 
     projected = {0, 0, 0, 0, 0, 0xFF000000u, 0, 0};
-    const vector3d point1 = this->render.position + rotVec[i][1];
+    point1 = this->render.position + rotVec[i][1];
     g_renderer->Project(&point1.x, wtm.values, projected);
     this->state.triangles[rpCnt].vertices[1] = projected;
     this->state.triangles[rpCnt].vertices[1].diffuse = this->state.argb;
@@ -6385,7 +6505,7 @@ void CEffectPrim::RenderPyramid(matrix& wtm) {
     this->state.triangles[rpCnt].vertices[1].v = 0.0f;
 
     projected = {0, 0, 0, 0, 0, 0xFF000000u, 0, 0};
-    const vector3d point2 = this->render.position + rotVec[i][2];
+    point2 = this->render.position + rotVec[i][2];
     g_renderer->Project(&point2.x, wtm.values, projected);
     this->state.triangles[rpCnt].vertices[2] = projected;
     this->state.triangles[rpCnt].vertices[2].diffuse = this->state.argb;
@@ -6510,35 +6630,36 @@ __declspec(safebuffers) void CEffectPrim::RenderGroundFog(matrix& wtm) {
     vec3.Set(rx * g_cosTable[225], 0.0f, rx * g_sinTable[225]);
     vec4.Set(rx * g_cosTable[315], 0.0f, rx * g_sinTable[315]);
     this->Tei_TowardScreen(vec1, vec2, vec3, vec4, this->state.slots[0].alphaT, this->state.slots[1].alphaT);
-    const vector3d corner1{vec1.x, vec1.y, vec1.z};
-    const vector3d corner2{vec2.x, vec2.y, vec2.z};
-    const vector3d corner3{vec3.x, vec3.y, vec3.z};
-    const vector3d corner4{vec4.x, vec4.y, vec4.z};
+    const vector3d first{vec1.x, vec1.y, vec1.z};
+    const vector3d corners[3] = {vec2, vec3, vec4};
+    const auto translate = [&](vector3d origin) {
+      vec1.Set(origin.x + first.x, origin.y + first.y, origin.z + first.z);
+      vec2.Set(origin.x + corners[0].x, origin.y + corners[0].y, origin.z + corners[0].z);
+      vec3.Set(origin.x + corners[1].x, origin.y + corners[1].y, origin.z + corners[1].z);
+      vec4.Set(origin.x + corners[2].x, origin.y + corners[2].y, origin.z + corners[2].z);
+    };
     int alpha;
 
-    vec1.Set(slot.vecBPre.x + corner1.x, slot.vecBPre.y + corner1.y, slot.vecBPre.z + corner1.z);
-    vec2.Set(slot.vecBPre.x + corner2.x, slot.vecBPre.y + corner2.y, slot.vecBPre.z + corner2.z);
-    vec3.Set(slot.vecBPre.x + corner3.x, slot.vecBPre.y + corner3.y, slot.vecBPre.z + corner3.z);
-    vec4.Set(slot.vecBPre.x + corner4.x, slot.vecBPre.y + corner4.y, slot.vecBPre.z + corner4.z);
+    translate(slot.vecBPre);
 
-    if (slot.flag1[0] <= 1) {
+    if (slot.flag1[0] <= GROUND_FOG_DOUBLE_BLUE) {
       alpha = 250;
       if (vec1.y < -20.0f) {
         alpha = static_cast<int>((vec1.y + 20.0f) * 25.0f + 250.0f);
       }
-    } else if (slot.flag1[0] == 14 || slot.flag1[0] == 16) {
+    } else if (slot.flag1[0] == GROUND_FOG_RISING_WHITE || slot.flag1[0] == GROUND_FOG_RISING_SCATTERED) {
       alpha = 100;
       if (vec1.y > -10.0f) {
         alpha = static_cast<int>(150.0f - (vec1.y + 10.0f) * 15.0f);
       } else if (vec1.y < -40.0f) {
         alpha = 0;
       }
-    } else if (slot.flag1[0] == 11) {
+    } else if (slot.flag1[0] == GROUND_FOG_GRAY_WANDERING_GHOST) {
       alpha = 250;
       if (vec1.y < -40.0f) {
         alpha = static_cast<int>((vec1.y + 40.0f) * 25.0f + 250.0f);
       }
-    } else if (slot.flag1[0] == 15) {
+    } else if (slot.flag1[0] == GROUND_FOG_HORIZONTAL_DRIFT) {
       alpha = 255 - 2 * slot.flag1[1];
     } else {
       alpha = 50;
@@ -6554,50 +6675,48 @@ __declspec(safebuffers) void CEffectPrim::RenderGroundFog(matrix& wtm) {
       alpha = 0;
     }
 
-    if (slot.flag1[0] == 15) {
-      if (slot.flag1[5] == 7) {
+    if (slot.flag1[0] == GROUND_FOG_HORIZONTAL_DRIFT) {
+      if (slot.flag1[5] == FACING_QUAD_PINK_RED) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 70, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[5] == 8) {
+      } else if (slot.flag1[5] == FACING_QUAD_YELLOW) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 10, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       } else {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
     } else if (vec1.y <= 0.0f) {
-      if (slot.flag1[0] == 0) {
+      if (slot.flag1[0] == GROUND_FOG_DOUBLE_WHITE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 1) {
-        this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-        this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 3) {
+      } else if (slot.flag1[0] == GROUND_FOG_DOUBLE_BLUE) {
+        const short blueAlpha = static_cast<short>(alpha);
+        this->RenderTeiRect(&rpCnt, blueAlpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+        this->RenderTeiRect(&rpCnt, blueAlpha, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      } else if (slot.flag1[0] == GROUND_FOG_YELLOW_GHOST) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 55, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 10 || slot.flag1[0] == 14) {
+      } else if (slot.flag1[0] == GROUND_FOG_WHITE || slot.flag1[0] == GROUND_FOG_RISING_WHITE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 11) {
+      } else if (slot.flag1[0] == GROUND_FOG_GRAY_WANDERING_GHOST) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 155, 155, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       } else {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
     }
 
-    vec1.Set(slot.vecBNow.x + corner1.x, slot.vecBNow.y + corner1.y, slot.vecBNow.z + corner1.z);
-    vec2.Set(slot.vecBNow.x + corner2.x, slot.vecBNow.y + corner2.y, slot.vecBNow.z + corner2.z);
-    vec3.Set(slot.vecBNow.x + corner3.x, slot.vecBNow.y + corner3.y, slot.vecBNow.z + corner3.z);
-    vec4.Set(slot.vecBNow.x + corner4.x, slot.vecBNow.y + corner4.y, slot.vecBNow.z + corner4.z);
+    translate(slot.vecBNow);
 
-    if (slot.flag1[0] <= 1 || slot.flag1[0] == 11) {
+    if (slot.flag1[0] <= GROUND_FOG_DOUBLE_BLUE || slot.flag1[0] == GROUND_FOG_GRAY_WANDERING_GHOST) {
       alpha = 250;
       if (vec1.y < -20.0f) {
         alpha = static_cast<int>((vec1.y + 20.0f) * 25.0f + 250.0f);
       }
-    } else if (slot.flag1[0] == 14 || slot.flag1[0] == 16) {
+    } else if (slot.flag1[0] == GROUND_FOG_RISING_WHITE || slot.flag1[0] == GROUND_FOG_RISING_SCATTERED) {
       alpha = 100;
       if (vec1.y > -10.0f) {
         alpha = static_cast<int>(150.0f - (vec1.y + 10.0f) * 15.0f);
       } else if (vec1.y < -40.0f) {
         alpha = 0;
       }
-    } else if (slot.flag1[0] == 15) {
+    } else if (slot.flag1[0] == GROUND_FOG_HORIZONTAL_DRIFT) {
       alpha = 255 - 2 * slot.flag1[2];
     } else {
       alpha = 50;
@@ -6613,48 +6732,45 @@ __declspec(safebuffers) void CEffectPrim::RenderGroundFog(matrix& wtm) {
       alpha = 0;
     }
 
-    if (slot.flag1[0] == 15) {
-      if (slot.flag1[5] == 7) {
+    if (slot.flag1[0] == GROUND_FOG_HORIZONTAL_DRIFT) {
+      if (slot.flag1[5] == FACING_QUAD_PINK_RED) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 70, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[5] == 8) {
+      } else if (slot.flag1[5] == FACING_QUAD_YELLOW) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 10, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       } else {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
     } else if (vec1.y <= 0.0f) {
-      if (slot.flag1[0] == 0) {
+      if (slot.flag1[0] == GROUND_FOG_DOUBLE_WHITE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 1) {
+      } else if (slot.flag1[0] == GROUND_FOG_DOUBLE_BLUE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 3) {
+      } else if (slot.flag1[0] == GROUND_FOG_YELLOW_GHOST) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 55, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 10 || slot.flag1[0] == 14) {
+      } else if (slot.flag1[0] == GROUND_FOG_WHITE || slot.flag1[0] == GROUND_FOG_RISING_WHITE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] != 11) {
+      } else if (slot.flag1[0] != GROUND_FOG_GRAY_WANDERING_GHOST) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
     }
 
-    vec1.Set(slot.vecTPre.x + corner1.x, slot.vecTPre.y + corner1.y, slot.vecTPre.z + corner1.z);
-    vec2.Set(slot.vecTPre.x + corner2.x, slot.vecTPre.y + corner2.y, slot.vecTPre.z + corner2.z);
-    vec3.Set(slot.vecTPre.x + corner3.x, slot.vecTPre.y + corner3.y, slot.vecTPre.z + corner3.z);
-    vec4.Set(slot.vecTPre.x + corner4.x, slot.vecTPre.y + corner4.y, slot.vecTPre.z + corner4.z);
+    translate(slot.vecTPre);
 
-    if (slot.flag1[0] <= 1 || slot.flag1[0] == 11) {
+    if (slot.flag1[0] <= GROUND_FOG_DOUBLE_BLUE || slot.flag1[0] == GROUND_FOG_GRAY_WANDERING_GHOST) {
       alpha = 250;
       if (vec1.y < -20.0f) {
         alpha = static_cast<int>((vec1.y + 20.0f) * 25.0f + 250.0f);
       }
-    } else if (slot.flag1[0] == 14 || slot.flag1[0] == 16) {
+    } else if (slot.flag1[0] == GROUND_FOG_RISING_WHITE || slot.flag1[0] == GROUND_FOG_RISING_SCATTERED) {
       alpha = 100;
       if (vec1.y > -10.0f) {
         alpha = static_cast<int>(150.0f - (vec1.y + 10.0f) * 15.0f);
       } else if (vec1.y < -40.0f) {
         alpha = 0;
       }
-    } else if (slot.flag1[0] == 15) {
+    } else if (slot.flag1[0] == GROUND_FOG_HORIZONTAL_DRIFT) {
       alpha = 255 - 2 * slot.flag1[3];
     } else {
       alpha = 50;
@@ -6670,48 +6786,45 @@ __declspec(safebuffers) void CEffectPrim::RenderGroundFog(matrix& wtm) {
       alpha = 0;
     }
 
-    if (slot.flag1[0] == 15) {
-      if (slot.flag1[5] == 7) {
+    if (slot.flag1[0] == GROUND_FOG_HORIZONTAL_DRIFT) {
+      if (slot.flag1[5] == FACING_QUAD_PINK_RED) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 70, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[5] == 8) {
+      } else if (slot.flag1[5] == FACING_QUAD_YELLOW) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 10, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       } else {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
     } else if (vec1.y <= 0.0f) {
-      if (slot.flag1[0] == 0) {
+      if (slot.flag1[0] == GROUND_FOG_DOUBLE_WHITE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 1) {
+      } else if (slot.flag1[0] == GROUND_FOG_DOUBLE_BLUE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 3) {
+      } else if (slot.flag1[0] == GROUND_FOG_YELLOW_GHOST) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 55, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 10 || slot.flag1[0] == 14) {
+      } else if (slot.flag1[0] == GROUND_FOG_WHITE || slot.flag1[0] == GROUND_FOG_RISING_WHITE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] != 11) {
+      } else if (slot.flag1[0] != GROUND_FOG_GRAY_WANDERING_GHOST) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
     }
 
-    vec1.Set(slot.vecTNow.x + corner1.x, slot.vecTNow.y + corner1.y, slot.vecTNow.z + corner1.z);
-    vec2.Set(slot.vecTNow.x + corner2.x, slot.vecTNow.y + corner2.y, slot.vecTNow.z + corner2.z);
-    vec3.Set(slot.vecTNow.x + corner3.x, slot.vecTNow.y + corner3.y, slot.vecTNow.z + corner3.z);
-    vec4.Set(slot.vecTNow.x + corner4.x, slot.vecTNow.y + corner4.y, slot.vecTNow.z + corner4.z);
+    translate(slot.vecTNow);
 
-    if (slot.flag1[0] <= 1 || slot.flag1[0] == 11) {
+    if (slot.flag1[0] <= GROUND_FOG_DOUBLE_BLUE || slot.flag1[0] == GROUND_FOG_GRAY_WANDERING_GHOST) {
       alpha = 250;
       if (vec1.y < -20.0f) {
         alpha = static_cast<int>((vec1.y + 20.0f) * 25.0f + 250.0f);
       }
-    } else if (slot.flag1[0] == 14 || slot.flag1[0] == 16) {
+    } else if (slot.flag1[0] == GROUND_FOG_RISING_WHITE || slot.flag1[0] == GROUND_FOG_RISING_SCATTERED) {
       alpha = 100;
       if (vec1.y > -10.0f) {
         alpha = static_cast<int>(150.0f - (vec1.y + 10.0f) * 15.0f);
       } else if (vec1.y < -40.0f) {
         alpha = 0;
       }
-    } else if (slot.flag1[0] == 15) {
+    } else if (slot.flag1[0] == GROUND_FOG_HORIZONTAL_DRIFT) {
       alpha = 255 - 2 * slot.flag1[4];
     } else {
       alpha = 50;
@@ -6727,26 +6840,31 @@ __declspec(safebuffers) void CEffectPrim::RenderGroundFog(matrix& wtm) {
       alpha = 0;
     }
 
-    if (slot.flag1[0] == 15) {
-      if (slot.flag1[5] == 7) {
+    if (slot.flag1[0] == GROUND_FOG_HORIZONTAL_DRIFT) {
+      if (slot.flag1[5] == FACING_QUAD_PINK_RED) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 70, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[5] == 8) {
+      } else if (slot.flag1[5] == FACING_QUAD_YELLOW) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 250, 250, 10, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       } else {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
     } else if (vec1.y <= 0.0f) {
-      if (slot.flag1[0] == 0) {
-        this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-        this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 1) {
-        this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-        this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 3) {
+      const char mode = slot.flag1[0];
+      if (mode == GROUND_FOG_DOUBLE_WHITE || mode == GROUND_FOG_DOUBLE_BLUE) {
+        unsigned char brightness;
+        if (mode == GROUND_FOG_DOUBLE_WHITE) {
+          this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+          brightness = 255;
+        } else {
+          this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 80, 80, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+          brightness = 80;
+        }
+        this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, brightness, brightness, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      } else if (slot.flag1[0] == GROUND_FOG_YELLOW_GHOST) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 55, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] == 10 || slot.flag1[0] == 14) {
+      } else if (slot.flag1[0] == GROUND_FOG_WHITE || slot.flag1[0] == GROUND_FOG_RISING_WHITE) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      } else if (slot.flag1[0] != 11) {
+      } else if (slot.flag1[0] != GROUND_FOG_GRAY_WANDERING_GHOST) {
         this->RenderTeiRect(&rpCnt, static_cast<short>(alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, 70, 120, 100, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       }
     }
@@ -6809,12 +6927,12 @@ void CEffectPrim::Render3DCasting2(matrix& wtm) {
       this->state.slots[ec].vecTNow.y = -ry;
 
       vec1 = this->state.slots[ec].vecTNow;
-      vec1.x += this->state.slots[ec].flag1[0];
-      vec1.z += this->state.slots[ec].flag1[1];
-
       vec2 = this->state.slots[ec].vecBNow;
+      vec1.x += this->state.slots[ec].flag1[0];
+      const float offsetZ = this->state.slots[ec].flag1[1];
+      vec2.z += offsetZ;
+      vec1.z += this->state.slots[ec].flag1[1];
       vec2.x += this->state.slots[ec].flag1[0];
-      vec2.z += this->state.slots[ec].flag1[1];
 
       vec3 = this->state.slots[ec].vecTPre;
       vec3.x += this->state.slots[ec].flag1[0];
@@ -6822,7 +6940,7 @@ void CEffectPrim::Render3DCasting2(matrix& wtm) {
 
       vec4 = this->state.slots[ec].vecBPre;
       vec4.x += this->state.slots[ec].flag1[0];
-      vec4.z += this->state.slots[ec].flag1[1];
+      vec4.z += offsetZ;
 
       if (order > 0) {
         this->RenderTeiRect(&rpCnt, order - 1, this->state.slots[ec].alphaB, this->state.slots[ec].alphaB, vec4, vec2, vec1, vec3, wtm, 0);
@@ -7321,13 +7439,14 @@ void CEffectPrim::RenderColorPaper(matrix& wtm) {
   float ry;
 
   for (int ec = 0; ec < 4; ++ec) {
-    if (this->state.slots[ec].life == 1) {
-      rx = this->state.slots[ec].maxHeight;
+    EffectPrimitiveSlot& slot = this->state.slots[ec];
+    if (slot.life == 1) {
+      rx = slot.maxHeight;
 
-      cs2 = g_cosTable[this->state.slots[ec].riseAngle];
-      sn2 = g_sinTable[this->state.slots[ec].riseAngle];
+      cs2 = g_cosTable[slot.riseAngle];
+      sn2 = g_sinTable[slot.riseAngle];
 
-      angle = this->state.slots[ec].rotStart;
+      angle = slot.rotStart;
       if (angle >= 360) {
         angle -= 360;
       }
@@ -7346,7 +7465,7 @@ void CEffectPrim::RenderColorPaper(matrix& wtm) {
       vec1.y = ry * cs2;
       vec1.z = ry * sn2;
 
-      angle = this->state.slots[ec].rotStart + 90;
+      angle = slot.rotStart + 90;
       if (angle >= 360) {
         angle -= 360;
       }
@@ -7365,7 +7484,7 @@ void CEffectPrim::RenderColorPaper(matrix& wtm) {
       vec2.y = ry * cs2;
       vec2.z = ry * sn2;
 
-      angle = this->state.slots[ec].rotStart + 180;
+      angle = slot.rotStart + 180;
       if (angle >= 360) {
         angle -= 360;
       }
@@ -7384,7 +7503,7 @@ void CEffectPrim::RenderColorPaper(matrix& wtm) {
       vec3.y = ry * cs2;
       vec3.z = ry * sn2;
 
-      angle = this->state.slots[ec].rotStart + 270;
+      angle = slot.rotStart + 270;
       if (angle >= 360) {
         angle -= 360;
       }
@@ -7403,14 +7522,14 @@ void CEffectPrim::RenderColorPaper(matrix& wtm) {
       vec4.y = ry * cs2;
       vec4.z = ry * sn2;
 
-      vec3 += this->state.slots[ec].vecBNow;
-      vec4 += this->state.slots[ec].vecBNow;
-      vec1 += this->state.slots[ec].vecBNow;
-      vec2 += this->state.slots[ec].vecBNow;
+      vec3 += slot.vecBNow;
+      vec4 += slot.vecBNow;
+      vec1 += slot.vecBNow;
+      vec2 += slot.vecBNow;
 
       this->RenderTeiRect(
-        &rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, static_cast<unsigned char>(static_cast<int>(this->state.slots[ec].height[0])),
-        static_cast<unsigned char>(static_cast<int>(this->state.slots[ec].height[1])), static_cast<unsigned char>(static_cast<int>(this->state.slots[ec].height[2])), 0.0f, 1.0f, 0.0f,
+        &rpCnt, slot.alphaB, vec1, vec2, vec3, vec4, wtm, 0, 0, 0, static_cast<unsigned char>(static_cast<int>(slot.height[0])),
+        static_cast<unsigned char>(static_cast<int>(slot.height[1])), static_cast<unsigned char>(static_cast<int>(slot.height[2])), 0.0f, 1.0f, 0.0f,
         1.0f, 0
       );
     }
@@ -7754,8 +7873,8 @@ void CEffectPrim::RenderMagicTarget(matrix& wtm) {
     column -= 3;
     row -= 3;
 
-    const float sn = g_sinTable[this->state.slots[ec].rotStart];
     const float cs = g_cosTable[this->state.slots[ec].rotStart];
+    const float sn = g_sinTable[this->state.slots[ec].rotStart];
 
     for (int z = 0; z < 7; ++z) {
       const float z0 = static_cast<float>(z) - 3.5f;
@@ -7852,7 +7971,7 @@ void CEffectPrim::Render2DPrimitive() {
 
   this->state.triangles[0].texture = this->state.textures[this->render.curMotion];
 
-  g_renderer->SubmitTriangle(this->state.triangles[0], static_cast<std::uint16_t>(this->state.useRenderFlag[0] ? this->state.renderFlag : 1));
+  g_renderer->SubmitTriangle(this->state.triangles[0], this->state.useRenderFlag[0] ? this->state.renderFlag : 1);
 
   this->state.triangles[1].vertices[0].x = (p3_y + this->render.position.x) - 0.5f;
   this->state.triangles[1].vertices[0].y = (p3_x + this->render.position.y) - 0.5f;
@@ -7880,7 +7999,7 @@ void CEffectPrim::Render2DPrimitive() {
 
   this->state.triangles[1].texture = this->state.textures[this->render.curMotion];
 
-  g_renderer->SubmitTriangle(this->state.triangles[1], static_cast<std::uint16_t>(this->state.useRenderFlag[0] ? this->state.renderFlag : 1));
+  g_renderer->SubmitTriangle(this->state.triangles[1], this->state.useRenderFlag[0] ? this->state.renderFlag : 1);
 
   if (this->state.slots[0].life == 'b') {
     for (const ActiveSkillEffect& effect : g_activeSkillEffects) {
@@ -7983,23 +8102,20 @@ void CEffectPrim::RenderSphere(matrix& wtm) {
   float temp;
   float temp1;
   float radian[4];
-  matrix mat1;
-  matrix mat2;
-  matrix mat3;
-  matrix mat4;
+  matrix mat[4];
   ZeroVector3d vec1;
   ZeroVector3d vec2;
   ZeroVector3d vec3;
   ZeroVector3d vec4;
   RenderVertex projected;
   int rpCnt = 0;
-  float incU = 1.0f / (360.0f / this->state.arcAngle);
-  float incV = 1.0f / (180.0f / this->state.arcAngle);
+  float incU = g_projectionDepthNumerator / (g_fullCircleAngle / this->state.arcAngle);
+  float incV = g_projectionDepthNumerator / (g_angleDivisor / this->state.arcAngle);
   float uVal;
   float vVal = 0.0f;
 
-  temp = 360.0f - this->state.arcAngle;
-  temp1 = 90.0f - this->state.arcAngle;
+  temp = g_fullCircleAngle - this->state.arcAngle;
+  temp1 = g_cameraYawOffset - this->state.arcAngle;
 
   for (i = -90.0f; i <= temp1; i += this->state.arcAngle) {
     uVal = 0.0f;
@@ -8007,24 +8123,24 @@ void CEffectPrim::RenderSphere(matrix& wtm) {
     for (j = 0.0f; j <= temp; j += this->state.arcAngle) {
       radian[0] = GetRadian(static_cast<int>(j + this->state.longitude));
       radian[1] = GetRadian(static_cast<int>(i));
-      radian[2] = GetRadian(static_cast<int>(j + this->state.arcAngle + 0.25f + this->state.longitude));
+      radian[2] = GetRadian(static_cast<int>(j + this->state.arcAngle + g_gageThreshold + this->state.longitude));
       radian[3] = GetRadian(static_cast<int>(i + this->state.arcAngle));
 
-      mat1.MakeXRotation(radian[1]);
-      mat1.AppendYRotation(radian[0]);
-      MatrixMult(vec1, vector3d{0.0f, 0.0f, this->state.radius}, mat1.values);
+      mat[2].MakeXRotation(radian[1]);
+      mat[2].AppendYRotation(radian[0]);
+      MatrixMult(vec1, vector3d{0.0f, 0.0f, this->state.radius}, mat[2].values);
 
-      mat2.MakeXRotation(radian[3]);
-      mat2.AppendYRotation(radian[0]);
-      MatrixMult(vec2, vector3d{0.0f, 0.0f, this->state.radius}, mat2.values);
+      mat[0].MakeXRotation(radian[3]);
+      mat[0].AppendYRotation(radian[0]);
+      MatrixMult(vec2, vector3d{0.0f, 0.0f, this->state.radius}, mat[0].values);
 
-      mat3.MakeXRotation(radian[1]);
-      mat3.AppendYRotation(radian[2]);
-      MatrixMult(vec3, vector3d{0.0f, 0.0f, this->state.radius}, mat3.values);
+      mat[1].MakeXRotation(radian[1]);
+      mat[1].AppendYRotation(radian[2]);
+      MatrixMult(vec3, vector3d{0.0f, 0.0f, this->state.radius}, mat[1].values);
 
-      mat4.MakeXRotation(radian[3]);
-      mat4.AppendYRotation(radian[2]);
-      MatrixMult(vec4, vector3d{0.0f, 0.0f, this->state.radius}, mat4.values);
+      mat[3].MakeXRotation(radian[3]);
+      mat[3].AppendYRotation(radian[2]);
+      MatrixMult(vec4, vector3d{0.0f, 0.0f, this->state.radius}, mat[3].values);
       vec1 += this->render.position;
       vec2 += this->render.position;
       vec3 += this->render.position;
@@ -8098,30 +8214,33 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiFacingSlots(matrix& wtm) {
   ZeroVector3d vec3;
   ZeroVector3d vec4;
 
-  for (int ec = 0; ec < 4; ++ec) {
+  const float& rectangle130_50 = g_effectIconOuterRadius;
 
-    const short alpha = this->state.slots[ec].alphaB;
-    if (this->state.slots[ec].life != 1 || alpha <= 0) {
+  for (int ec = 0; ec < 4; ++ec) {
+    EffectPrimitiveSlot& slot = this->state.slots[ec];
+
+    const short alpha = slot.alphaB;
+    if (slot.life != 1 || alpha <= 0) {
       continue;
     }
 
-    const float dist = this->state.slots[ec].distance * g_sinTable[static_cast<int>(this->state.slots[ec].height[8])] * 0.05f + this->state.slots[ec].distance;
-    const float shape = this->state.slots[ec].height[10];
+    const float dist = slot.distance * g_sinTable[static_cast<int>(slot.height[8])] * g_fireflyNormalDrift + slot.distance;
+    const float shape = slot.height[10];
 
-    int angle = this->state.slots[ec].fullDisplayAngle;
+    int angle = slot.fullDisplayAngle;
     vec1 = {dist * g_cosTable[angle], 0.0f, dist * g_sinTable[angle]};
 
-    if (shape == 0.0f) {
+    if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
       angle -= 90;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 1.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
       angle -= 60;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 2.0f) {
+    } else if (shape == rectangle130_50) {
       angle -= 130;
       if (angle < 0) {
         angle += 360;
@@ -8129,17 +8248,17 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiFacingSlots(matrix& wtm) {
     }
     vec2 = {dist * g_cosTable[angle], 0.0f, dist * g_sinTable[angle]};
 
-    if (shape == 0.0f) {
+    if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
       angle -= 90;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 1.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
       angle -= 120;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 2.0f) {
+    } else if (shape == rectangle130_50) {
       angle -= 50;
       if (angle < 0) {
         angle += 360;
@@ -8147,17 +8266,17 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiFacingSlots(matrix& wtm) {
     }
     vec3 = {dist * g_cosTable[angle], 0.0f, dist * g_sinTable[angle]};
 
-    if (shape == 0.0f) {
+    if (shape == static_cast<float>(TEI_QUAD_SQUARE)) {
       angle -= 90;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 1.0f) {
+    } else if (shape == static_cast<float>(TEI_QUAD_RECTANGLE_60_120)) {
       angle -= 60;
       if (angle < 0) {
         angle += 360;
       }
-    } else if (shape == 2.0f) {
+    } else if (shape == rectangle130_50) {
       angle -= 130;
       if (angle < 0) {
         angle += 360;
@@ -8165,8 +8284,8 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiFacingSlots(matrix& wtm) {
     }
     vec4 = {dist * g_cosTable[angle], 0.0f, dist * g_sinTable[angle]};
 
-    const char kind = this->state.slots[ec].flag1[2];
-    if (kind == 3) {
+    const char kind = slot.flag1[2];
+    if (kind == TEI_FACING_OFFSET_WHITE_ALPHA_BLEND) {
       vec1.x += 3.1f;
       vec2.x += 3.1f;
       vec3.x += 3.1f;
@@ -8175,7 +8294,7 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiFacingSlots(matrix& wtm) {
       vec3.z += 6.0f;
       vec2.z += 6.0f;
       vec1.z += 6.0f;
-    } else if (kind >= 17 && kind <= 31) {
+    } else if (kind >= TEI_FACING_RAISED_WHITE && kind <= TEI_FACING_UNKNOWN_31) {
       vec4.z += 6.0f;
       vec3.z += 6.0f;
       vec2.z += 6.0f;
@@ -8184,50 +8303,50 @@ __declspec(safebuffers) void CEffectPrim::RenderTeiFacingSlots(matrix& wtm) {
 
     this->Tei_TowardScreen(vec1, vec2, vec3, vec4, this->state.slots[0].alphaT, this->state.slots[1].alphaT);
 
-    const vector3d& base = this->state.slots[ec].vecBNow;
+    const vector3d& base = slot.vecBNow;
     vec1 += base;
     vec2 += base;
     vec3 += base;
     vec4 += base;
 
     switch (kind) {
-    case 0:
-    case 3:
-      this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 1, this->state.slots[ec].flag1[0], 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_WHITE_ALPHA_BLEND:
+    case TEI_FACING_OFFSET_WHITE_ALPHA_BLEND:
+      this->RenderTeiRect(&rpCnt, alpha, vec1, vec2, vec3, vec4, wtm, 1, slot.flag1[0], 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       break;
-    case 2:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 130, 130, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    case 4:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    case 5:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 125, 255, 125, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    case 10:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 150, 150, 150, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    case 12:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 50, 50, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-    case 15:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 51, 153, 153, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_PALE_BLUE:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 130, 130, 250, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_WHITE_ADDITIVE:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_SOFT_GREEN:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 125, 255, 125, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_GRAY:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 150, 150, 150, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_DARK_GRAY:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 50, 50, 50, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_TEAL:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 51, 153, 153, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       break;
-    case 16:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 1, this->state.slots[ec].flag1[0], 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 3);
+    case TEI_FACING_OVERHEAD_WHITE:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 1, slot.flag1[0], 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 3);
       break;
-    case 17:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_RAISED_WHITE:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       break;
-    case 18:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 5, 5, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 155, 155, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_RAISED_BLUE_GLOW:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 5, 5, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 155, 155, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       break;
-    case 19:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 5, 255, 5, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 155, 255, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_RAISED_GREEN_GLOW:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 5, 255, 5, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 155, 255, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       break;
-    case 20:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 255, 5, 5, 0.0f, 1.0f, 0.0f, 1.0f, 0);
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 255, 155, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_RAISED_RED_GLOW:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 255, 5, 5, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 255, 155, 155, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       break;
-    case 32:
-      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, this->state.slots[ec].flag1[0], 1, 255, 5, 5, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+    case TEI_FACING_RED_ADDITIVE:
+      this->RenderTeiRect(&rpCnt, alpha, vec2, vec1, vec4, vec3, wtm, 0, slot.flag1[0], 1, 255, 5, 5, 0.0f, 1.0f, 0.0f, 1.0f, 0);
       break;
     }
   }

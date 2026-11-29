@@ -1,4 +1,5 @@
 #include "UI/Dialogs/MessageBoxType.h"
+#include "Contents/Sprites/SpriteLayerOrder.h"
 #include "Render/DeviceContext/DCSurface.h"
 #include "Contents/Jobs/JobId.h"
 #include "Contents/Skin/SkinMgr.h"
@@ -55,6 +56,7 @@
 #include "UI/Login/UIMakeCharWnd.h"
 #include "Client/Mode/CLoginMode.h"
 #include "Client/Replay/Replay.h"
+#include "UI/Window/ReplayChunkTag.h"
 #include "Client/Application/Launcher.h"
 #include "UI/Lists/UIChatHisBox.h"
 #include "UI/Lists/UIMemberListBox.h"
@@ -115,7 +117,15 @@ const std::string s_messageBoxItemLinkOpening = "<ITEML>";
 // GLOBAL: gl_25154
 const std::string s_messageBoxItemLinkClosing = "</ITEML>";
 
+// GLOBAL: gl_26179
+extern const char g_uiTexturePathPrefix[] = "유저인터페이스\\";
+
 namespace {
+  enum LoginAccountClass : std::intptr_t {
+    LOGIN_ACCOUNT_CLASS_INTEGRATED = 0,
+    LOGIN_ACCOUNT_CLASS_RAGNAROK = 1,
+  };
+
   // INLINED
   int TileCount(int length, int tile) {
     const std::div_t tiles = std::div(length, tile);
@@ -144,6 +154,11 @@ namespace {
   // INLINED
   void AppendRecord(std::vector<unsigned char>& records, const std::vector<unsigned char>& record) {
     records.insert(records.end(), record.begin(), record.end());
+  }
+
+  // INLINED
+  unsigned char ReplayRecordOptionValue(int index) {
+    return Replay::Instance().header.options.values[index];
   }
 
   struct HangameJoinUrl {
@@ -314,8 +329,8 @@ void UIMakeCharWnd::Paint() {
     int offsetX = point.x;
     int offsetY = point.y;
 
-    if (i == 1) {
-      CActRes* body = static_cast<CActRes*>(ResourceMgr::Instance().Load(this->m_view.actionNames[0].c_str()));
+    if (i == SPRITE_LAYER_HEAD) {
+      CActRes* body = static_cast<CActRes*>(ResourceMgr::Instance().Load(this->m_view.actionNames[SPRITE_LAYER_BODY].c_str()));
       const ActionFrame& bodyFrame = body->Frame(this->m_view.action, this->m_view.frame);
       if (frame.anchorCount != 0 && bodyFrame.anchorCount != 0 && frame.anchors[0].attachmentId == bodyFrame.anchors[0].attachmentId) {
         offsetX += bodyFrame.anchors[0].x - frame.anchors[0].x;
@@ -325,12 +340,12 @@ void UIMakeCharWnd::Paint() {
 
     const std::uint32_t* palette = sprite->palette;
     switch (i) {
-    case 0:
+    case SPRITE_LAYER_BODY:
       if (this->m_view.bodyPalette) {
         palette = static_cast<CPaletteRes*>(ResourceMgr::Instance().Load(this->m_view.bodyPaletteName.c_str()))->palette;
       }
       break;
-    case 1:
+    case SPRITE_LAYER_HEAD:
       if (this->m_view.headPalette) {
         palette = static_cast<CPaletteRes*>(ResourceMgr::Instance().Load(this->m_view.headPaletteName.c_str()))->palette;
       }
@@ -427,14 +442,13 @@ long long UIBank_NewWnd::TransactionAmount(unsigned char deposit) {
   std::string text = this->m_amountEdit->Text();
   this->m_amountEdit->SetText("");
   if (std::string(LookupMessage(MSI_BANK_MAX)) == text) {
-    const long long balance = g_session.m_bankBalance;
     const long long cash = g_session.m_zeny;
     long long excess = 0;
-    if (cash + balance > 0x7FFFFFFF) {
-      excess = cash + balance - 0x7FFFFFFF;
+    if (cash + g_session.m_bankBalance > 0x7FFFFFFF) {
+      excess = cash + g_session.m_bankBalance - 0x7FFFFFFF;
     }
     if (deposit) {
-      if (balance >= 0x7FFFFFFF) {
+      if (g_session.m_bankBalance >= 0x7FFFFFFF) {
         g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_BANK_7_MINI)), 255, 0, 0, 0);
         this->m_status = LookupMessage(MSI_BANK_3_MINI);
         return 0;
@@ -452,12 +466,12 @@ long long UIBank_NewWnd::TransactionAmount(unsigned char deposit) {
       }
       return amount;
     }
-    if (0 == balance) {
+    if (0 == g_session.m_bankBalance) {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_BANK_0_MONEY)), 255, 0, 0, 0);
       this->m_status = LookupMessage(MSI_BANK_0_MINI);
       return 0;
     }
-    const long long amount = balance - excess;
+    const long long amount = g_session.m_bankBalance - excess;
     return cash + amount > 0x7FFFFFFF ? static_cast<long long>(0x7FFFFFFF - g_session.m_zeny) : amount;
   }
   if (text.empty()) {
@@ -592,11 +606,12 @@ void UIFrameWnd::DrawBorder(int x, int y, int width, int height) {
     bitmap = load("유저인터페이스\\sysbox_lm.bmp");
     this->DrawBitmap(x, y + 14 + i * 14, bitmap, false);
   }
+  const int top = y + 14;
   for (int i = 0; i < rows; ++i) {
     bitmap = load("유저인터페이스\\sysbox_rm.bmp");
-    this->DrawBitmap(x + width - bitmap->image.width, y + 14 + i * 14, bitmap, false);
+    this->DrawBitmap(x + width - bitmap->image.width, top + i * 14, bitmap, false);
   }
-  for (int i = 0; i < columns; ++i) {
+  for (int i = 0; i < TileCount(innerWidth, 14); ++i) {
     bitmap = load("유저인터페이스\\sysbox_md.bmp");
     this->DrawBitmap(x + 14 + i * 14, y + height - bitmap->image.height, bitmap, false);
   }
@@ -604,9 +619,11 @@ void UIFrameWnd::DrawBorder(int x, int y, int width, int height) {
   this->DrawBitmap(x, y + height - bitmap->image.height, bitmap, false);
   bitmap = load("유저인터페이스\\sysbox_rd.bmp");
   this->DrawBitmap(x + width - bitmap->image.width, y + height - bitmap->image.height, bitmap, false);
-  unsigned red, green, blue;
-  g_skinInfo.PaletteChannels(2, 2, red, green, blue);
-  this->FillRegion(x + 14, y + 14, innerWidth, innerHeight, RGB(red, green, blue));
+  {
+    unsigned red, green, blue;
+    g_skinInfo.PaletteChannels(2, 2, red, green, blue);
+    this->FillRegion(x + 14, y + 14, innerWidth, innerHeight, RGB(red, green, blue));
+  }
 }
 
 // INLINED
@@ -666,10 +683,10 @@ void UIMessageBox::Configure(
     this->m_message0 = ID_CANCEL;
   }
 
-  const std::string prefix("유저인터페이스\\");
+  const std::string prefix(g_uiTexturePathPrefix);
   const char* names[3][3] = {{"btn_ok", "btn_ok_a", "btn_ok_b"}, {"btn_ok", "btn_ok_a", "btn_ok_b"}, {"btn_cancel", "btn_cancel_a", "btn_cancel_b"}};
   int ids[3] = {ID_OK, ID_YES, ID_NO};
-  int positions[3][2] = {{189, height - 24}, {189, height - 24}, {189, height - 24}};
+  int positions[3][2] = {{189, height - 24}, {189, height - 24}, {234, height - 24}};
 
   switch (type) {
   case MESSAGE_BOX_CANCEL: {
@@ -854,9 +871,10 @@ int UIMonsterInfoWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, st
 // OFFSET: 0x008C1DB0
 // FUNCTION: fn_11817
 int UITalkboxTrapInputWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::intptr_t b, std::intptr_t c, std::intptr_t d) {
+  volatile std::intptr_t& arg = a;
   switch (message) {
   case UM_COMMAND:
-    switch (a) {
+    switch (arg) {
     case ID_OK: {
       TalkboxTrapRequest request;
       request.target.skillId = this->target.skillId;
@@ -873,7 +891,7 @@ int UITalkboxTrapInputWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
     return 0;
   case UM_SET_SKILL_INFO:
   {
-    const auto* target = reinterpret_cast<const TalkboxTrapTarget*>(a);
+    const auto* target = reinterpret_cast<const TalkboxTrapTarget*>(arg);
     this->target.skillId = target->skillId;
     this->target.cellX = target->cellX;
     this->target.cellY = target->cellY;
@@ -1173,7 +1191,7 @@ void UILoginWnd::SaveLogin() {
 void UIReplayRECControlWnd::ApplyMode() {
   this->Resize(194, 34);
 
-  if (this->mode == 0) {
+  if (this->mode == REPLAY_RECORDING_WINDOW_MODE_IDLE) {
     this->recordStopButton->Move(-100, -100);
 
     for (int index = 0; index < 5; ++index) {
@@ -1207,7 +1225,7 @@ void UIReplayRECControlWnd::ApplyMode() {
     }
     this->recordTimeText->Move(32, 12);
     this->tabs[0]->Move(6, 5);
-  } else if (this->mode == 1) {
+  } else if (this->mode == REPLAY_RECORDING_WINDOW_MODE_RECORDING) {
     this->recordStart = timeGetTime();
     this->recordStartButton->Move(-100, -100);
 
@@ -1242,7 +1260,7 @@ void UIReplayRECControlWnd::ApplyMode() {
     }
     this->recordTimeText->Move(32, 12);
     this->tabs[0]->Move(6, 5);
-  } else if (this->mode == 2) {
+  } else if (this->mode == REPLAY_RECORDING_WINDOW_MODE_OPTIONS) {
     this->Resize(194, 200);
     this->recordStartButton->Move(-100, -100);
     this->recordStopButton->Move(-100, -100);
@@ -1270,7 +1288,7 @@ void UIReplayRECControlWnd::ApplyMode() {
     this->options[9]->Move(104, 63);
     this->userFilenameCheckBox->Move(17, 160);
     this->rejectExistingNameCheckBox->Move(17, 178);
-  } else if (this->mode == 3) {
+  } else if (this->mode == REPLAY_RECORDING_WINDOW_MODE_FILENAME) {
     this->recordStartButton->Move(-100, -100);
     this->recordStopButton->Move(-100, -100);
     this->button_00C8->Move(-100, -100);
@@ -1342,6 +1360,25 @@ int UINoticeWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::in
     return 0;
   case UM_COMMAND:
     switch (a) {
+    case ID_PREV:
+      --this->m_index;
+      if (this->m_index < 0) {
+        this->m_index = 0;
+        return 0;
+      }
+      this->m_scroll = this->m_scrollPositions[this->m_index];
+      this->LoadNotice();
+      return 0;
+    case ID_NEXT: {
+      const int index = ++this->m_index;
+      if (index > this->m_noticeCount) {
+        this->m_index = this->m_noticeCount;
+        return 0;
+      }
+      this->m_scroll = this->m_scrollPositions[index];
+      this->LoadNotice();
+      return 0;
+    }
     case ID_OK: {
       g_soundMgr->PlayWave("버튼소리.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
       FILE* file = std::fopen("notice_read.txt", "wb");
@@ -1369,33 +1406,10 @@ int UINoticeWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::in
       std::fwrite(&position, 1, 1, file);
       std::fclose(file);
       g_windowMgr.CloseWindow(WID_NOTICEWND);
-      break;
+      return 0;
     }
-    case ID_NEXT:
-      ++this->m_index;
-
-      if (this->m_index > this->m_noticeCount) {
-        this->m_index = this->m_noticeCount;
-        return 0;
-      }
-
-      this->m_scroll = this->m_scrollPositions[this->m_index];
-      this->LoadNotice();
-      break;
-    case ID_PREV:
-      --this->m_index;
-
-      if (this->m_index < 0) {
-        this->m_index = 0;
-        return 0;
-      }
-
-      this->m_scroll = this->m_scrollPositions[this->m_index];
-      this->LoadNotice();
-      break;
     }
-
-    return 0;
+    break;
   case UM_SCROLLVERT:
   case UM_SCROLLVERTPAGEUP:
   case UM_SCROLLVERTPAGEDOWN: {
@@ -1422,6 +1436,8 @@ int UINoticeWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::in
   default:
     return UIFrameWnd::SendMsg(sender, message, a, b, c, d);
   }
+
+  return 0;
 }
 
 // OFFSET: 0x008BB070
@@ -1494,7 +1510,7 @@ void UIReplayRECControlWnd::Paint() {
   this->DrawRoundedOutline(2, 2, this->geometry.width - 4, 30, 0xFFFFFF);
   this->DrawRoundedOutline(3, 3, this->geometry.width - 6, 28, 0xAD7B84);
 
-  if (this->mode == 2) {
+  if (this->mode == REPLAY_RECORDING_WINDOW_MODE_OPTIONS) {
     this->DrawFilledRoundedOutline(0, 34, this->geometry.width, this->geometry.height - 34, 0xDEDEDE);
     this->DrawFilledRoundedOutline(4, 38, this->geometry.width - 8, 95, 0xFFFFFF);
     this->DrawFilledRoundedOutline(4, 138, this->geometry.width - 8, 57, 0xFFFFFF);
@@ -1519,7 +1535,7 @@ void UISelectReplayDataWnd::Paint() {
 void UISelectServerWnd::Paint() {
   const char* title = LookupMessage(MSI_SERVICESELECT);
 
-  if (g_modeMgr.GetLoginMode()->cursorType == 30) {
+  if (g_modeMgr.GetLoginMode()->cursorType == LOGIN_STATE_SELECT_MAP) {
     title = LookupMessage(MSI_SHOW_MAPNAMETITLE);
   }
 
@@ -1569,7 +1585,7 @@ void UIMakeCharWnd::InitHairControls() {
   const std::string prefix("유저인터페이스\\");
   const char* names[2][3] = {{"btn_ok", "btn_ok_a", "btn_ok_b"}, {"btn_cancel", "btn_cancel_a", "btn_cancel_b"}};
   const char* tooltips[2] = {"", ""};
-  int ids[2] = {184, 185};
+  int ids[2] = {ID_OK, ID_CANCEL};
   int positions[2][2] = {{57, 262}, {104, 262}};
 
   for (int index = 0; index < 2; ++index) {
@@ -1696,7 +1712,7 @@ void UIChatRoomWnd::OnCreate(int, int) {
 void UINoticeWnd::OnCreate(int, int) {
   const std::string prefix("유저인터페이스\\");
   const char* names[3][3] = {{"btn_ok", "btn_ok_a", "btn_ok_b"}, {"btn_back", "btn_back_a", "btn_back_b"}, {"btn_next", "btn_next_a", "btn_next_b"}};
-  int ids[3] = {184, 246, 218};
+  int ids[3] = {ID_OK, ID_PREV, ID_NEXT};
   int positions[3][2] = {{534, 376}, {244, 376}, {294, 376}};
 
   for (int index = 0; index < 3; ++index) {
@@ -1725,10 +1741,9 @@ void UINoticeWnd::OnCreate(int, int) {
     std::fclose(file);
   }
 
-  unsigned char flag;
   if (!std::fopen("notice_read.txt", "r")) {
     FILE* file = std::fopen("notice_read.txt", "wb");
-    flag = 0;
+    unsigned char flag = 0;
     std::fwrite(&flag, 1, 1, file);
     std::fclose(file);
   }
@@ -1756,25 +1771,32 @@ void UINoticeWnd::OnCreate(int, int) {
   int lineCount = 1;
   this->lineCount = 0;
   for (int i = 0; i < patchSize; ++i) {
-    const char c = patchText[i];
-    if (c == '\n') {
+    switch (patchText[i]) {
+    case '\n':
       patchText[i] = 0;
-      lines[lineCount] = i + 1;
-      ++lineCount;
+      lines[lineCount++] = i + 1;
       if (lineCount > 20) {
         lineCount = 20;
       }
       ++this->lineCount;
-    } else if (c == '\r') {
+      break;
+    case '\r':
       patchText[i] = 0;
-    } else if (c == '^') {
-      const int previous = lineCount - 1;
+      break;
+    case '^':
+      --lineCount;
+      if (lineCount < 0) {
+        lineCount = 0;
+      }
       this->m_bottomPositions[this->m_noticeCount] = this->lineCount - 1;
       ++this->m_noticeCount;
       this->m_scrollPositions[this->m_noticeCount] = this->lineCount + 1;
-      lineCount = previous < 0 ? 0 : previous;
-    } else if (i < checkSize && static_cast<unsigned int>(i) < 1000 && c != checkText[i]) {
-      ++changed;
+      break;
+    default:
+      if (i < checkSize && static_cast<unsigned int>(i) < 1000 && patchText[i] != checkText[i]) {
+        ++changed;
+      }
+      break;
     }
   }
 
@@ -1786,6 +1808,7 @@ void UINoticeWnd::OnCreate(int, int) {
 
   if (changed == 0) {
     FILE* file = std::fopen("notice_read.txt", "rb");
+    unsigned char flag;
     std::fread(&flag, 1, 1, file);
     std::fclose(file);
     if (flag == 0xFF) {
@@ -1793,25 +1816,25 @@ void UINoticeWnd::OnCreate(int, int) {
     }
   } else {
     FILE* file = std::fopen("notice_read.txt", "wb");
-    flag = 0;
+    unsigned char flag = 0;
     std::fwrite(&flag, 1, 1, file);
     std::fclose(file);
   }
 
-  for (int i = 0, y = 22; y < 364; ++i, y += 18) {
-    const char* text;
+  for (int i = 0; i < 19; ++i) {
     if (i < lineCount) {
       this->m_texts[i]->SetSize(540, 16);
       this->m_texts[i]->SetFont(0, 16, 0, 0);
-      text = patchText + lines[i];
+      this->m_texts[i]->SetText(patchText + lines[i], 1);
+      this->m_texts[i]->Move(30, 22 + i * 18);
+      this->AddChild(this->m_texts[i]);
     } else {
       this->m_texts[i]->SetSize(540, 16);
       this->m_texts[i]->SetFont(0, 16, 0, 0);
-      text = "";
+      this->m_texts[i]->SetText("", 1);
+      this->m_texts[i]->Move(30, 22 + i * 18);
+      this->AddChild(this->m_texts[i]);
     }
-    this->m_texts[i]->SetText(text, 1);
-    this->m_texts[i]->Move(30, y);
-    this->AddChild(this->m_texts[i]);
   }
 
   this->m_scrollBar = new UIScrollBar();
@@ -1835,12 +1858,14 @@ void UINoticeWnd::OnCreate(int, int) {
   copy[size] = 0;
   std::fclose(source);
   for (int i = 0; i < size; ++i) {
-    std::fwrite(&copy[i], 1, 1, target);
+    std::fwrite(copy, 1, 1, target);
+    ++copy;
   }
   std::fclose(target);
 
   if (changed == 0) {
     FILE* file = std::fopen("notice_read.txt", "rb");
+    unsigned char flag;
     std::fread(&flag, 1, 1, file);
     std::fclose(file);
     if (flag != 0xFF) {
@@ -1869,7 +1894,7 @@ void UIReplayRECControlWnd::OnCreate(int, int) {
     LookupMessage(MSI_REPLAY_TIME), LookupMessage(MSI_CHARACTER_INFO),  LookupMessage(MSI_EQUIPED_ITEM),  LookupMessage(MSI_ITEM),  LookupMessage(MSI_SKILLLIST), LookupMessage(MSI_REPLAY_PARTYFRIEND),
     LookupMessage(MSI_REPLAY_CHAT), LookupMessage(MSI_REPLAY_SHORTCUTS), LookupMessage(MSI_REPLAY_AUTOMATICFILENAME), LookupMessage(MSI_REPLAY_CHECKINGFILE),
   };
-  int ids[6] = {420, 421, 422, 423, 424, 425};
+  int ids[6] = {ID_START_REPLAY_RECORDING, ID_STOP_REPLAY_RECORDING, ID_CONFIRM_REPLAY_RECORDING_PATH, ID_REPLAY_RECORDING_OPTIONS, ID_CANCEL_REPLAY_RECORDING_OPTIONS, ID_CLOSE_REPLAY_RECORDING};
 
   for (int index = 0; index < 2; ++index) {
     this->buttons[index] = new UIReplayButton();
@@ -1900,7 +1925,7 @@ void UIReplayRECControlWnd::OnCreate(int, int) {
     this->tabs[index]->SetBitmap((prefix + names[index + 6] + ".bmp").c_str());
     this->tabs[index]->SetSize(this->tabs[index]->geometry.width, this->tabs[index]->geometry.height);
     this->tabs[index]->Move(-100, -100);
-    this->tabs[index]->SetId(reinterpret_cast<int>(tooltips[index]));
+    this->tabs[index]->SetId(ids[index + 6]);
     this->AddChild(this->tabs[index]);
   }
 
@@ -1924,7 +1949,7 @@ void UIReplayRECControlWnd::OnCreate(int, int) {
     this->options[index]->SetSize(70, 12);
     this->options[index]->SetImages("유저인터페이스\\checkbox_1.bmp", "유저인터페이스\\checkbox_0.bmp", optionNames[index]);
     this->options[index]->Move(-100, -100);
-    this->options[index]->SetChecked(Replay::Instance().header.options.Get(static_cast<ReplayRecordOption>(index)));
+    this->options[index]->SetChecked(ReplayRecordOptionValue(index));
     this->AddChild(this->options[index]);
   }
 
@@ -1950,10 +1975,7 @@ void UIReplayRECControlWnd::OnCreate(int, int) {
   this->filenameEdit->maximum = 80;
   this->filenameEdit->Background(232, 232, 232);
   this->filenameEdit->SetText("");
-  std::string& tooltip = this->filenameEdit->tooltip;
-  if (const char* text = LookupMessage(MSI_REPLAY_ENTERTHEFILENAME)) {
-    tooltip = text;
-  }
+  this->filenameEdit->SetTooltip(LookupMessage(MSI_REPLAY_ENTERTHEFILENAME));
   this->AddChild(this->filenameEdit);
   this->filenameEdit->SelectAll();
   this->ApplyMode();
@@ -1973,14 +1995,14 @@ void UISelectReplayDataWnd::OnCreate(int width, int height) {
   this->m_list->SetId(ID_OK);
   this->AddChild(this->m_list);
 
-  const std::string prefix("유저인터페이스\\");
+  const std::string prefix(g_uiTexturePathPrefix);
   const char* names[4][3] = {
     {"btn_ok", "btn_ok_a", "btn_ok_b"},
     {"btn_cancel", "btn_cancel_a", "btn_cancel_b"},
     {"login_interface\\btn_exit", "login_interface\\btn_exit_a", "login_interface\\btn_exit_b"},
     {"replay_interface\\btn_selectserver", "replay_interface\\btn_selectserver_a", "replay_interface\\btn_selectserver_b"},
   };
-  int ids[4] = {184, 185, 221, 400};
+  int ids[4] = {ID_OK, ID_CANCEL, ID_EXIT, ID_SELECT_REPLAY};
   int positions[4][2] = {{189, height - 25}, {-100, -100}, {234, height - 25}, {100, height - 25}};
 
   for (int index = 0; index < 4; ++index) {
@@ -2024,7 +2046,7 @@ void UITalkboxTrapInputWnd::OnCreate(int, int) {
 
   const std::string prefix("유저인터페이스\\");
   const char* names[2][3] = {{"btn_ok", "btn_ok_a", "btn_ok_b"}, {"btn_cancel", "btn_cancel_a", "btn_cancel_b"}};
-  int ids[2] = {184, 185};
+  int ids[2] = {ID_OK, ID_CANCEL};
   int positions[2][2] = {{189, 96}, {234, 96}};
 
   for (int index = 0; index < 2; ++index) {
@@ -2314,17 +2336,17 @@ int UIReplayRECControlWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
     switch (a) {
     case ID_START_REPLAY_RECORDING:
       if (!this->replayPathEnabled) {
-        this->mode = 1;
+        this->mode = REPLAY_RECORDING_WINDOW_MODE_RECORDING;
         g_modeMgr.currentMode->SendMsg(MM_START_REPLAY_RECORDING, 0, 0, 0, 0);
         this->ApplyMode();
         break;
       }
 
-      this->mode = 3;
+      this->mode = REPLAY_RECORDING_WINDOW_MODE_FILENAME;
       this->ApplyMode();
       break;
     case ID_STOP_REPLAY_RECORDING:
-      this->mode = 0;
+      this->mode = REPLAY_RECORDING_WINDOW_MODE_IDLE;
       this->ApplyMode();
       g_modeMgr.currentMode->SendMsg(MM_STOP_REPLAY_RECORDING, 0, 0, 0, 0);
       break;
@@ -2345,22 +2367,22 @@ int UIReplayRECControlWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
       this->filenameEdit->SetText("");
       g_modeMgr.currentMode->SendMsg(MM_START_REPLAY_RECORDING, 0, 0, 0, 0);
 
-      if (Replay::Instance().state != 1) {
-        this->mode = 1;
+      if (Replay::Instance().state != REPLAY_STATE_IDLE) {
+        this->mode = REPLAY_RECORDING_WINDOW_MODE_RECORDING;
         this->ApplyMode();
       }
       break;
     }
     case ID_REPLAY_RECORDING_OPTIONS:
-      this->mode = 2;
+      this->mode = REPLAY_RECORDING_WINDOW_MODE_OPTIONS;
       this->ApplyMode();
       break;
     case ID_CANCEL_REPLAY_RECORDING_OPTIONS:
-      this->mode = 0;
+      this->mode = REPLAY_RECORDING_WINDOW_MODE_IDLE;
       this->ApplyMode();
       break;
     case ID_CLOSE_REPLAY_RECORDING:
-      this->mode = 0;
+      this->mode = REPLAY_RECORDING_WINDOW_MODE_IDLE;
       g_windowMgr.CloseWindow(WID_REPLAYRECCONTROLWND);
       break;
     case ID_CHECK:
@@ -2381,7 +2403,7 @@ int UIReplayRECControlWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
           for (int index = 0; index < 10; ++index) {
             if (index != 9) {
               this->recordOptions[index] = 1;
-              this->options[index]->SetChecked(1);
+              this->options[index]->SetChecked(CHECKBOX_CHECKED);
             }
           }
         }
@@ -2391,19 +2413,19 @@ int UIReplayRECControlWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
         if (b == 0) {
           for (int index = 1; index < 10; ++index) {
             this->recordOptions[index] = 0;
-            this->options[index]->SetChecked(0);
+            this->options[index]->SetChecked(CHECKBOX_UNCHECKED);
           }
         }
 
         this->recordOptions[0] = b != 0;
       } else {
         if (b == 1) {
-          if (this->options[0]->geometry.state == 0) {
-            this->options[0]->SetChecked(1);
+          if (this->options[0]->geometry.state == CHECKBOX_UNCHECKED) {
+            this->options[0]->SetChecked(CHECKBOX_CHECKED);
             this->recordOptions[0] = 1;
           }
-        } else if (this->options[9]->geometry.state == 1) {
-          this->options[9]->SetChecked(0);
+        } else if (this->options[9]->geometry.state == CHECKBOX_CHECKED) {
+          this->options[9]->SetChecked(CHECKBOX_UNCHECKED);
           this->recordOptions[9] = 0;
         }
 
@@ -2430,7 +2452,7 @@ int UIReplayRECControlWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
     this->InvalidateChildren();
     break;
   case UM_REPLAY_FRAMED_DATA:
-  case 251:
+  case UM_UNKNOWN_251:
     break;
   default:
     return UIFrameWnd::SendMsg(sender, message, a, b, c, d);
@@ -2501,7 +2523,7 @@ password:
 
 // OFFSET: 0x008C36F0
 // FUNCTION: fn_11830
-void UIChatRoomWnd::SaveChatLog() {
+void UIChatRoomWnd::WriteChatToFile() {
   int index = 0;
   char path[2048];
   std::sprintf(path, "%s\\Chat", g_applicationDirectory);
@@ -2536,28 +2558,28 @@ void UIChatRoomWnd::SaveChatLog() {
 // FUNCTION: fn_11725
 std::vector<unsigned char> UIChatRoomWnd::SerializeReplayData() {
   std::vector<unsigned char> records;
-  AppendRecord(records, BuildReplayTaggedRecord(0x5014, nullptr, 0));
-  AppendRecord(records, BuildReplayTaggedRecord(0x5016, this->saved, 0x10));
-  AppendRecord(records, BuildReplayTaggedRecord(0x5017, this->info.title.data(), static_cast<std::uint32_t>(this->info.title.size())));
-  AppendRecord(records, BuildReplayTaggedRecord(0x5018, this->info.password.data(), static_cast<std::uint32_t>(this->info.password.size())));
-  AppendRecord(records, BuildReplayTaggedRecord(0x5019, &this->info.type, 4));
-  AppendRecord(records, BuildReplayTaggedRecord(0x501A, &this->info.memberCount, 4));
-  AppendRecord(records, BuildReplayTaggedRecord(0x501B, &this->info.memberLimit, 4));
-  AppendRecord(records, BuildReplayTaggedRecord(0x501C, &this->info.id, 4));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_BEGIN, nullptr, 0));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_SAVED, this->saved, 0x10));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_TITLE, this->info.title.data(), static_cast<std::uint32_t>(this->info.title.size())));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_PASSWORD, this->info.password.data(), static_cast<std::uint32_t>(this->info.password.size())));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_TYPE, &this->info.type, 4));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_MEMBER_COUNT, &this->info.memberCount, 4));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_MEMBER_LIMIT, &this->info.memberLimit, 4));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_ID, &this->info.id, 4));
 
   for (auto it = this->memberRoles.begin(); it != this->memberRoles.end(); ++it) {
-    if (it->second == 0) {
+    if (it->second == CHAT_ROOM_ROLE_OWNER) {
       AppendRecord(records, MakeChatRoomRecord(0x501E, it->first.data(), static_cast<std::uint32_t>(it->first.size())));
     }
   }
 
   for (auto it = this->memberRoles.begin(); it != this->memberRoles.end(); ++it) {
-    if (it->second != 0) {
+    if (it->second != CHAT_ROOM_ROLE_OWNER) {
       AppendRecord(records, MakeChatRoomRecord(0x501F, it->first.data(), static_cast<std::uint32_t>(it->first.size())));
     }
   }
 
-  AppendRecord(records, BuildReplayTaggedRecord(0x5015, nullptr, 0));
+  AppendRecord(records, BuildReplayTaggedRecord(REPLAY_CHUNK_CHAT_ROOM_END, nullptr, 0));
   return records;
 }
 
@@ -2646,14 +2668,14 @@ UINoticeWnd::UINoticeWnd() : UIFrameWnd(0) {
 // FUNCTION: fn_11737
 void UIBank_NewWnd::OnCreate(int, int) {
   this->AddCloseButton("닫기", 0);
-  this->AddBitmapButton(462, 209, 77, "bank\\btn_deposit", LookupMessage(MSI_BANK_4));
-  this->AddBitmapButton(463, 209, 102, "bank\\btn_withdraw", LookupMessage(MSI_BANK_5));
-  this->AddBitmapButton(279, 177, 89, "bank\\btn_upper", LookupMessage(MSI_BANK_6));
-  this->AddBitmapButton(280, 177, 99, "bank\\btn_buttom", LookupMessage(MSI_BANK_7));
-  this->AddBitmapButton(392, 189, 132, "bank\\btn_10mil", "+ 100,000");
-  this->AddBitmapButton(391, 141, 132, "bank\\btn_100mil", "+ 1,000,000");
-  this->AddBitmapButton(390, 93, 132, "bank\\btn_1000mil", "+ 10,000,000");
-  this->AddBitmapButton(389, 45, 132, "bank\\btn_max", LookupMessage(MSI_BANK_MAX));
+  this->AddBitmapButton(ID_BANK_DEPOSIT, 209, 77, "bank\\btn_deposit", LookupMessage(MSI_BANK_4));
+  this->AddBitmapButton(ID_BANK_WITHDRAW, 209, 102, "bank\\btn_withdraw", LookupMessage(MSI_BANK_5));
+  this->AddBitmapButton(ID_UP, 177, 89, "bank\\btn_upper", LookupMessage(MSI_BANK_6));
+  this->AddBitmapButton(ID_DOWN, 177, 99, "bank\\btn_buttom", LookupMessage(MSI_BANK_7));
+  this->AddBitmapButton(ID_BANK_ADD_100K, 189, 132, "bank\\btn_10mil", "+ 100,000");
+  this->AddBitmapButton(ID_BANK_ADD_1M, 141, 132, "bank\\btn_100mil", "+ 1,000,000");
+  this->AddBitmapButton(ID_BANK_ADD_10M, 93, 132, "bank\\btn_1000mil", "+ 10,000,000");
+  this->AddBitmapButton(ID_BANK_MAX, 45, 132, "bank\\btn_max", LookupMessage(MSI_BANK_MAX));
 
   this->m_amountEdit = new UIEditCtrl();
   this->m_amountEdit->SetSize(99, 17);
@@ -2747,7 +2769,7 @@ int UIReplayControlWnd::SendMsg(UIWindow* sender, int message, std::intptr_t arg
   case UM_REFRESH:
     this->RefreshInfo();
     break;
-  case 251:
+  case UM_UNKNOWN_251:
     break;
   default:
     return UIFrameWnd::SendMsg(sender, message, argument1, argument2, argument3, argument4);
@@ -2827,7 +2849,7 @@ int UISelectReplayDataWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
     switch (a) {
     case ID_CANCEL:
     case ID_SELECT_REPLAY:
-      Replay::Instance().SetState(1);
+      Replay::Instance().SetState(REPLAY_STATE_IDLE);
       g_windowMgr.Schedule(this);
       g_modeMgr.currentMode->SendMsg(LMM_REPLAY_SELECT_SERVER, 0, 0, 0, 0);
       return 0;
@@ -2862,7 +2884,7 @@ int UISelectReplayDataWnd::SendMsg(UIWindow* sender, int message, std::intptr_t 
     this->UpdateInfo();
     this->Invalidate();
     break;
-  case 89:
+  case UM_ENABLE_EXIT:
     this->m_serverButton->Move(234, this->m_serverButton->geometry.y);
     break;
   default:
@@ -3037,7 +3059,7 @@ int UISelectServerWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, s
       break;
     }
     break;
-  case 89:
+  case UM_ENABLE_EXIT:
     this->m_okButton->Move(234, this->m_okButton->geometry.y);
     break;
   default:
@@ -3273,8 +3295,8 @@ int UILoginWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::int
   case UM_COMMAND:
     switch (a) {
     case ID_MAKEACCOUNT:
-      if (g_serviceType == 0) {
-        if (g_session.m_channelCopId == 1) {
+      if (g_serviceType == ServiceKorea) {
+        if (g_session.m_channelCopId == CHANNEL_COP_HANGAME) {
           g_modeMgr.Quit();
           const char* url = HangameJoinUrl()().Text();
           ShellExecuteA(hWnd, OBFUSCATE_TEXT_NAMED("open", 0x839B27DF8F5967B3ULL, verbName), url, nullptr, nullptr, SW_SHOWNORMAL);
@@ -3291,7 +3313,7 @@ int UILoginWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::int
       CSoundMgr* const soundMgr = g_soundMgr;
       soundMgr->PlayWave(OBFUSCATE_TEXT_NAMED("버튼소리.wav", 0x452FEF0D7FC95565ULL, soundName), 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
       if (this->passwordEdit->Length() >= 6 && this->idEdit->Length() >= 4) {
-        g_modeMgr.currentMode->SendMsg(LMM_SET_STATE_GET_EMAIL_ADDRESS, 38, 0, 0, 0);
+        g_modeMgr.currentMode->SendMsg(LMM_SET_STATE_GET_EMAIL_ADDRESS, LOGIN_STATE_CONNECT_AGENCY, 0, 0, 0);
         StringFormat(g_launchAccountPassword, 24, static_cast<std::size_t>(-1), "%s", this->idEdit->Text());
         CMode* passwordMode = g_modeMgr.currentMode;
         passwordMode->SendMsg(LMM_PASSWORD, reinterpret_cast<int>(this->passwordEdit->Text()), 0, 0, 0);
@@ -3323,6 +3345,7 @@ int UILoginWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::int
       this->SaveLogin();
       break;
     case ID_CLASSCOMBO: {
+      int x = 60;
       if (g_windowMgr.comboBoxWnd != nullptr) {
         g_windowMgr.CloseWindow(WID_COMBOBOXWND);
       }
@@ -3332,25 +3355,24 @@ int UILoginWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::int
       for (unsigned int index = 0; index < this->savedAccounts.size(); ++index) {
         list->SendMsg(nullptr, UM_ADDITEM, reinterpret_cast<std::intptr_t>(this->savedAccounts[index].c_str()), 0, 0, 0);
       }
-      list->SendMsg(nullptr, UM_SETCURITEM, 0, 0, 0, 0);
       int height = count * 16;
+      list->SendMsg(nullptr, UM_SETCURITEM, 0, 0, 0, 0);
       if (height > 48) {
         height = 48;
       }
       list->Resize(74, height);
       list->SendMsg(nullptr, UM_SET_CALLER_WID, 3, 0, 0, 0);
-      int x = 60;
       int y = 96;
       this->ToScreen(x, y);
       list->Move(x + 1, y);
       break;
     }
-    case 359:
-      g_session.m_channelCopId = 0;
+    case ID_B_GRAVITY:
+      g_session.m_channelCopId = CHANNEL_COP_GRAVITY;
       this->Invalidate();
       break;
-    case 360:
-      g_session.m_channelCopId = 2;
+    case ID_B_HANGAME:
+      g_session.m_channelCopId = CHANNEL_COP_HANGAME_BUTTON;
       this->Invalidate();
       break;
     }
@@ -3358,11 +3380,11 @@ int UILoginWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::int
   case UM_COMBOBOX_SELECTED:
     if (sender == this->loginTypeCombo) {
       switch (a) {
-      case 0: {
+      case LOGIN_ACCOUNT_CLASS_INTEGRATED: {
         this->loginExtra = OBFUSCATE_TEXT("G000", 0x9FED7DA189490D5DULL);
         break;
       }
-      case 1: {
+      case LOGIN_ACCOUNT_CLASS_RAGNAROK: {
         this->loginExtra = OBFUSCATE_TEXT("G007", 0xFBD599E117C547C1ULL);
         break;
       }
@@ -3780,7 +3802,7 @@ int UIPetInfoWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
 
   switch (message) {
   case UM_DEFPUSH:
-    return 0;
+    break;
   case UM_COMBOBOX_SELECTED: {
     CGameMode* mode = g_modeMgr.GetGameMode();
     switch (a) {
@@ -3792,20 +3814,16 @@ int UIPetInfoWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
       this->feedConfirmationWnd = new UINormalMB();
       this->feedConfirmationWnd->Create(this, LookupMessage(MSI_SURE_TO_FEED_PET), 2, true, nullptr, 280, 120, nullptr);
       g_windowMgr.AddRendered(this->feedConfirmationWnd);
-      g_windowMgr.CloseWindow(WID_COMBOBOXIDWND);
-      return 0;
+      break;
     case ID_PET_PERFORMANCE:
       mode->SendMsg(MM_COMMAND_PET, 2, 0, 0, 0);
-      g_windowMgr.CloseWindow(WID_COMBOBOXIDWND);
-      return 0;
+      break;
     case ID_PET_UNEQUIP_ACCESSORY:
       mode->SendMsg(MM_COMMAND_PET, 4, 0, 0, 0);
-      g_windowMgr.CloseWindow(WID_COMBOBOXIDWND);
-      return 0;
+      break;
     case ID_PET_RETURN_TO_EGG:
       mode->SendMsg(MM_COMMAND_PET, 3, 0, 0, 0);
-      g_windowMgr.CloseWindow(WID_COMBOBOXIDWND);
-      return 0;
+      break;
     case ID_PET_EVOLUTION:
       if (g_session.m_petFriendly > 900) {
         g_windowMgr.CloseWindow(WID_COMBOBOXIDWND);
@@ -3813,15 +3831,13 @@ int UIPetInfoWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
         const int petEgg = g_session.LookupClientItemByIdentity(g_session.petEggIndex).GetItemId();
         window->SendMsg(nullptr, UM_SET_PET_EVOLUTION_MATERIALS, petEgg, b, 0, 0);
         this->SendMsg(nullptr, UM_COMMAND, ID_CLOSE, 0, 0, 0);
-        g_windowMgr.CloseWindow(WID_COMBOBOXIDWND);
-        return 0;
+        break;
       }
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_PET_EVOLUTION_FAIL_RG_FAMILIAR)), 255, 0, 0, 0);
       break;
     }
     g_windowMgr.CloseWindow(WID_COMBOBOXIDWND);
-    return 0;
-  }
+  } break;
   case UM_COMMAND:
     if (a == ID_OK || a == ID_CLOSE) {
       this->RecordResponse(static_cast<int>(a), b, c, d);
@@ -3831,34 +3847,36 @@ int UIPetInfoWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
     case ID_OK:
       if (std::strlen(this->nameEdit->Text()) >= 24) {
         g_windowMgr.Confirm(LookupMessage(MSI_PETNAME_IN23), 0, true, false, 0, "메시지", 280, 120, 0);
-        return 0;
+        break;
       }
       if (_mbsstr(reinterpret_cast<const unsigned char*>(this->nameEdit->Text()), reinterpret_cast<const unsigned char*>(s_messageBoxItemLinkOpening.c_str())) ||
           _mbsstr(reinterpret_cast<const unsigned char*>(this->nameEdit->Text()), reinterpret_cast<const unsigned char*>(s_messageBoxItemLinkClosing.c_str()))) {
         g_windowMgr.Confirm(LookupMessage(MSI_NOT_USING_TAG_TO_NAME), 0, true, false, 0, "메시지", 280, 120, 0);
-        return 0;
+        break;
       }
       {
         char text[512];
         std::sprintf(text, LookupMessage(MSI_CHANGE_PETNAME), this->nameEdit->Text());
-        if (g_windowMgr.Confirm(text, 2, false, false, 0, "메시지", 280, 120, 0) != ID_NO) {
-          if (g_forbiddenWords.Contains(this->nameEdit->Text()) != true) {
-            g_modeMgr.GetGameMode()->SendMsg(MM_PET_RENAME, reinterpret_cast<int>(this->nameEdit->Text()), 0, 0, 0);
-            std::sprintf(g_session.petName, this->nameEdit->Text());
-            this->Invalidate();
-            return 0;
-          }
-
-          g_windowMgr.Confirm(LookupMessage(MSI_CANNOT_USE_NAME), 0, true, false, 0, "메시지", 280, 120, 0);
+        const int response = g_windowMgr.Confirm(text, 2, false, false, 0, "메시지", 280, 120, 0);
+        if (response == ID_NO) {
+          this->nameEdit->SetText(g_session.petName);
+          this->nameEdit->Invalidate();
+          return 0;
         }
-
-        this->nameEdit->SetText(g_session.petName);
-        this->nameEdit->Invalidate();
+        if (g_forbiddenWords.Contains(this->nameEdit->Text()) == true) {
+          g_windowMgr.Confirm(LookupMessage(MSI_CANNOT_USE_NAME), 0, true, false, 0, "메시지", 280, 120, 0);
+          this->nameEdit->SetText(g_session.petName);
+          this->nameEdit->Invalidate();
+        } else {
+          g_modeMgr.GetGameMode()->SendMsg(MM_PET_RENAME, reinterpret_cast<int>(this->nameEdit->Text()), 0, 0, 0);
+          std::sprintf(g_session.petName, this->nameEdit->Text());
+          this->Invalidate();
+        }
       }
-      return 0;
+      break;
     case ID_CLOSE:
       g_windowMgr.CloseWindow(WID_PETINFOWND);
-      return 0;
+      break;
     case ID_CHECK:
       if (sender == this->autoFeedCheck) {
         if (b > 0) {
@@ -3867,7 +3885,7 @@ int UIPetInfoWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
           g_session.SendPetAutoFeedOption(0);
         }
       }
-      return 0;
+      break;
     case ID_COMMAND_MENU: {
       UIWindow* menu = g_windowMgr.EnsureWindow(WID_COMBOBOXIDWND);
       std::string feed;
@@ -3905,24 +3923,23 @@ int UIPetInfoWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
       int y = 44;
       this->ToScreen(x, y);
       menu->Move(x, y);
-      return 0;
     }
+    break;
     case ID_MESSAGEBOX_RESULT: {
       CGameMode* mode = g_modeMgr.GetGameMode();
       if (sender == this->feedConfirmationWnd && b == ID_YES) {
         if (g_windowMgr.LookupWindow(WID_EXCHANGEUI)) {
           g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_FAILED_PET_AUTO_FEEDING_BY_ITEMACTION)), 255, 0, 0, 0);
           this->feedConfirmationWnd = nullptr;
-          return 0;
+          break;
         }
         mode->SendMsg(MM_COMMAND_PET, 1, 0, 0, 0);
       }
       this->feedConfirmationWnd = nullptr;
-      return 0;
+      break;
     }
-    default:
-      return 0;
     }
+    break;
   case UM_SETINFO:
     this->saved = reinterpret_cast<PetInfoWndInfo*>(a);
     if (!this->saved->IsValid()) {
@@ -3930,10 +3947,11 @@ int UIPetInfoWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::i
     }
 
     this->Move(this->saved->x, this->saved->y);
-    return 0;
+    break;
   default:
     return UIFrameWnd::SendMsg(sender, message, a, b, c, d);
   }
+  return 0;
 }
 
 // OFFSET: 0x008B6520
@@ -3942,14 +3960,14 @@ void UISelectServerWnd::OnCreate(int width, int height) {
   const int listWidth = width - 24;
   this->m_serverList = new UIServerListBox();
   this->m_serverList->Configure(12, 22, listWidth, height - 55, 0);
-  this->m_serverList->backgroundRed = 240;
   this->m_serverList->backgroundGreen = 240;
   this->m_serverList->backgroundBlue = 240;
+  this->m_serverList->backgroundRed = 240;
   this->m_serverList->SetId(ID_OK);
   this->AddChild(this->m_serverList);
 
   const std::string prefix("유저인터페이스\\");
-  const int ids[4] = {184, 185, 221, 400};
+  const int ids[4] = {ID_OK, ID_CANCEL, ID_EXIT, ID_SELECT_REPLAY};
   const char* const names[4][3] = {
       {"btn_ok", "btn_ok_a", "btn_ok_b"},
       {"btn_cancel", "btn_cancel_a", "btn_cancel_b"},
@@ -3957,7 +3975,7 @@ void UISelectServerWnd::OnCreate(int width, int height) {
       {"replay_interface\\btn_replay", "replay_interface\\btn_replay_a", "replay_interface\\btn_replay_b"},
   };
   int positions[4][2] = {{189, height - 24}, {234, height - 24}, {-100, -100}, {130, height - 24}};
-  if (g_modeMgr.GetLoginMode()->cursorType == 30) {
+  if (g_modeMgr.GetLoginMode()->cursorType == LOGIN_STATE_SELECT_MAP) {
     positions[3][0] = -100;
     positions[3][1] = -100;
   }
@@ -3988,7 +4006,7 @@ void UISelectServerWnd::OnCreate(int width, int height) {
 void UIReplayControlWnd::OnCreate(int, int) {
   const std::string prefix("유저인터페이스\\replay_interface\\");
   const char* const names[6] = {"replay_stop_", "replay_end_", "replay_speedadd_", "replay_speedmin_", "replay_start_", "replay_pause_"};
-  const int ids[6] = {403, 404, 405, 406, 401, 402};
+  const int ids[6] = {ID_RESTART_REPLAY, ID_EXIT_REPLAY, ID_INCREASE_REPLAY_SPEED, ID_DECREASE_REPLAY_SPEED, ID_PAUSE_REPLAY, ID_RESUME_REPLAY};
   const int positions[6][2] = {{101, 89}, {149, 89}, {53, 89}, {53, 111}, {5, 89}, {-100, -100}};
 
   for (int i = 0; i < 4; ++i) {
@@ -4205,13 +4223,13 @@ int UIMakeCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::
           _mbsstr(reinterpret_cast<const unsigned char*>(this->m_nameEdit->Text()), reinterpret_cast<const unsigned char*>(s_messageBoxItemLinkClosing.c_str()))) {
         g_windowMgr.Confirm(LookupMessage(MSI_NOT_USING_TAG_TO_NAME), 0, true, false, 0, "메시지", 280, 120, 0);
         this->m_nameEdit->SetText("");
-        return 0;
+        break;
       }
 
       if (this->m_nameEdit->Length() >= 4) {
         const BOOL allowed = g_forbiddenWords.Allows(this->m_nameEdit->Text());
         BOOL valid = TRUE;
-        if (g_serviceType == 1 && !g_session.ValidateCharacterName(this->m_nameEdit->Text())) {
+        if (g_serviceType == ServiceAmerica && !g_session.ValidateCharacterName(this->m_nameEdit->Text())) {
           valid = FALSE;
         }
 
@@ -4240,23 +4258,23 @@ int UIMakeCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::
         } else if (this->m_nameEdit->Length() >= 24) {
           g_windowMgr.Confirm(LookupMessage(MSI_NAMELENGTH_TOO_LONG), 0, true, false, 0, "메시지", 280, 120, 0);
           this->m_nameEdit->SetText("");
-          return 0;
+          break;
         } else {
           char name[24] = {};
           std::strcpy(name, this->m_nameEdit->Text());
           std::memcpy(this->m_info.name, name, sizeof(this->m_info.name));
           memcpy_s(&g_charInfo, sizeof(g_charInfo), &this->m_info, sizeof(this->m_info));
           if (std::strstr(g_charInfo.name, "그라비티")) {
-            return 0;
+            break;
           }
 
           _strlwr(name);
           if (std::strstr(name, "gravity")) {
-            return 0;
+            break;
           }
           if ((name[0] == '[' && name[1] == 'g' && name[2] == 'm') || (name[1] == '[' && name[2] == 'g' && name[3] == 'm') ||
               (name[2] == '[' && name[3] == 'g' && name[4] == 'm')) {
-            return 0;
+            break;
           }
 
           g_modeMgr.currentMode->SendMsg(LMM_SENDCHARINFO, 0, 0, 0, 0);
@@ -4280,12 +4298,12 @@ int UIMakeCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::
         values[7] = this->m_info.head;
         mode->SendMsg(LMM_SET_CHAR_PARAM, reinterpret_cast<int>(values), 0, 0, 0);
       }
-      return 0;
+      break;
     }
     case ID_CANCEL:
       g_windowMgr.Schedule(this);
-      g_modeMgr.currentMode->SendMsg(MM_COMMAND, 10004, 0, 0, 0);
-      return 0;
+      g_modeMgr.currentMode->SendMsg(MM_COMMAND, LMM_SELECTCHARACTER, 0, 0, 0);
+      break;
     case ID_LEFT: {
       const int action = this->m_view.action + 1;
       if (action < this->m_view.actionBase + 8) {
@@ -4294,7 +4312,7 @@ int UIMakeCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::
         this->m_view.action = this->m_view.actionBase;
       }
       this->Invalidate();
-      return 0;
+      break;
     }
     case ID_RIGHT: {
       const int action = this->m_view.action - 1;
@@ -4303,11 +4321,12 @@ int UIMakeCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::
         this->m_view.action = this->m_view.actionBase + 7;
       }
       this->Invalidate();
-      return 0;
+      break;
     }
     default:
-      return 0;
+      break;
     }
+    return 0;
   case UM_DEFPUSH: {
     char name[25] = {};
     std::strcpy(name, this->m_nameEdit->Text());
@@ -4345,7 +4364,7 @@ int UIMakeCharWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::
       this->m_info.head = static_cast<std::int16_t>(head);
       this->m_view.imfName = g_session.GetBodyImfName(this->m_info.job, sex, this->m_info.head, this->m_info.bodyCostume);
       if (this->m_view.headPalette) {
-        this->m_view.headPaletteName.assign(static_cast<const std::string&>(g_session.GetHeadPalName(head, this->m_info.job, sex, this->m_view.headPalette)));
+        this->m_view.headPaletteName = static_cast<const std::string&>(g_session.GetHeadPalName(head, this->m_info.job, sex, this->m_view.headPalette));
       }
       return this->m_hairStyle - previous;
     }
@@ -4409,7 +4428,7 @@ void UILoginWnd::OnCreate(int, int) {
   button->SetBitmap(OBFUSCATE_TEXT_NAMED("유저인터페이스\\login_interface\\bt_close_press.bmp", 0xD1413DBB01CD8B51ULL, closePressName), 2, 0);
   button->SetSize(button->BitmapWidth(), button->BitmapHeight() + 2);
   button->Move(13, 104);
-  button->SetId(285);
+  button->SetId(ID_INTRO);
   button->SetText(LookupMessage(MSI_OPENING));
   button->AddTextStyle(0, 12, 0x313131, 1, 1, -1000, -1000);
   button->AddTextStyle(1, 12, 0x313131, 1, 1, -1000, -1000);
@@ -4417,8 +4436,8 @@ void UILoginWnd::OnCreate(int, int) {
   this->AddChild(button);
 
   button = new UIBmpTextButton();
-  button->SetBitmap(OBFUSCATE_TEXT_NAMED("유저인터페이스\\login_interface\\bt_join_normal.bmp", 0x758F1D0B4F7705B9ULL, joinNormalName), 0, 0);
-  button->SetBitmap(OBFUSCATE_TEXT_NAMED("유저인터페이스\\login_interface\\bt_join_over.bmp", 0x891B232D09451965ULL, joinOverName), 1, 0);
+  button->SetBitmap(OBFUSCATE_SOURCE_TEXT_NAMED("유저인터페이스\\login_interface\\bt_join_normal.bmp", 0x758F1D0B4F7705B9ULL, joinNormalName), 0, 0);
+  button->SetBitmap(OBFUSCATE_SOURCE_TEXT_NAMED("유저인터페이스\\login_interface\\bt_join_over.bmp", 0x891B232D09451965ULL, joinOverName), 1, 0);
   button->SetBitmap(OBFUSCATE_TEXT_NAMED("유저인터페이스\\login_interface\\bt_join_press.bmp", 0xF161095D0DE18F95ULL, joinPressName), 2, 0);
   button->SetSize(button->BitmapWidth(), button->BitmapHeight() + 2);
   button->Move(87, 104);
@@ -4489,8 +4508,8 @@ void UILoginWnd::OnCreate(int, int) {
   this->loginTypeCombo->AddOption(LookupMessage(MSI_ACCOUNTCLASS_RAGNAROK), 0);
   this->loginTypeCombo->Clear();
   this->loginTypeCombo->AddOption(LookupMessage(MSI_ACCOUNTCLASS_INTEGRATION), 0);
-  this->loginTypeCombo->Select(0);
-  this->SendMsg(this->loginTypeCombo, UM_COMBOBOX_SELECTED, 0, 0, 0, 0);
+  this->loginTypeCombo->Select(LOGIN_ACCOUNT_CLASS_INTEGRATED);
+  this->SendMsg(this->loginTypeCombo, UM_COMBOBOX_SELECTED, LOGIN_ACCOUNT_CLASS_INTEGRATED, 0, 0, 0);
   this->idEdit->maximum = 24;
   this->passwordEdit->maximum = 24;
 

@@ -740,8 +740,8 @@ void CRuneSystemMgr::SetCurRuneSet(int tagId, int runeSetId, int grade, int slot
     oldId = static_cast<int>(this->m_curRuneSet->m_id);
     if (this->m_curRuneSet->m_id != runeSetId) {
       EquipmentProperties::CEquipmentPropertiesMgr* mgr = EquipmentProperties::CEquipmentPropertiesMgr::GetInstance();
-      const int one = 1;
-      mgr->RemoveExpansion(one, oldId);
+      const int kind = EQUIP_EXPANSION_RUNE;
+      mgr->RemoveExpansion(kind, oldId);
     }
   }
 
@@ -762,8 +762,8 @@ void CRuneSystemMgr::SetCurRuneSet(int tagId, int runeSetId, int grade, int slot
     }
     if (oldId != runeSetId) {
       EquipmentProperties::CEquipmentPropertiesMgr* mgr = EquipmentProperties::CEquipmentPropertiesMgr::GetInstance();
-      const int one = 1;
-      mgr->AddExpansion(one, runeSetId, false);
+      const int kind = EQUIP_EXPANSION_RUNE;
+      mgr->AddExpansion(kind, runeSetId, false);
     }
   }
 }
@@ -793,12 +793,12 @@ void CRuneSystemMgr::SetRequestPending(bool pending) {
 int CRuneSystemMgr::SetRuneGrade(int tagId, int type, std::int64_t id, int grade, int gradeLevel) {
   CTagData* tag = this->GetTag(tagId);
   if (!tag) {
-    return -1;
+    return RUNE_GRADE_UPDATE_RUNE_NOT_FOUND;
   }
 
   RuneData* rune = tag->FindRune(type, id, nullptr);
   if (!rune) {
-    return -1;
+    return RUNE_GRADE_UPDATE_RUNE_NOT_FOUND;
   }
 
   rune->m_active = true;
@@ -809,15 +809,15 @@ int CRuneSystemMgr::SetRuneGrade(int tagId, int type, std::int64_t id, int grade
     runeSet->m_grade = grade;
     runeSet->m_gradeLevel = gradeLevel;
     if (oldGrade < grade) {
-      return 2;
+      return RUNE_GRADE_UPDATE_GRADE_INCREASED;
     }
 
     if (oldLevel < gradeLevel) {
-      return 1;
+      return RUNE_GRADE_UPDATE_LEVEL_INCREASED;
     }
   }
 
-  return 0;
+  return RUNE_GRADE_UPDATE_NO_INCREASE;
 }
 
 // OFFSET: 0x00768A00

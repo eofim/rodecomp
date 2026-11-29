@@ -56,12 +56,6 @@ namespace {
     color[1] = value.y;
     color[2] = value.z;
   }
-
-  // OFFSET: 0x00763740
-  // FUNCTION: fn_08079
-  __declspec(noinline) unsigned char IsUnsupportedWorldVersion(unsigned major, unsigned minor, unsigned build, char* message, unsigned capacity) {
-    return 0;
-  }
 }
 
 // OFFSET: 0x00763060

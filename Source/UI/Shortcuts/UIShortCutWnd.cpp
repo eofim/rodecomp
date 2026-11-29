@@ -6,6 +6,7 @@
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/WindowId.h"
 #include "UI/Window/UIEnums.h"
+#include "Client/Session/MemorialDungeonState.h"
 #include "Client/Session/Session.h"
 #include "Client/Input/Mouse.h"
 #include "Client/Mode/ModeDragState.h"
@@ -89,6 +90,9 @@ static bool g_subChatMiniFirstCollapsed;
 
 // GLOBAL: gl_24889
 static bool g_subChatMiniSecondCollapsed;
+
+// STRING: st_00939
+static const char g_messageTitle[] = "Message";
 
 // OFFSET: 0x009122B0
 // FUNCTION: fn_12528
@@ -424,7 +428,7 @@ int UIShortCutWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::
     case TYPE_HEAL:
     case TYPE_SCHANGE:
     case TYPE_SPECIAL:
-      if (item.GetItemId() != ITEMID_TIME_GUARDIAN_BOX || g_windowMgr.Confirm(LookupMessage(MSI_CONFIRM_TO_OPEN_EVENT_ITEM), 2, false, false, 0, "메시지", 280, 120, 0) != ID_NO) {
+      if (item.GetItemId() != ITEMID_TIME_GUARDIAN_BOX || g_windowMgr.Confirm(LookupMessage(MSI_CONFIRM_TO_OPEN_EVENT_ITEM), 2, false, false, 0, g_messageTitle, 280, 120, 0) != ID_NO) {
         mode->SendMsg(MM_USEITEM, item.identity[1], 0, 0, 0);
       }
 
@@ -433,7 +437,7 @@ int UIShortCutWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::
     case TYPE_CASH_POINT_ITEM:
       if (g_session.m_manner >= 0) {
         const int result =
-          g_windowMgr.Confirm(FormatOwnedString(LookupMessage(MSI_CONFIRM_TO_OPEN_CASH_ITEM), item.DisplayName(0).c_str()).c_str(), 2, false, false, 0, "메시지", 280, 120, 0);
+          g_windowMgr.Confirm(FormatOwnedString(LookupMessage(MSI_CONFIRM_TO_OPEN_CASH_ITEM), item.DisplayName(0).c_str()).c_str(), 2, false, false, 0, g_messageTitle, 280, 120, 0);
         if (result == ID_YES) {
           mode->SendMsg(MM_USEITEM, item.identity[1], 0, 0, 0);
         }
@@ -832,7 +836,7 @@ void UIMemorialDunWnd::ResetDungeonInfo() {
   g_session.memorialQueuePosition = 0;
   g_session.memorialCreationTime = 0;
   g_session.memorialExpirationTime = 0;
-  g_session.memorialDungeonState = 0;
+  g_session.memorialDungeonState = MEMORIAL_DUNGEON_STATE_WAITING;
 }
 
 // OFFSET: 0x0092C6B0
@@ -851,24 +855,24 @@ void UIMemorialDunWnd::Paint() {
   char text[500];
   const unsigned short codePage = static_cast<unsigned short>(g_textCodePage);
 
-  if (g_session.memorialDungeonState != 3) {
-    char nameColor[12];
-    char endColor[12];
-    char name[80];
+  if (g_session.memorialDungeonState != MEMORIAL_DUNGEON_STATE_ENTRY_EXPIRED) {
+    char nameColor[10];
+    char endColor[10];
+    char name[50];
     char title[100];
     sprintf(nameColor, "^%02X%02X%02X", 0x41, 0x69, 0xE1);
     sprintf(endColor, "^%02X%02X%02X", 0, 0, 0);
     sprintf(name, "%s[%s]%s", nameColor, g_session.memorialDungeonName.c_str(), endColor);
-    sprintf(title, LookupMessage(g_session.memorialDungeonState + 0x539), name);
+    sprintf(title, LookupMessage(g_session.memorialDungeonState + MSI_MEMORIAL_DUN_WAITING), name);
     const int width = this->ColoredTextWidth(title, 0, 0, 12, 0);
     this->DrawColoredText((this->geometry.width - width) / 2, 30, title, 0, color, 0, 12, false);
   }
 
-  if (g_session.memorialDungeonState == 0) {
+  if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_WAITING) {
     sprintf(text, LookupMessage(MSI_MEMORIAL_DUN_PRIORITY), g_session.memorialQueuePosition);
     const int width = this->ColoredTextWidth(text, 0, 0, 12, 0);
     this->DrawColoredText((this->geometry.width - width) / 2, (this->geometry.height - 17) / 2, text, 0, color, 0, 12, false);
-  } else if (g_session.memorialDungeonState == 1) {
+  } else if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_READY) {
     char timeText[128];
     if (g_session.memorialExpirationTime) {
       const tm* time = _localtime32(&g_session.memorialExpirationTime);
@@ -887,7 +891,7 @@ void UIMemorialDunWnd::Paint() {
         this->DrawColoredText((this->geometry.width - width) / 2, 55, lines[0].c_str(), 0, color, 0, 12, false);
       }
     }
-  } else if (g_session.memorialDungeonState == 2) {
+  } else if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_IN_PROGRESS) {
     char timeText[128];
     if (g_session.memorialCreationTime) {
       this->DrawTextAt(10, 55, LookupMessage(MSI_MEMORIAL_DUN_NOTIFY2), 0, 0, 12, 0, 0, 0);
@@ -897,7 +901,7 @@ void UIMemorialDunWnd::Paint() {
       const int width = this->ColoredTextWidth(text, 0, 0, 12, 0);
       this->DrawColoredText((this->geometry.width - width) / 2, 75, text, 0, color, 0, 12, false);
     }
-  } else if (g_session.memorialDungeonState == 3) {
+  } else if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_ENTRY_EXPIRED) {
     std::vector<std::string> lines;
     this->WrapPixelText(LookupMessage(MSI_MEMORIAL_DUN_OUT1), lines, this->geometry.width - 20);
     for (unsigned int index = 0; index < lines.size(); ++index) {
@@ -1082,13 +1086,14 @@ void UIMemorialDunWnd::ArrangeButtons() {
     this->m_partyButton->Move(-100, -100);
   }
 
-  if (g_session.memorialDungeonState == 0 || g_session.memorialDungeonState == 1 || g_session.memorialDungeonState == 2) {
+  if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_WAITING || g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_READY ||
+      g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_IN_PROGRESS) {
     this->m_actionButton->Move(-100, -100);
-    this->m_message0 = 600;
-    if (g_session.partyLeader && this->m_partyButton && g_session.memorialDungeonState == 1) {
+    this->m_message0 = ID_NO_DEFAULT_PUSH;
+    if (g_session.partyLeader && this->m_partyButton && g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_READY) {
       this->m_partyButton->Move(41, 115);
     }
-  } else if (g_session.memorialDungeonState == 3) {
+  } else if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_ENTRY_EXPIRED) {
     this->m_actionButton->Move((this->geometry.width - this->m_actionButton->geometry.width) / 2, this->geometry.height - 30);
     this->m_message0 = ID_OK;
   }
@@ -1111,16 +1116,16 @@ int UIMemorialDunWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argum
       return 0;
     case ID_CLOSE:
       this->Show(WINDOW_HIDDEN);
-      if (g_session.memorialDungeonState == 2) {
+      if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_IN_PROGRESS) {
         g_session.memorialWindowOpen = 0;
       }
       return 0;
     case ID_CANCEL: {
       MemorialDungeonCommandPacket packet;
       packet.id = ID_CZ_MEMORIALDUNGEON_COMMAND;
-      if (g_session.memorialDungeonState == 0) {
+      if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_WAITING) {
         packet.command = 0;
-      } else if (g_session.memorialDungeonState == 1) {
+      } else if (g_session.memorialDungeonState == MEMORIAL_DUNGEON_STATE_READY) {
         packet.command = 1;
       }
       GetRagConnection().Send(GetRagConnection().GetPacketSize(packet.id), &packet);
@@ -1423,15 +1428,14 @@ int UISubChatHisWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
 // OFFSET: 0x009230A0
 // FUNCTION: fn_12644
 void UINewChatWnd::OnCreate(int width, int height) {
-  if (height > this->m_inputAreaHeight) {
-    const int reserved = static_cast<int>(this->geometry.state) + (this->m_inputOffsetY + 74);
-    int rows = (height - reserved) / 42 + 1;
-    if (rows > 4) {
-      rows = 4;
-    }
-    this->geometry.state = rows;
-  } else {
+  if (height <= this->m_inputAreaHeight) {
     this->geometry.state = 0;
+  } else {
+    const int reserved = static_cast<int>(this->geometry.state) + (this->m_inputOffsetY + 74);
+    this->geometry.state = (height - reserved) / 42 + 1;
+    if (static_cast<int>(this->geometry.state) > 4) {
+      this->geometry.state = 4;
+    }
   }
 
   this->m_tabWidth = 0;
@@ -1546,17 +1550,16 @@ void UINewChatWnd::OnCreate(int width, int height) {
   const int buttonPositions[3][2] = {{0x61, base + 3}, {0x24A, base + 7}, {0x23C, base + 7}};
   const char* const tooltips[3] = {LookupMessage(MSI_CHATWND_RECEIVER_LIST), LookupMessage(MSI_CHATWND_CHANGE_SIZE), LookupMessage(MSI_CHATWND_RECEPTIVE_GROUP_LIST)};
   for (int index = 0; index < 3; ++index) {
-    UIWindow*& button = this->m_inputButtons[index];
-    button = new UIBitmapButton();
-    static_cast<UIBitmapButton*>(button)->SetBitmap((basePath + buttonNames[index][0] + ".bmp").c_str(), 0, 0);
-    static_cast<UIBitmapButton*>(button)->SetBitmap((basePath + buttonNames[index][1] + ".bmp").c_str(), 1, 0);
-    static_cast<UIBitmapButton*>(button)->SetBitmap((basePath + buttonNames[index][2] + ".bmp").c_str(), 2, 0);
-    UIBitmapButton* bitmap = static_cast<UIBitmapButton*>(button);
+    this->m_inputButtons[index] = new UIBitmapButton();
+    static_cast<UIBitmapButton*>(this->m_inputButtons[index])->SetBitmap((basePath + buttonNames[index][0] + ".bmp").c_str(), 0, 0);
+    static_cast<UIBitmapButton*>(this->m_inputButtons[index])->SetBitmap((basePath + buttonNames[index][1] + ".bmp").c_str(), 1, 0);
+    static_cast<UIBitmapButton*>(this->m_inputButtons[index])->SetBitmap((basePath + buttonNames[index][2] + ".bmp").c_str(), 2, 0);
+    UIBitmapButton* bitmap = static_cast<UIBitmapButton*>(this->m_inputButtons[index]);
     bitmap->SetSize(bitmap->BitmapWidth(), bitmap->BitmapHeight());
-    button->Move(buttonPositions[index][0], buttonPositions[index][1]);
-    button->SetId(buttonIds[index]);
-    static_cast<UIBitmapButton*>(button)->SetTooltip(tooltips[index]);
-    this->AddChild(button);
+    this->m_inputButtons[index]->Move(buttonPositions[index][0], buttonPositions[index][1]);
+    this->m_inputButtons[index]->SetId(buttonIds[index]);
+    static_cast<UIBitmapButton*>(this->m_inputButtons[index])->SetTooltip(tooltips[index]);
+    this->AddChild(this->m_inputButtons[index]);
   }
 
   UIResizer* splitter = new UIResizer();

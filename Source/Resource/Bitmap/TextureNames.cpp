@@ -49,10 +49,10 @@ const char* Resolve(const char* name) {
       selectedPath.clear();
       const int length = static_cast<int>(size) - 15;
       for (int index = 0; index < length; ++index) {
-        selectedPath.push_back(path[index + 15]);
+        selectedPath.push_back(path.data()[index + 15]);
       }
 
-      g_skinInfo.Prepare();
+      g_skinInfo.ExtractFilesIfZipSkin();
       selectedPath = prefix + selectedPath;
       path = selectedPath;
       if (ResourceMgr::Instance().Exists(path.c_str())) {
@@ -73,7 +73,7 @@ const char* Resolve(const char* name) {
       uiPath.clear();
       const int length = static_cast<int>(size) - 15;
       for (int index = 0; index < length; ++index) {
-        uiPath.push_back(path[index + 15]);
+        uiPath.push_back(path.data()[index + 15]);
       }
 
       uiPath = "UI\\" + uiPath;

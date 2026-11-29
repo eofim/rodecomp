@@ -34,11 +34,27 @@ struct EntryQueueInfo {
   /* 0634 */ char bitmapName[0x104];
 };
 
+enum EntryQueueLevelLimit : unsigned char {
+  ENTRYQUEUE_LEVEL_LIMIT_MAX = 1,
+  ENTRYQUEUE_LEVEL_LIMIT_MIN = 2,
+  ENTRYQUEUE_LEVEL_LIMIT_RANGE = 3,
+};
+
 enum EntryQueueNoticeResult : std::uint8_t {
   ENTRYQUEUE_NOTICE_CANCELLED = 1,
   ENTRYQUEUE_NOTICE_WRONG_NAME = 3,
   ENTRYQUEUE_NOTICE_NOT_RANKED = 11,
   ENTRYQUEUE_NOTICE_FAIL_CHOICE = 14,
+};
+
+enum EntryQueueLobbyAdmissionResult : std::uint8_t {
+  ENTRYQUEUE_LOBBY_ADMISSION_DECLINED = 0,
+  ENTRYQUEUE_LOBBY_ADMISSION_ACCEPTED = 1,
+};
+
+enum EntryQueueLobbyAdmissionReply : std::uint8_t {
+  ENTRYQUEUE_LOBBY_REPLY_ACCEPT = 1,
+  ENTRYQUEUE_LOBBY_REPLY_DECLINE = 2,
 };
 
 struct EntryQueueNotice {

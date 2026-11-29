@@ -66,6 +66,8 @@ static void removeentry (Node *n) {
 }
 
 
+// OFFSET: 0x0052DD90
+// FUNCTION: fn_01413
 static void reallymarkobject (global_State *g, GCObject *o) {
   lua_assert(iswhite(o) && !isdead(g, o));
   white2gray(o);
@@ -125,6 +127,8 @@ static void marktmu (global_State *g) {
 
 
 /* move `dead' udata that need finalization to list `tmudata' */
+// OFFSET: 0x0052D3F0
+// FUNCTION: fn_01407
 size_t luaC_separateudata (lua_State *L, int all) {
   global_State *g = G(L);
   size_t deadmem = 0;
@@ -155,6 +159,8 @@ size_t luaC_separateudata (lua_State *L, int all) {
 }
 
 
+// OFFSET: 0x0052E290
+// FUNCTION: fn_01417
 static int traversetable (global_State *g, Table *h) {
   int i;
   int weakkey = 0;
@@ -221,6 +227,8 @@ static void traverseproto (global_State *g, Proto *f) {
 
 
 
+// OFFSET: 0x0052E130
+// FUNCTION: fn_01416
 static void traverseclosure (global_State *g, Closure *cl) {
   markobject(g, cl->c.env);
   if (cl->c.isC) {
@@ -274,6 +282,8 @@ static void traversestack (global_State *g, lua_State *l) {
 ** traverse one gray object, turning it to black.
 ** Returns `quantity' traversed.
 */
+// OFFSET: 0x0052DB00
+// FUNCTION: fn_01412
 static l_mem propagatemark (global_State *g) {
   GCObject *o = g->gray;
   lua_assert(isgray(o));
@@ -320,6 +330,8 @@ static l_mem propagatemark (global_State *g) {
 }
 
 
+// OFFSET: 0x0052D840
+// FUNCTION: fn_01411
 static size_t propagateall (global_State *g) {
   size_t m = 0;
   while (g->gray) m += propagatemark(g);
@@ -404,23 +416,25 @@ static void freeobj (lua_State *L, GCObject *o) {
 #define sweepwholelist(L,p)	sweeplist(L,p,MAX_LUMEM)
 
 
+// OFFSET: 0x0052E000
+// FUNCTION: fn_01415
 static GCObject **sweeplist (lua_State *L, GCObject **p, lu_mem count) {
   GCObject *curr;
   global_State *g = G(L);
   int deadmask = otherwhite(g);
   while ((curr = *p) != NULL && count-- > 0) {
-    if (curr->gch.tt == LUA_TTHREAD)  /* sweep open upvalues of each thread */
+    if (curr->gch.tt == LUA_TTHREAD)
       sweepwholelist(L, &gco2th(curr)->openupval);
-    if ((curr->gch.marked ^ WHITEBITS) & deadmask) {  /* not dead? */
+    if ((curr->gch.marked ^ WHITEBITS) & deadmask) {
       lua_assert(!isdead(g, curr) || testbit(curr->gch.marked, FIXEDBIT));
-      makewhite(g, curr);  /* make it white (for next cycle) */
+      makewhite(g, curr);
       p = &curr->gch.next;
     }
-    else {  /* must erase `curr' */
+    else {
       lua_assert(isdead(g, curr) || deadmask == bitmask(SFIXEDBIT));
       *p = curr->gch.next;
-      if (curr == g->rootgc)  /* is the first element of the list? */
-        g->rootgc = curr->gch.next;  /* adjust first */
+      if (curr == g->rootgc)
+        g->rootgc = curr->gch.next;
       freeobj(L, curr);
     }
   }
@@ -442,6 +456,8 @@ static void checkSizes (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052CC90
+// FUNCTION: fn_01398
 static void GCTM (lua_State *L) {
   global_State *g = G(L);
   GCObject *o = g->tmudata->gch.next;  /* get first element */
@@ -474,12 +490,16 @@ static void GCTM (lua_State *L) {
 /*
 ** Call all GC tag methods
 */
+// OFFSET: 0x0052D040
+// FUNCTION: fn_01402
 void luaC_callGCTM (lua_State *L) {
   while (G(L)->tmudata)
     GCTM(L);
 }
 
 
+// OFFSET: 0x0052D140
+// FUNCTION: fn_01403
 void luaC_freeall (lua_State *L) {
   global_State *g = G(L);
   int i;
@@ -490,6 +510,8 @@ void luaC_freeall (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052D6C0
+// FUNCTION: fn_01409
 static void markmt (global_State *g) {
   int i;
   for (i=0; i<NUM_TAGS; i++)
@@ -498,6 +520,8 @@ static void markmt (global_State *g) {
 
 
 /* mark root set */
+// OFFSET: 0x0052D7C0
+// FUNCTION: fn_01410
 static void markroot (lua_State *L) {
   global_State *g = G(L);
   g->gray = NULL;
@@ -522,6 +546,8 @@ static void remarkupvals (global_State *g) {
 }
 
 
+// OFFSET: 0x0052CD70
+// FUNCTION: fn_01399
 static void atomic (lua_State *L) {
   global_State *g = G(L);
   size_t udsize;  /* total size of userdata to be finalized */
@@ -553,6 +579,8 @@ static void atomic (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052DE70
+// FUNCTION: fn_01414
 static l_mem singlestep (lua_State *L) {
   global_State *g = G(L);
   /*lua_checkmemory(L);*/
@@ -607,6 +635,8 @@ static l_mem singlestep (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052D4A0
+// FUNCTION: fn_01408
 void luaC_step (lua_State *L) {
   global_State *g = G(L);
   l_mem lim = (GCSTEPSIZE/100) * g->gcstepmul;
@@ -633,6 +663,8 @@ void luaC_step (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052D2B0
+// FUNCTION: fn_01404
 void luaC_fullgc (lua_State *L) {
   global_State *g = G(L);
   if (g->gcstate <= GCSpropagate) {
@@ -659,6 +691,8 @@ void luaC_fullgc (lua_State *L) {
 }
 
 
+// OFFSET: 0x0052D000
+// FUNCTION: fn_01401
 void luaC_barrierf (lua_State *L, GCObject *o, GCObject *v) {
   global_State *g = G(L);
   lua_assert(isblack(o) && iswhite(v) && !isdead(g, v) && !isdead(g, o));
@@ -672,6 +706,8 @@ void luaC_barrierf (lua_State *L, GCObject *o, GCObject *v) {
 }
 
 
+// OFFSET: 0x0052CFE0
+// FUNCTION: fn_01400
 void luaC_barrierback (lua_State *L, Table *t) {
   global_State *g = G(L);
   GCObject *o = obj2gco(t);
@@ -683,6 +719,8 @@ void luaC_barrierback (lua_State *L, Table *t) {
 }
 
 
+// OFFSET: 0x0052D340
+// FUNCTION: fn_01405
 void luaC_link (lua_State *L, GCObject *o, lu_byte tt) {
   global_State *g = G(L);
   o->gch.next = g->rootgc;
@@ -692,6 +730,8 @@ void luaC_link (lua_State *L, GCObject *o, lu_byte tt) {
 }
 
 
+// OFFSET: 0x0052D370
+// FUNCTION: fn_01406
 void luaC_linkupval (lua_State *L, UpVal *uv) {
   global_State *g = G(L);
   GCObject *o = obj2gco(uv);

@@ -1,6 +1,8 @@
 #include "Client/Mode/CMode.h"
 #include "Client/Session/Session.h"
+#include "Contents/Items/ItemType.h"
 #include "UI/Window/UIControl.h"
+#include "UI/Window/UIEnums.h"
 #include "UI/Buttons/UIRadioButton.h"
 #include "UI/Buttons/ButtonState.h"
 #include "UI/Buttons/UITextButton.h"
@@ -43,6 +45,18 @@
 #include <format>
 #include <windows.h>
 
+enum ListItemState : int {
+  LIST_ITEM_NORMAL = 0,
+  LIST_ITEM_SELECTED = 1,
+  LIST_ITEM_HIGHLIGHTED = 2,
+};
+
+enum TabButtonState : int {
+  TAB_BUTTON_NORMAL = 0,
+  TAB_BUTTON_SELECTED = 1,
+  TAB_BUTTON_HOVER = 2,
+};
+
 // GLOBAL: gl_25174
 const char* g_uiInfoTempPath = "savedata\\UIInfo.temp";
 
@@ -53,9 +67,9 @@ const char* g_uiInfoPath = "savedata\\UIInfo.lua";
 const char* g_uiInfoScriptPath = "Lua Files\\OptionInfo\\UIInfo_F";
 
 // INLINED
-template <class Signature>
-static __forceinline void AssignHandler(std::function<Signature>& target, const std::function<Signature>& source) {
-  std::function<Signature>(source).swap(target);
+static __forceinline void SetOnDrag(CUIThumb* thumb, std::function<void(int)> handler) {
+  std::function<void(int)>& target = thumb->onDrag;
+  std::function<void(int)>(handler).swap(target);
 }
 
 class CUIListBoxItemSelector {
@@ -244,6 +258,11 @@ __forceinline CUIButton::CUIButton() : CUIControl(), state(0), disabled(0), tool
 // OFFSET: 0x009BDF40
 // FUNCTION: fn_13944
 CUIImageButton::CUIImageButton() : CUIButton(), images(), disabledImage(), transparent(0), imageNames(), disabledName() {
+}
+
+// OFFSET: 0x009E8430
+// FUNCTION: fn_14492
+CUICheckBox::CUICheckBox() : CUIImageButton(CUIImageButton::InlineInit), checked(false), onCheck() {
 }
 
 // OFFSET: 0x009D5490
@@ -455,6 +474,10 @@ void CUIVThumb::OnMouseMove(int, int y) {
 // FUNCTION: fn_14592
 CUIThumb::~CUIThumb() = default;
 
+// OFFSET: 0x009EDA80
+// FUNCTION: fn_47521
+CUIVThumb::~CUIVThumb() = default;
+
 // OFFSET: 0x009EE080
 // FUNCTION: fn_14598
 void CUIHThumb::Paint() {
@@ -526,7 +549,7 @@ void CUIHThumb::OnMouseMove(int x, int) {
 // OFFSET: 0x009F24F0
 // FUNCTION: fn_14714
 void CUIThumb::ResetCursor(int, int) {
-  g_modeMgr.currentMode->SetCursorAction(2);
+  g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_BUTTON);
 }
 
 // OFFSET: 0x009F2450
@@ -759,16 +782,16 @@ void CUIVThumb::Paint() {
 // OFFSET: 0x009F1650
 // FUNCTION: fn_14692
 void CUITabButton::OnMouseEnter() {
-  if (this->state != 1) {
-    this->SetState(2);
+  if (this->state != TAB_BUTTON_SELECTED) {
+    this->SetState(TAB_BUTTON_HOVER);
   }
 }
 
 // OFFSET: 0x009F1670
 // FUNCTION: fn_14693
 void CUITabButton::OnMouseLeave() {
-  if (this->state != 1) {
-    this->SetState(0);
+  if (this->state != TAB_BUTTON_SELECTED) {
+    this->SetState(TAB_BUTTON_NORMAL);
   }
 }
 
@@ -853,7 +876,7 @@ void CUIButton::ResetCursor(int, int) {
   if (this->disabled) {
     g_modeMgr.currentMode->SetCursorAction(0);
   } else {
-    g_modeMgr.currentMode->SetCursorAction(2);
+    g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_BUTTON);
   }
 }
 
@@ -960,11 +983,26 @@ void CUIBasicButton::Create(int width, int height) {
 // FUNCTION: fn_14405
 void CUIBasicButton::Paint() {
   this->ClearSurface(0xFFFF00FF);
-  CBitmapRes* left = this->disabled ? this->disabledLeft : this->leftImages[this->state];
-  CBitmapRes* middle = this->disabled ? this->disabledMiddle : this->middleImages[this->state];
-  CBitmapRes* right = this->disabled ? this->disabledRight : this->rightImages[this->state];
-  const int end = this->geometry.width - (right ? right->image.width : 0);
+  CBitmapRes* left;
+  if (this->disabled) {
+    left = this->disabledLeft;
+  } else {
+    left = this->leftImages[this->state];
+  }
+  CBitmapRes* middle;
+  if (this->disabled) {
+    middle = this->disabledMiddle;
+  } else {
+    middle = this->middleImages[this->state];
+  }
+  CBitmapRes* right;
+  if (this->disabled) {
+    right = this->disabledRight;
+  } else {
+    right = this->rightImages[this->state];
+  }
   int x = 0;
+  const int end = this->geometry.width - (right ? right->image.width : 0);
 
   if (left) {
     this->DrawBitmap(0, 0, left, false);
@@ -1001,8 +1039,8 @@ void CUIBasicButton::LoadSkin(bool resolveSkin) {
   middleImagesRef[index] = CResPtr<CBitmapRes>(this->LoadBitmapResource("유저인터페이스\\basic_interface\\btn_out_mid.bmp", skin));
   {
     std::string name;
-    name = "유저인터페이스\\basic_interface\\btn_press_mid.bmp";
     index = 1;
+    name = "유저인터페이스\\basic_interface\\btn_press_mid.bmp";
     middleImagesRef[index] = CResPtr<CBitmapRes>(this->LoadBitmapResource(name, skin));
   }
   {
@@ -1690,7 +1728,7 @@ void CUIListItem::OnLBtnUp(int, int) {
 // OFFSET: 0x009F0230
 // FUNCTION: fn_14659
 void CUIListItem::OnMouseMove(int, int) {
-  if (this->selected != 2) {
+  if (this->selected != LIST_ITEM_HIGHLIGHTED) {
     this->OnMouseEnter();
   }
 }
@@ -1698,8 +1736,8 @@ void CUIListItem::OnMouseMove(int, int) {
 // OFFSET: 0x009F0250
 // FUNCTION: fn_14660
 void CUIListItem::SetHighlighted(bool highlighted) {
-  if (this->selected != 1) {
-    const int state = highlighted * 2;
+  if (this->selected != LIST_ITEM_SELECTED) {
+    const int state = highlighted * LIST_ITEM_HIGHLIGHTED;
     if (this->selected != state) {
       this->selected = state;
       if (!this->frozen) {
@@ -2402,7 +2440,7 @@ void CUITextViewer::OnWheel(int value) {
 // OFFSET: 0x009EA6A0
 // FUNCTION: fn_14520
 int CUITextViewer::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::intptr_t b, std::intptr_t c, std::intptr_t d) {
-  if (message == 98) {
+  if (message == UM_TEXT_LBTN_UP) {
     switch (a) {
     case LINE_SEGMENT_URL:
       OpenTextButtonLink(static_cast<UITextButton*>(sender));
@@ -2667,7 +2705,7 @@ void CUIResizer::OnMouseMove(int x, int y) {
 // OFFSET: 0x009E96B0
 // FUNCTION: fn_14507
 void CUIResizer::ResetCursor(int, int) {
-  g_modeMgr.currentMode->SetCursorAction(2);
+  g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_BUTTON);
 }
 
 // OFFSET: 0x009E96C0
@@ -2884,7 +2922,8 @@ namespace AdventureGuide {
 // OFFSET: 0x009D9150
 // FUNCTION: fn_14276
 __declspec(noinline) CUIItemInfo::CUIItemInfo()
-    : CUIListItem(), image(nullptr), nameText(nullptr), descriptionViewer(nullptr), optionsViewer(nullptr), sourcesViewer(nullptr), itemId(-1), type(21), location(-1),
+    : CUIListItem(), image(nullptr), nameText(nullptr), descriptionViewer(nullptr), optionsViewer(nullptr), sourcesViewer(nullptr), itemId(-1),
+      type(TYPE_UNKNOWN_21), location(-1),
       description() {
 }
 
@@ -3307,7 +3346,7 @@ void CUITabButton::Paint() {
   this->ClearSurface(0xFFFF00FF);
   if (this->useSkinColors) {
     if (this->orientation == 1) {
-      if (this->state == 1) {
+      if (this->state == TAB_BUTTON_SELECTED) {
         this->FillRegion(1, 1, this->geometry.width - 1, this->geometry.height - 2, this->selectedColor);
         this->FillRegion(0, 2, 1, this->geometry.height - 4, this->borderColor);
         this->FillRegion(1, 1, 1, 1, this->borderColor);
@@ -3323,7 +3362,7 @@ void CUITabButton::Paint() {
         this->FillRegion(3, this->geometry.height - 1, this->geometry.width - 3, 1, this->borderColor);
         this->FillRegion(this->geometry.width - 1, 0, 1, this->geometry.height, this->borderColor);
       }
-    } else if (this->state == 1) {
+    } else if (this->state == TAB_BUTTON_SELECTED) {
       this->FillRegion(1, 1, this->geometry.width - 2, this->geometry.height - 1, this->selectedColor);
       this->FillRegion(2, 0, this->geometry.width - 4, 1, this->borderColor);
       this->FillRegion(1, 1, 1, 1, this->borderColor);
@@ -3446,53 +3485,53 @@ inline int MeasureTextWidth(UIWindow* window, const char* text, unsigned bytes, 
 // OFFSET: 0x00A829D0
 // FUNCTION: fn_16994
 const char* UIWindow::ClipTextToWidth(const char* text, int maxWidth, int family, int height, unsigned char bold) {
-  if (!text) {
-    return nullptr;
-  }
+  const char* result = text;
+  if (text) {
+    const int width = this->TextWidth(text, static_cast<unsigned>(std::strlen(text)), family, height, bold, 0);
+    int ellipsisWidth;
+    {
+      TextContext context(*this->geometry.surface);
+      context.SetFont(family, height, bold, 0);
+      SIZE size;
+      context.Measure("...", 3, &size);
+      ellipsisWidth = size.cx;
+    }
 
-  const int width = this->TextWidth(text, static_cast<unsigned>(std::strlen(text)), family, height, bold, 0);
-  int ellipsisWidth;
-  {
-    TextContext context(*this->geometry.surface);
-    context.SetFont(family, height, bold, 0);
-    SIZE size;
-    context.Measure("...", 3, &size);
-    ellipsisWidth = size.cx;
-  }
-
-  if (width > maxWidth) {
-    const char* current = text;
-    const char* end = text + std::strlen(text);
-    if (current < end) {
-      maxWidth -= ellipsisWidth;
-      int bytes = 0;
+    if (width > maxWidth) {
+      const char* current = text;
       int total = 0;
-      do {
-        const int previous = bytes;
-        const char* start = current;
-        current = g_serverLanguage->NextChar(start, static_cast<int>(end - start));
-        const int step = static_cast<int>(current - start);
-        total += MeasureTextWidth(this, start, step, family, height, bold, 0);
-        bytes += step;
-        if (total > maxWidth) {
-          bytes = previous;
-          break;
-        }
-      } while (current < end);
+      int bytes = 0;
+      const char* end = text + std::strlen(text);
+      if (current < end) {
+        maxWidth -= ellipsisWidth;
+        do {
+          const int previous = bytes;
+          const char* start = current;
+          current = g_serverLanguage->NextChar(start, static_cast<int>(end - start));
+          const int step = static_cast<int>(current - start);
+          const int stepWidth = MeasureTextWidth(this, start, step, family, height, bold, 0);
+          bytes += step;
+          total += stepWidth;
+          if (total > maxWidth) {
+            bytes = previous;
+            break;
+          }
+        } while (current < end);
 
-      if (bytes > 0) {
-        char* buffer = static_cast<char*>(std::malloc(bytes + 1));
-        std::memcpy(buffer, text, bytes);
-        buffer[bytes] = '\0';
-        // GLOBAL: gl_24797
-        static std::string clipped;
-        clipped = buffer + std::string("...");
-        std::free(buffer);
-        return clipped.c_str();
+        if (bytes > 0) {
+          char* buffer = new char[bytes + 1];
+          std::memcpy(buffer, text, bytes);
+          buffer[bytes] = '\0';
+          // GLOBAL: gl_24797
+          static std::string clipped;
+          clipped = buffer + std::string("...");
+          delete[] buffer;
+          result = clipped.c_str();
+        }
       }
     }
   }
-  return text;
+  return result;
 }
 
 // OFFSET: 0x009EBF40
@@ -3574,7 +3613,7 @@ CUIFrameWnd* CUIRegisterMgr::Create(int key) {
 
   if (window->m_ownsBorderColor) {
     auto size = this->windowSizes.find(key);
-    if (this->windowSizes.end() != size) {
+    if (size != this->windowSizes.end()) {
       window->Grow(size->second.cx - window->geometry.width, size->second.cy - window->geometry.height);
     }
   }
@@ -3651,8 +3690,7 @@ void CUIHScrollBar::OnCreate(int, int) {
   if (!this->thumb) {
     this->thumb = new CUIHThumb();
     this->thumb->Show(WINDOW_HIDDEN);
-    auto& onDrag = this->thumb->onDrag;
-    AssignHandler(onDrag, std::function<void(int)>([this](int value) { this->ScrollBy(value); }));
+    SetOnDrag(this->thumb, [this](int value) { this->ScrollBy(value); });
     this->AddChild(this->thumb);
   }
 }
@@ -3675,8 +3713,7 @@ void CUIVScrollBar::OnCreate(int, int) {
   if (!this->thumb) {
     this->thumb = new CUIVThumb();
     this->thumb->Show(WINDOW_HIDDEN);
-    auto& onDrag = this->thumb->onDrag;
-    AssignHandler(onDrag, std::function<void(int)>([this](int value) { this->ScrollBy(value); }));
+    SetOnDrag(this->thumb, [this](int value) { this->ScrollBy(value); });
     this->AddChild(this->thumb);
   }
 }
@@ -3696,10 +3733,10 @@ CUIListItem::~CUIListItem() {
 
 // OFFSET: 0x009EFC30
 // FUNCTION: fn_14653
-CUIListItem::CUIListItem() : CUIControl(), images(), selected(0), disabledImage(nullptr), frozen(0), index(-1), onHover(), onPress() {
-  this->images[0] = nullptr;
-  this->images[1] = nullptr;
-  this->images[2] = nullptr;
+CUIListItem::CUIListItem() : CUIControl(), images(), selected(LIST_ITEM_NORMAL), disabledImage(nullptr), frozen(0), index(-1), onHover(), onPress() {
+  this->images[LIST_ITEM_NORMAL] = nullptr;
+  this->images[LIST_ITEM_SELECTED] = nullptr;
+  this->images[LIST_ITEM_HIGHLIGHTED] = nullptr;
   this->m_clip = 1;
 }
 
@@ -3713,10 +3750,10 @@ void CUIListItem::Paint() {
     }
   } else if (!this->images[this->selected]) {
     switch (this->selected) {
-    case 1:
+    case LIST_ITEM_SELECTED:
       this->ClearSurface(0xFFDECE);
       break;
-    case 2:
+    case LIST_ITEM_HIGHLIGHTED:
       this->ClearSurface(0xEF9C73);
       break;
     }
@@ -3729,9 +3766,9 @@ void CUIListItem::Paint() {
 // FUNCTION: fn_14663
 void CUIListItem::SetImageResources(CBitmapRes* normal, CBitmapRes* hover, CBitmapRes* pressed, CBitmapRes* disabled) {
   this->images.clear();
-  this->images[0] = normal;
-  this->images[1] = hover;
-  this->images[2] = pressed;
+  this->images[LIST_ITEM_NORMAL] = normal;
+  this->images[LIST_ITEM_SELECTED] = hover;
+  this->images[LIST_ITEM_HIGHLIGHTED] = pressed;
   this->disabledImage = disabled;
   this->Invalidate();
 }

@@ -20,8 +20,8 @@ static void SetIndices(CParticle* particle, int effectId, int column, int row, i
 
 // OFFSET: 0x00701BB0
 // FUNCTION: fn_06999
-CFriggSongEffect::CFriggSongEffect() : CEffect(0x423) {
-  this->effectLifetime = EffectLifetime(0x423);
+CFriggSongEffect::CFriggSongEffect() : CEffect(EF_WM_FRIGG_SONG) {
+  this->effectLifetime = EffectLifetime(EF_WM_FRIGG_SONG);
 }
 
 // OFFSET: 0x00701C60
@@ -152,7 +152,7 @@ void CFriggSongEffect::Open() {
     const float outerY = 0.0f - height;
     const float outerZ = innerZ + spread * sine;
 
-    if (particle->columnIndex >= 1 && particle->columnIndex <= 20) {
+    if (static_cast<unsigned int>(particle->columnIndex - 1) <= 19) {
       particle->vertices[1].x = outerX;
       particle->vertices[1].y = outerY;
       particle->vertices[1].z = outerZ;

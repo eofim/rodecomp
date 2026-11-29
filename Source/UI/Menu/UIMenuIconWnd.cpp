@@ -16,6 +16,7 @@
 #include "Network/Connection/Connection.h"
 #include "Network/Packets/PacketId.h"
 #include "Network/Packets/PacketLengths.h"
+#include "Network/Packets/UiOpenPacket.h"
 #include "Script/LuaScript.h"
 #include "UI/Navigation/UINavigationWnd.h"
 #include "UI/Window/UIWindowMgr.h"
@@ -129,7 +130,7 @@ void UIMenuIconWnd::OnCreate(int width, int height) {
     switch (ids[index]) {
     case MENUICON_BATTLE:
     case ID_SELECT_PARTY_LISTING:
-    case 600:
+    case ID_NO_DEFAULT_PUSH:
       continue;
     }
 
@@ -280,7 +281,7 @@ void UIMenuIcon::OnMouseMove(int x, int y) {
     message = MSI_GRAPHIC_MSG_BATTLE;
     break;
   case ID_QUEST:
-    behaviorId = 134;
+    behaviorId = WID_LEGACYQUESTWND;
     message = MSI_QUESTWIN;
     break;
   case ID_MAP:
@@ -424,7 +425,7 @@ int UIMenuIconWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argument
         this->ToggleWindow(WID_ESCOPTIONWND);
         break;
       case MENUICON_REC:
-        if (Replay::Instance().state != 1) {
+        if (Replay::Instance().state != REPLAY_STATE_IDLE) {
           g_windowMgr.Confirm("REC End please", 0, true, false, 0, "메시지", 280, 120, 0);
         } else {
           this->ToggleWindow(WID_REPLAYRECCONTROLWND);
@@ -474,7 +475,7 @@ int UIMenuIconWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argument
         } else {
           MenuIconOpenUiPacket packet;
           packet.id = ID_CZ_UI_OPEN;
-          packet.type = 5;
+          packet.type = CZ_UI_OPEN_ATTENDANCE;
           GetRagConnection().Send(GetRagConnection().GetPacketSize(packet.id), &packet);
         }
         break;

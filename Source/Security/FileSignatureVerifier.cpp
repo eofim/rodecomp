@@ -31,14 +31,13 @@ BYTE g_rsaPublicKeyBlob[] = {
 // GLOBAL: gl_24468
 DWORD g_rsaPublicKeyBlobLen = 276;
 
-#pragma optimize("s", on)
 // OFFSET: 0x00402B10
 // FUNCTION: fn_00136
 FileSignatureVerifier::FileSignatureVerifier() {
-  signature = nullptr;
+  signature = NULL;
   hash = 0;
   provider = 0;
-  fileData = nullptr;
+  fileData = NULL;
   contentSize = 0;
   fileSize = 0;
   fileNameSize = 0;
@@ -49,63 +48,49 @@ FileSignatureVerifier::FileSignatureVerifier() {
   signatureBlockSize = 0;
   error = 0;
   publicKey = 0;
-  provider = CryptAcquireContextW(&provider, nullptr, aMicrosoftBaseC, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT) ? provider : 0;
+  if (!CryptAcquireContextW(&provider, NULL, aMicrosoftBaseC, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
+    provider = 0;
+  }
 }
-#pragma optimize("", on)
 
 // OFFSET: 0x00402B60
 // FUNCTION: fn_45444
 FileSignatureVerifier::~FileSignatureVerifier() {
-  BYTE* data = fileData;
-  auto releaseMemory = std::free;
-  if (data != nullptr) {
-    releaseMemory(data);
+  if (fileData != NULL) {
+    std::free(fileData);
   }
-  data = signature;
-  if (data != nullptr) {
-    releaseMemory(data);
+  if (signature != NULL) {
+    std::free(signature);
   }
-
-  HCRYPTHASH hashHandle = hash;
-  auto destroyHash = CryptDestroyHash;
-  if (hashHandle != 0) {
-    destroyHash(hashHandle);
+  if (hash != 0) {
+    CryptDestroyHash(hash);
   }
-
-  HCRYPTKEY keyHandle = publicKey;
-  auto destroyKey = CryptDestroyKey;
-  if (keyHandle != 0) {
-    destroyKey(keyHandle);
+  if (publicKey != 0) {
+    CryptDestroyKey(publicKey);
   }
-  keyHandle = secondaryKey;
-  if (keyHandle != 0) {
-    destroyKey(keyHandle);
+  if (secondaryKey != 0) {
+    CryptDestroyKey(secondaryKey);
   }
-
-  hashHandle = secondaryHash;
-  if (hashHandle != 0) {
-    destroyHash(hashHandle);
+  if (secondaryHash != 0) {
+    CryptDestroyHash(secondaryHash);
   }
-
-  HCRYPTPROV context = provider;
-  if (context != 0) {
-    CryptReleaseContext(context, 0);
+  if (provider != 0) {
+    CryptReleaseContext(provider, 0);
   }
 }
 
 // OFFSET: 0x00402BE0
 // FUNCTION: fn_00138
 bool FileSignatureVerifier::VerifyBuffer(const WCHAR* fileName, const BYTE* data, DWORD dataSize, bool verifyFileName) {
-  HCRYPTKEY* key = &publicKey;
-  std::memcpy(&footer, data + dataSize - sizeof(footer), sizeof(footer));
+  footer = *reinterpret_cast<const FileSignatureFooter*>(data + dataSize - sizeof(footer));
   if (footer.startMarker == 0x32812622 && footer.endMarker == 0x32812621) {
     const DWORD blockSize = footer.signatureSize + footer.fileNameSize + sizeof(footer);
     contentSize = dataSize - blockSize;
     hasSignature = true;
-    signatureBlockSize = blockSize;
     fileNameSize = footer.fileNameSize;
+    signatureBlockSize = blockSize;
   } else {
-    footer = {};
+    footer = FileSignatureFooter();
     hasSignature = false;
     signatureBlockSize = 0;
     contentSize = dataSize;
@@ -123,21 +108,22 @@ bool FileSignatureVerifier::VerifyBuffer(const WCHAR* fileName, const BYTE* data
   }
 
   signatureSize = footer.signatureSize;
-  if (signature != nullptr) {
+  if (signature != NULL) {
     std::free(signature);
-    signature = nullptr;
+    signature = NULL;
   }
   signature = static_cast<BYTE*>(std::malloc(signatureSize));
-  if (signature == nullptr) {
+  if (signature == NULL) {
     error = 7;
     return false;
   }
   std::memcpy(signature, data + contentSize + fileNameSize, signatureSize);
-  if (provider == 0 && !CryptAcquireContextW(&provider, nullptr, aMicrosoftBaseC, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
+  if (provider == 0 && !CryptAcquireContextW(&provider, NULL, aMicrosoftBaseC, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
     error = 8;
     return false;
   }
 
+  HCRYPTKEY* key = &publicKey;
   if (*key != 0) {
     CryptDestroyKey(*key);
     *key = 0;
@@ -147,7 +133,7 @@ bool FileSignatureVerifier::VerifyBuffer(const WCHAR* fileName, const BYTE* data
       error = 9;
       return false;
     }
-    if (!CryptAcquireContextW(&provider, nullptr, aMicrosoftBaseC, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
+    if (!CryptAcquireContextW(&provider, NULL, aMicrosoftBaseC, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
       error = 98;
       return false;
     }
@@ -168,13 +154,13 @@ bool FileSignatureVerifier::VerifyBuffer(const WCHAR* fileName, const BYTE* data
     error = 11;
     return false;
   }
-  BOOL verified = CryptVerifySignatureW(hash, signature, signatureSize, publicKey, nullptr, 0);
+  BOOL verified = CryptVerifySignatureW(hash, signature, signatureSize, publicKey, NULL, 0);
   if (!verified && GetLastError() == ERROR_INVALID_PARAMETER) {
-    if (!CryptAcquireContextW(&provider, nullptr, aMicrosoftBaseC, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
+    if (!CryptAcquireContextW(&provider, NULL, aMicrosoftBaseC, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
       error = 128;
       return false;
     }
-    verified = CryptVerifySignatureW(hash, signature, signatureSize, publicKey, nullptr, 0);
+    verified = CryptVerifySignatureW(hash, signature, signatureSize, publicKey, NULL, 0);
   }
   if (!verified) {
     error = 12;
@@ -182,10 +168,10 @@ bool FileSignatureVerifier::VerifyBuffer(const WCHAR* fileName, const BYTE* data
   }
 
   char convertedFileName[MAX_PATH];
-  WideCharToMultiByte(CP_ACP, 0, fileName, -1, convertedFileName, MAX_PATH, nullptr, nullptr);
+  WideCharToMultiByte(CP_ACP, 0, fileName, -1, convertedFileName, MAX_PATH, NULL, NULL);
   if (verifyFileName) {
     const char* baseName = std::strrchr(convertedFileName, '\\');
-    baseName = baseName != nullptr ? baseName + 1 : convertedFileName;
+    baseName = baseName != NULL ? baseName + 1 : convertedFileName;
     if (_strnicmp(baseName, reinterpret_cast<const char*>(data + contentSize), fileNameSize) != 0) {
       error = 13;
       return false;
@@ -197,7 +183,7 @@ bool FileSignatureVerifier::VerifyBuffer(const WCHAR* fileName, const BYTE* data
 // OFFSET: 0x00402F10
 // FUNCTION: fn_00139
 bool FileSignatureVerifier::VerifyFile(const WCHAR* fileName, bool verifyFileName) {
-  if (fileName == nullptr) {
+  if (fileName == NULL) {
     error = 1;
     return false;
   }
@@ -205,30 +191,30 @@ bool FileSignatureVerifier::VerifyFile(const WCHAR* fileName, bool verifyFileNam
     error = 2;
     return false;
   }
-  HANDLE file = CreateFileW(fileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  HANDLE file = CreateFileW(fileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
   if (file == INVALID_HANDLE_VALUE) {
     error = 3;
     return false;
   }
-  fileSize = GetFileSize(file, nullptr);
+  fileSize = GetFileSize(file, NULL);
   if (fileSize == INVALID_FILE_SIZE) {
     CloseHandle(file);
     error = 33;
     return false;
   }
 
-  if (fileData != nullptr) {
+  if (fileData != NULL) {
     std::free(fileData);
-    fileData = nullptr;
+    fileData = NULL;
   }
   fileData = static_cast<BYTE*>(std::malloc(fileSize));
-  if (fileData == nullptr) {
+  if (fileData == NULL) {
     CloseHandle(file);
     error = 4;
     return false;
   }
   DWORD bytesRead;
-  ReadFile(file, fileData, fileSize, &bytesRead, nullptr);
+  ReadFile(file, fileData, fileSize, &bytesRead, NULL);
   if (bytesRead != fileSize) {
     CloseHandle(file);
     error = 5;
@@ -237,9 +223,9 @@ bool FileSignatureVerifier::VerifyFile(const WCHAR* fileName, bool verifyFileNam
   CloseHandle(file);
 
   bool result = VerifyBuffer(fileName, fileData, fileSize, verifyFileName);
-  if (fileData != nullptr) {
+  if (fileData != NULL) {
     std::free(fileData);
-    fileData = nullptr;
+    fileData = NULL;
   }
   return result;
 }

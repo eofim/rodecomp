@@ -10,8 +10,9 @@
 #include "Client/Mode/ModeDragState.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Session/Session.h"
-#include "Contents/Items/ItemDescription.h"
+#include "Contents/Items/ItemDescriptionCopy.h"
 #include "Contents/Items/ItemInfo.h"
+#include "Contents/Items/ItemType.h"
 #include "Contents/Tables/MessageTable.h"
 #include "Render/Text/FontCache.h"
 #include "Render/Text/TextContext.h"
@@ -155,7 +156,7 @@ std::pair<bool, BarterMarketItem> UIBarterItemPurchaseWnd::GetBarterItemOrPriceA
         std::memset(buffer, 0, sizeof(buffer));
         _itoa(it->currencyItemId, buffer, 10);
         price.name = buffer;
-        price.itemType = 20;
+        price.itemType = TYPE_BARTER_CURRENCY;
         return std::make_pair(true, price);
       }
       ++visible;
@@ -187,7 +188,7 @@ std::pair<bool, BarterMarketItem> UIBartermarketWnd::GetBarterItemOrPriceAt(int 
         std::memset(buffer, 0, sizeof(buffer));
         _itoa(it->currencyItemId, buffer, 10);
         price.name = buffer;
-        price.itemType = 20;
+        price.itemType = TYPE_BARTER_CURRENCY;
         return std::make_pair(true, price);
       }
       ++visible;
@@ -496,11 +497,11 @@ int UIExpandedBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std:
     if (!found.first) {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_EXCHANGED_FAILED)), 255, 0, 0, 0);
       mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-      return 0;
+      break;
     }
 
     found.second.value = mode->drag.quantity;
-    for (BarterChunk16* chunk = found.second.chunks.data(); chunk != found.second.chunks.data() + found.second.chunks.size(); ++chunk) {
+    for (std::vector<BarterChunk16>::iterator chunk = found.second.chunks.begin(); chunk != found.second.chunks.end(); ++chunk) {
       ITEM_INFO owned = g_session.LookupClientItemByIdentity(chunk->field_0);
       if (owned.identity[1] > 0) {
         mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
@@ -510,8 +511,8 @@ int UIExpandedBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std:
       }
 
       if (g_session.HasItemCount(chunk->field_0, chunk->field_4) == true) {
-        const int itemId = chunk->field_0;
         const int refine = chunk->field_4;
+        const int itemId = chunk->field_0;
         const int count = g_session.GetNumInventoryItems();
         int i = 0;
         int quantity = 0;
@@ -545,13 +546,13 @@ int UIExpandedBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std:
       if (itemMgr->HasEntryByName(mode->drag.name) == true) {
         mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
         g_windowMgr.SendNotice(UIM_OPENCHATWND, 0, 0, 0, 0, 0);
-        const std::intptr_t notice = reinterpret_cast<std::intptr_t>(LookupMessage(MSI_BUY_ONE_AT_A_TIME));
-        g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, notice, 255, 0, 0, 0);
+        g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_BUY_ONE_AT_A_TIME)), 255, 0, 0, 0);
         return 0;
       }
     }
 
-    if (mode->drag.quantity + g_expandedBarterMarketItemMgr->GetValueById(mode->drag.barterId) > 30000) {
+    const int value = g_expandedBarterMarketItemMgr->GetValueById(mode->drag.barterId);
+    if (mode->drag.quantity + value > 30000) {
       char buffer[200];
       std::memset(buffer, 0, sizeof(buffer));
       StringFormat(buffer, sizeof(buffer), static_cast<std::size_t>(-1), LookupMessage(MSI_EXCHANGE_ITEM_CNT), 30000);
@@ -564,7 +565,7 @@ int UIExpandedBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std:
     if (factor < 0) {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_EXCHANGED_FAILED)), 255, 0, 0, 0);
       mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-      return 0;
+      break;
     }
 
     if (factor > 0) {
@@ -573,22 +574,21 @@ int UIExpandedBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std:
       if (static_cast<int>(remaining) / factor < mode->drag.quantity) {
         g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_OVER_WEIGHT)), 255, 0, 0, 0);
         mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-        return 0;
+        break;
       }
     }
 
     if (static_cast<__int64>(mode->drag.quantity * found.second.field_8) + g_expandedBarterMarketItemMgr->total > g_session.m_zeny) {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_INSUFFICIENT_MONEY)), 255, 0, 0, 0);
       mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-      return 0;
+      break;
     }
 
     g_expandedBarterMarketItemMgr->AddEntry(found.second);
     this->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
     g_windowMgr.LookupWindow(WID_EXPANDEDBARTERMARKETWND)->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
     mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-    return 0;
-  }
+  } break;
 
   case UM_COMMAND: {
     CGameMode* mode = g_modeMgr.GetGameMode();
@@ -606,12 +606,12 @@ int UIExpandedBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std:
       g_expandedBarterMarketItemMgr->Clear();
       return 0;
     }
-    return 0;
+    break;
   }
 
   case UM_RESIZE: {
     if (a != 3) {
-      return 0;
+      break;
     }
 
     int height = c;
@@ -634,7 +634,7 @@ int UIExpandedBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std:
     this->buyButton->Move(this->geometry.width - 105, this->geometry.height - 24);
     this->cancelButton->Move(this->geometry.width - 60, this->geometry.height - 24);
     g_windowMgr.StoreSnapRectangle(this);
-    return 0;
+    break;
   }
 
   case UM_SCROLLVERT:
@@ -658,19 +658,21 @@ int UIExpandedBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std:
   }
 
   case UM_REFRESHITEM: {
-    this->entries = {};
+    this->entries.erase(this->entries.begin(), this->entries.end());
     std::vector<BarterMarketEntry>* entries = g_expandedBarterMarketItemMgr->GetEntries();
     for (std::vector<BarterMarketEntry>::iterator it = entries->begin(); it != entries->end(); ++it) {
       this->entries.push_back(*it);
     }
     this->Invalidate();
     this->UpdateScrollBar();
-    return 0;
+    break;
   }
 
   default:
     return UIFrameWnd::SendMsg(sender, message, a, b, c, d);
   }
+
+  return 0;
 }
 
 // OFFSET: 0x00849B30
@@ -690,8 +692,7 @@ int UIExpandedBartermarketWnd::SendMsg(UIWindow* sender, int message, std::intpt
     g_windowMgr.LookupWindow(WID_EXPANDEDBARTERITEMPURCHASEWND)->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
     this->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
     mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-    break;
-  }
+  } break;
 
   case UM_RESIZE: {
     if (a != 7) {
@@ -853,10 +854,12 @@ void UIBartermarketWnd::OnLBtnDown(int x, int y) {
   }
 
   std::pair<bool, BarterMarketItem> found = this->GetBarterItemAt(x, y);
-  if (found.first) {
-    if (CGameMode* mode = g_modeMgr.GetGameMode()) {
-      mode->BeginDragBarterItem(DRAG_BARTER_MARKET, found.second, 1, -1);
-    }
+  if (!found.first) {
+    return;
+  }
+
+  if (CGameMode* mode = g_modeMgr.GetGameMode()) {
+    mode->BeginDragBarterItem(DRAG_BARTER_MARKET, found.second, 1, -1);
   }
 }
 
@@ -966,7 +969,10 @@ void UIExpandedBartermarketWnd::OnLBtnDown(int x, int y) {
     if (found.second.value == 0) {
       g_windowMgr.SendNotice(UIM_OPENCHATWND, 0, 0, 0, 0, 0);
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_ITEM_OUT_OF_STOCK)), 255, 0, 0, 0);
-    } else if (CGameMode* mode = g_modeMgr.GetGameMode()) {
+      return;
+    }
+
+    if (CGameMode* mode = g_modeMgr.GetGameMode()) {
       mode->BeginDragBarterEntry(DRAG_BARTER_MARKET, found.second, 1, -1);
     }
   }
@@ -1111,22 +1117,6 @@ void UIExpandedBartermarketWnd::OnMouseHover(int x, int y) {
   }
 }
 
-// INLINED
-static __forceinline ITEM_DESC CopyItemDesc(const ITEM_DESC& src) {
-  ITEM_DESC result;
-  result.identifiedName = src.identifiedName;
-  result.identifiedResource = src.identifiedResource;
-  result.identifiedDescription = src.identifiedDescription;
-  result.unidentifiedName = src.unidentifiedName;
-  result.unidentifiedResource = src.unidentifiedResource;
-  result.unidentifiedDescription = src.unidentifiedDescription;
-  result.descriptionFlags = src.descriptionFlags;
-  result.slots = src.slots;
-  result.descriptionValues = src.descriptionValues;
-  result.viewId = src.viewId;
-  return result;
-}
-
 // OFFSET: 0x00843910
 // FUNCTION: fn_10560
 void UIPurchaseButton::OnMouseHover(int x, int y) {
@@ -1135,7 +1125,7 @@ void UIPurchaseButton::OnMouseHover(int x, int y) {
   int count = 0;
   for (std::map<int, int>::iterator it = totals.begin(); it != totals.end();) {
     const int amount = it->second;
-    ITEM_DESC description = CopyItemDesc(FindItemDescription(it->first));
+    ITEM_DESC description(ITEM_DESC::InlineCopy, FindItemDescription(it->first));
     ++it;
     ++count;
     if (count == 30) {
@@ -1176,28 +1166,31 @@ std::string UIExpandedBarterPurchaseButton::FormatChunkText(int refine, std::str
 // OFFSET: 0x00848790
 // FUNCTION: fn_10590
 void UIExpandedBarterPurchaseButton::OnMouseHover(int x, int y) {
+  int tooltipX;
+  int tooltipY;
   std::string text;
   std::vector<BarterChunk16> chunks = *g_expandedBarterMarketItemMgr->GetChunks();
   int index = 0;
-  for (std::vector<BarterChunk16>::iterator chunk = chunks.begin(); chunk != chunks.end(); ++chunk, ++index) {
-    ITEM_DESC description = FindItemDescription(chunk->field_0);
-    const char* name = description.identifiedName;
+  for (std::vector<BarterChunk16>::iterator chunk = chunks.begin(); chunk != chunks.end();) {
+    ITEM_DESC description(ITEM_DESC::InlineCopy, FindItemDescription(chunk->field_0));
     if (index == 30) {
       text += "...";
       break;
     }
-    text += this->FormatChunkText(chunk->field_4, name, chunk->amount);
+    text += this->FormatChunkText(chunk->field_4, description.identifiedName, chunk->amount);
     if (index != static_cast<int>(chunks.size()) - 1) {
       text += "\n";
     }
+    ++chunk;
+    ++index;
   }
   const auto total = g_expandedBarterMarketItemMgr->total;
   if (total > 0) {
     text += "\n" + static_cast<const std::string&>(FormatOwnedString(LookupMessage(MSI_TOTAL_NEED_MONEY), total));
   }
   if (!text.empty()) {
-    int tooltipX = 0;
-    int tooltipY = -4 - index * 16;
+    tooltipX = 0;
+    tooltipY = -4 - index * 16;
     this->ToScreen(tooltipX, tooltipY);
     CMode* tooltip = g_modeMgr.currentMode;
     if (tooltip) {
@@ -1265,30 +1258,26 @@ bool UIBarterItemPurchaseWnd::Purchase() {
 // OFFSET: 0x00841A10
 // FUNCTION: fn_10552
 void UIBarterItemPurchaseWnd::OnCreate(int width, int height) {
-  UIResizer* resizer = new UIResizer();
-  this->resizer = resizer;
-  resizer->SetSize(16, 16);
-  resizer->SetDirection(3);
-  resizer->SetBitmapName("유저인터페이스\\btn_resize.bmp");
-  resizer->Move(this->geometry.width - 15, this->geometry.height - 15);
-  resizer->SetColors(0xFFFF00FF, 0xFFFF00FF);
-  this->AddChild(resizer);
+  this->resizer = new UIResizer();
+  this->resizer->SetSize(16, 16);
+  this->resizer->SetDirection(3);
+  this->resizer->SetBitmapName("유저인터페이스\\btn_resize.bmp");
+  this->resizer->Move(this->geometry.width - 15, this->geometry.height - 15);
+  this->resizer->SetColors(0xFFFF00FF, 0xFFFF00FF);
+  this->AddChild(this->resizer);
 
   UIScrollBar* scrollBar = new UIScrollBar();
   this->scrollBar = scrollBar;
   scrollBar->Configure(this->geometry.width - 15, 14, 1, this->geometry.height - 38);
   this->AddChild(scrollBar);
 
+  const std::string prefix("유저인터페이스\\");
   const char* names[2][3] = {
     {"btn_buy", "btn_buy_a", "btn_buy_b"},
     {"btn_cancel", "btn_cancel_a", "btn_cancel_b"},
   };
-  const std::string prefix = "유저인터페이스\\";
-  const POINT positions[2] = {
-    {this->geometry.width - 106, this->geometry.height - 24},
-    {this->geometry.width - 61, this->geometry.height - 24},
-  };
-  const int ids[2] = {ID_OK, ID_CANCEL};
+  int ids[2] = {ID_OK, ID_CANCEL};
+  int positions[2][2] = {{this->geometry.width - 106, this->geometry.height - 24}, {this->geometry.width - 61, this->geometry.height - 24}};
 
   for (int index = 0; index < 2; ++index) {
     this->buttons[index] = index == 0 ? static_cast<UIBitmapButton*>(new UIPurchaseButton) : new UIBitmapButton();
@@ -1296,7 +1285,7 @@ void UIBarterItemPurchaseWnd::OnCreate(int width, int height) {
     this->buttons[index]->SetBitmap((prefix + names[index][1] + ".bmp").c_str(), 1, 0);
     this->buttons[index]->SetBitmap((prefix + names[index][2] + ".bmp").c_str(), 2, 0);
     this->buttons[index]->SetSize(this->buttons[index]->BitmapWidth(), this->buttons[index]->BitmapHeight());
-    this->buttons[index]->Move(positions[index].x, positions[index].y);
+    this->buttons[index]->Move(positions[index][0], positions[index][1]);
     this->buttons[index]->SetId(ids[index]);
     this->AddChild(this->buttons[index]);
   }
@@ -1307,6 +1296,11 @@ void UIBarterItemPurchaseWnd::OnCreate(int width, int height) {
   this->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
 }
 
+// INLINED
+__forceinline static void PushItem(std::list<ITEM_INFO>& items, const ITEM_INFO& item) {
+  items.push_back(item);
+}
+
 // OFFSET: 0x00843FA0
 // FUNCTION: fn_10563
 int UIBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, std::intptr_t b, std::intptr_t c, std::intptr_t d) {
@@ -1314,27 +1308,27 @@ int UIBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_
   case UM_SETINFO: {
     this->saved = reinterpret_cast<ItemPurchaseWndInfo*>(a);
     if (!this->saved) {
-      return 0;
+      break;
     }
     if (!this->saved->IsValid()) {
       this->saved->Reset();
     }
     this->SendMsg(nullptr, UM_RESIZE, 7, this->saved->width, this->saved->height, 0);
     this->Move(this->saved->x, this->saved->y);
-    return 0;
+    break;
   }
 
   case UM_DROP: {
     CGameMode* mode = g_modeMgr.GetGameMode();
     if (!mode) {
-      return 0;
+      break;
     }
 
     std::pair<bool, BarterMarketItem> found = g_barterMarketItemMgr->FindItem(mode->drag.barterId);
     if (found.first == false) {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_EXCHANGED_FAILED)), 255, 0, 0, 0);
       mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-      return 0;
+      break;
     }
 
     found.second.value = mode->drag.quantity;
@@ -1342,38 +1336,42 @@ int UIBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_
       g_windowMgr.SendNotice(UIM_OPENCHATWND, 0, 0, 0, 0, 0);
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_CANNOT_EXCHANGE_ITEMS)), 255, 0, 0, 0);
       mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-      return 0;
+      break;
     }
 
     CBarterMarketItemMgr* itemMgr = g_barterMarketItemMgr;
     if (itemMgr->HasItemByName(mode->drag.name) == true) {
+      int messageId = 0;
       if (g_session.IsEquipItemType(mode->drag.type) == true) {
         mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-        g_windowMgr.SendNotice(UIM_OPENCHATWND, 0, 0, 0, 0, 0);
-        g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_EQUIPITEM_OLNY_ONE)), 255, 0, 0, 0);
-        return 0;
+        messageId = MSI_EQUIPITEM_OLNY_ONE;
       } else if (g_session.IsShadowItemType(mode->drag.type) == true) {
         mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
+        messageId = MSI_BUY_ONE_AT_A_TIME;
+      }
+      if (messageId != 0) {
         g_windowMgr.SendNotice(UIM_OPENCHATWND, 0, 0, 0, 0, 0);
-        g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_BUY_ONE_AT_A_TIME)), 255, 0, 0, 0);
-        return 0;
+        const char* message = LookupMessage(messageId);
+        g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(message), 255, 0, 0, 0);
+        break;
       }
     }
 
     itemMgr = g_barterMarketItemMgr;
-    if (mode->drag.quantity + itemMgr->GetAllItemValueByName(mode->drag.name) > 30000) {
+    const int value = itemMgr->GetAllItemValueByName(mode->drag.name);
+    if (mode->drag.quantity + value > 30000) {
       char buffer[200] = {};
       StringFormat(buffer, 200, static_cast<std::size_t>(-1), LookupMessage(MSI_LIMIT_BUY_ITEM2), 30000);
       g_windowMgr.SendNotice(UIM_OPENCHATWND, 0, 0, 0, 0, 0);
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(buffer), 255, 0, 0, 0);
-      return 0;
+      break;
     }
 
     const int amountById = g_barterMarketItemMgr->GetAmountById(mode->drag.barterId);
     if (amountById < 0) {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_EXCHANGED_FAILED)), 255, 0, 0, 0);
       mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-      return 0;
+      break;
     }
 
     if (amountById > 0) {
@@ -1382,7 +1380,7 @@ int UIBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_
       if (static_cast<int>(remaining) / amountById < mode->drag.quantity) {
         g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_OVER_WEIGHT)), 255, 0, 0, 0);
         mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-        return 0;
+        break;
       }
     }
 
@@ -1392,13 +1390,12 @@ int UIBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_
       window->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
     }
     mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-    return 0;
-  }
+  } break;
 
   case UM_COMMAND: {
     CGameMode* mode = g_modeMgr.GetGameMode();
     if (!mode) {
-      return 0;
+      break;
     }
 
     switch (a) {
@@ -1407,17 +1404,19 @@ int UIBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_
         return 0;
       }
       mode->SendMsg(MM_NPC_BARTER_MARKET_PURCHASE, 0, 0, 0, 0);
-    case ID_CANCEL:
       mode->SendMsg(MM_RELEASE_QUEST, 0, 0, 0, 0);
       g_barterMarketItemMgr->Clear();
       break;
+    case ID_CANCEL:
+      mode->SendMsg(MM_RELEASE_QUEST, 0, 0, 0, 0);
+      g_barterMarketItemMgr->Clear();
     }
-    return 0;
+    break;
   }
 
   case UM_RESIZE: {
     if (a != 3) {
-      return 0;
+      break;
     }
 
     int width = b <= 320 ? static_cast<int>(b) : 320;
@@ -1442,35 +1441,34 @@ int UIBarterItemPurchaseWnd::SendMsg(UIWindow* sender, int message, std::intptr_
       this->UpdateScrollBar();
     }
 
-    const POINT positions[2] = {
+    const int positions[2][2] = {
       {this->geometry.width - 106, this->geometry.height - 24},
       {this->geometry.width - 61, this->geometry.height - 24},
     };
     for (int index = 0; index < 2; ++index) {
-      this->buttons[index]->Move(positions[index].x, positions[index].y);
+      this->buttons[index]->Move(positions[index][0], positions[index][1]);
     }
 
     g_windowMgr.StoreSnapRectangle(this);
-    return 0;
+    break;
   }
 
   case UM_REFRESHITEM: {
     this->items.erase(this->items.begin(), this->items.end());
     std::list<BarterMarketItem>* items = g_barterMarketItemMgr->GetAllItems();
     for (std::list<BarterMarketItem>::iterator it = items->begin(); it != items->end(); ++it) {
-      ITEM_INFO info = it->ToItemInfo();
-      this->items.push_back(info);
+      PushItem(this->items, it->ToItemInfo());
     }
     this->Invalidate();
     this->UpdateScrollBar();
-    return 0;
-  }
-
-  default:
     break;
   }
 
-  return UIItemBaseWnd::SendMsg(sender, message, a, b, c, d);
+  default:
+    return UIItemBaseWnd::SendMsg(sender, message, a, b, c, d);
+  }
+
+  return 0;
 }
 
 // OFFSET: 0x00846FB0
@@ -1518,27 +1516,27 @@ int UIBartermarketWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, s
   case UM_SETINFO: {
     this->saved = reinterpret_cast<ItemShopWndInfo*>(a);
     if (a == 0) {
-      return 0;
+      break;
     }
     if (!this->saved->IsValid()) {
       this->saved->Reset();
     }
     this->SendMsg(nullptr, UM_RESIZE, 7, this->saved->width, this->saved->height, 0);
     this->Move(this->saved->x, this->saved->y);
-    return 0;
+    break;
   }
 
   case UM_DROP: {
     CGameMode* mode = g_modeMgr.GetGameMode();
     if (!mode) {
-      return 0;
+      break;
     }
 
     std::pair<bool, BarterMarketItem> found = g_barterMarketItemMgr->FindAllItem(mode->drag.barterId);
     if (found.first == false) {
       g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_EXCHANGED_FAILED)), 255, 0, 0, 0);
       mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-      return 0;
+      break;
     }
 
     found.second.value = mode->drag.quantity;
@@ -1548,8 +1546,7 @@ int UIBartermarketWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, s
     }
     this->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
     mode->SendMsg(MM_CANCEL_DRAG, 0, 0, 0, 0);
-    return 0;
-  }
+  } break;
 
   case UM_RESIZE: {
     if (a == 7) {
@@ -1576,26 +1573,25 @@ int UIBartermarketWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a, s
 
       g_windowMgr.StoreSnapRectangle(this);
     }
-    return 0;
+    break;
   }
 
   case UM_REFRESHITEM: {
     this->items.erase(this->items.begin(), this->items.end());
     std::list<BarterMarketItem>* items = g_barterMarketItemMgr->GetItems();
     for (std::list<BarterMarketItem>::iterator it = items->begin(); it != items->end(); ++it) {
-      ITEM_INFO info = it->ToItemInfo();
-      this->items.push_back(info);
+      PushItem(this->items, it->ToItemInfo());
     }
     this->Invalidate();
     this->UpdateScrollBar();
-    return 0;
-  }
-
-  default:
     break;
   }
 
-  return UIItemBaseWnd::SendMsg(sender, message, a, b, c, d);
+  default:
+    return UIItemBaseWnd::SendMsg(sender, message, a, b, c, d);
+  }
+
+  return 0;
 }
 
 // OFFSET: 0x00842570
@@ -1824,8 +1820,8 @@ void UIBartermarketWnd::Paint() {
   this->FillRegion(72, 17, columns * 32 - 32, rows * 32, RGB(red, green, blue));
 
   int index = 0;
-  int visible = 0;
   std::list<BarterMarketItem> items = *g_barterMarketItemMgr->GetItems();
+  int visible = 0;
   for (std::list<BarterMarketItem>::iterator it = items.begin(); it != items.end(); ++it, ++index) {
     if (index < this->scroll * this->columns) {
       continue;

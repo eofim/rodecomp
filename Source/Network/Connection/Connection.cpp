@@ -292,13 +292,15 @@ void __stdcall Nullsub436() {
 
 // OFFSET: 0x00C7CE30
 // FUNCTION: fn_20405
+// VIRTUALIZED: emulated 0x02866FB6
 bool CConnection::Send(int bytes, const void* data) {
   if (static_cast<CRagConnection*>(this)->m_replayMode) {
     return true;
   }
 
   g_session.m_lastSendTick = timeGetTime();
-  g_packetReassembler->Notify(0);
+  const unsigned short obfuscation = static_cast<unsigned short>(g_packetReassembler->Notify(0));
+  *static_cast<unsigned short*>(const_cast<void*>(data)) ^= obfuscation;
   if (this->m_socket == INVALID_SOCKET) {
     return true;
   }
@@ -426,6 +428,7 @@ bool InitializeConnections() {
 
 // OFFSET: 0x00C7D7D0
 // FUNCTION: fn_20409
+// VIRTUALIZED: emulated 0x02040382
 CRagConnection& GetRagConnection() {
   // STATIC: 0x016FDC98
   // GLOBAL: gl_24490

@@ -61,6 +61,7 @@ void CReassemblyPacketImpl::Destroy() {
 
 // OFFSET: 0x00B155F0
 // FUNCTION: fn_18423
+// VIRTUALIZED: emulated 0x027E2BB9
 int CReassemblyPacketImpl::Notify(int event) {
   if (event == 0) {
     this->m_seed = this->m_seed * this->m_multiplier + this->m_increment;
@@ -71,6 +72,12 @@ int CReassemblyPacketImpl::Notify(int event) {
   this->m_seed = 0;
   this->m_multiplier = 0;
   return 0;
+}
+
+// OFFSET: 0x00B156D0
+// FUNCTION: fn_47503
+bool CReassemblyPacketMgr::Init() {
+  return CReassemblyPacketImpl::Create() != false;
 }
 
 // OFFSET: 0x00B156E0

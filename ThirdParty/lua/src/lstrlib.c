@@ -25,6 +25,8 @@
 
 
 
+// OFFSET: 0x005367A0
+// FUNCTION: fn_01583
 static int str_len (lua_State *L) {
   size_t l;
   luaL_checklstring(L, 1, &l);
@@ -40,6 +42,8 @@ static ptrdiff_t posrelat (ptrdiff_t pos, size_t len) {
 }
 
 
+// OFFSET: 0x005367D0
+// FUNCTION: fn_01584
 static int str_sub (lua_State *L) {
   size_t l;
   const char *s = luaL_checklstring(L, 1, &l);
@@ -54,6 +58,8 @@ static int str_sub (lua_State *L) {
 }
 
 
+// OFFSET: 0x00536880
+// FUNCTION: fn_01585
 static int str_reverse (lua_State *L) {
   size_t l;
   luaL_Buffer b;
@@ -65,6 +71,8 @@ static int str_reverse (lua_State *L) {
 }
 
 
+// OFFSET: 0x00536940
+// FUNCTION: fn_01586
 static int str_lower (lua_State *L) {
   size_t l;
   size_t i;
@@ -90,6 +98,8 @@ static int str_upper (lua_State *L) {
   return 1;
 }
 
+// OFFSET: 0x00536AC0
+// FUNCTION: fn_01588
 static int str_rep (lua_State *L) {
   size_t l;
   luaL_Buffer b;
@@ -103,6 +113,8 @@ static int str_rep (lua_State *L) {
 }
 
 
+// OFFSET: 0x00536B50
+// FUNCTION: fn_01589
 static int str_byte (lua_State *L) {
   size_t l;
   const char *s = luaL_checklstring(L, 1, &l);
@@ -122,6 +134,8 @@ static int str_byte (lua_State *L) {
 }
 
 
+// OFFSET: 0x00536C30
+// FUNCTION: fn_01590
 static int str_char (lua_State *L) {
   int n = lua_gettop(L);  /* number of arguments */
   int i;
@@ -137,6 +151,8 @@ static int str_char (lua_State *L) {
 }
 
 
+// OFFSET: 0x00538650
+// FUNCTION: fn_01610
 static int writer (lua_State *L, const void* b, size_t size, void* B) {
   (void)L;
   luaL_addlstring((luaL_Buffer*) B, (const char *)b, size);
@@ -144,6 +160,8 @@ static int writer (lua_State *L, const void* b, size_t size, void* B) {
 }
 
 
+// OFFSET: 0x00536CF0
+// FUNCTION: fn_01591
 static int str_dump (lua_State *L) {
   luaL_Buffer b;
   luaL_checktype(L, 1, LUA_TFUNCTION);
@@ -199,6 +217,8 @@ static int capture_to_close (MatchState *ms) {
 }
 
 
+// OFFSET: 0x00537790
+// FUNCTION: fn_01599
 static const char *classend (MatchState *ms, const char *p) {
   switch (*p++) {
     case L_ESC: {
@@ -223,6 +243,8 @@ static const char *classend (MatchState *ms, const char *p) {
 }
 
 
+// OFFSET: 0x00537E20
+// FUNCTION: fn_01603
 static int match_class (int c, int cl) {
   int res;
   switch (tolower(cl)) {
@@ -242,6 +264,8 @@ static int match_class (int c, int cl) {
 }
 
 
+// OFFSET: 0x00537F60
+// FUNCTION: fn_01604
 static int matchbracketclass (int c, const char *p, const char *ec) {
   int sig = 1;
   if (*(p+1) == '^') {
@@ -298,6 +322,8 @@ static const char *matchbalance (MatchState *ms, const char *s,
 }
 
 
+// OFFSET: 0x00538110
+// FUNCTION: fn_01605
 static const char *max_expand (MatchState *ms, const char *s,
                                  const char *p, const char *ep) {
   ptrdiff_t i = 0;  /* counts maximum expand for item */
@@ -326,6 +352,8 @@ static const char *min_expand (MatchState *ms, const char *s,
 }
 
 
+// OFFSET: 0x00538330
+// FUNCTION: fn_01608
 static const char *start_capture (MatchState *ms, const char *s,
                                     const char *p, int what) {
   const char *res;
@@ -362,6 +390,8 @@ static const char *match_capture (MatchState *ms, const char *s, int l) {
 }
 
 
+// OFFSET: 0x005379B0
+// FUNCTION: fn_01602
 static const char *match (MatchState *ms, const char *s, const char *p) {
   init: /* using goto's to optimize tail recursion */
   switch (*p) {
@@ -463,6 +493,8 @@ static const char *lmemfind (const char *s1, size_t l1,
 }
 
 
+// OFFSET: 0x00538290
+// FUNCTION: fn_01607
 static void push_onecapture (MatchState *ms, int i, const char *s,
                                                     const char *e) {
   if (i >= ms->level) {
@@ -482,6 +514,8 @@ static void push_onecapture (MatchState *ms, int i, const char *s,
 }
 
 
+// OFFSET: 0x005381B0
+// FUNCTION: fn_01606
 static int push_captures (MatchState *ms, const char *s, const char *e) {
   int i;
   int nlevels = (ms->level == 0 && s) ? 1 : ms->level;
@@ -492,6 +526,8 @@ static int push_captures (MatchState *ms, const char *s, const char *e) {
 }
 
 
+// OFFSET: 0x00538380
+// FUNCTION: fn_01609
 static int str_find_aux (lua_State *L, int find) {
   size_t l1, l2;
   const char *s = luaL_checklstring(L, 1, &l1);
@@ -545,6 +581,8 @@ static int str_match (lua_State *L) {
 }
 
 
+// OFFSET: 0x00537810
+// FUNCTION: fn_01600
 static int gmatch_aux (lua_State *L) {
   MatchState ms;
   size_t ls;
@@ -571,6 +609,8 @@ static int gmatch_aux (lua_State *L) {
 }
 
 
+// OFFSET: 0x00536DB0
+// FUNCTION: fn_01594
 static int gmatch (lua_State *L) {
   luaL_checkstring(L, 1);
   luaL_checkstring(L, 2);
@@ -609,6 +649,8 @@ static void add_s (MatchState *ms, luaL_Buffer *b, const char *s,
 }
 
 
+// OFFSET: 0x005375C0
+// FUNCTION: fn_01598
 static void add_value (MatchState *ms, luaL_Buffer *b, const char *s,
                                                        const char *e) {
   lua_State *L = ms->L;
@@ -641,6 +683,8 @@ static void add_value (MatchState *ms, luaL_Buffer *b, const char *s,
 }
 
 
+// OFFSET: 0x00536E20
+// FUNCTION: fn_01596
 static int str_gsub (lua_State *L) {
   size_t srcl;
   const char *src = luaL_checklstring(L, 1, &srcl);
@@ -857,6 +901,8 @@ static void createmetatable (lua_State *L) {
 /*
 ** Open string library
 */
+// OFFSET: 0x00537920
+// FUNCTION: fn_01601
 LUALIB_API int luaopen_string (lua_State *L) {
   luaL_register(L, LUA_STRLIBNAME, strlib);
 #if defined(LUA_COMPAT_GFIND)

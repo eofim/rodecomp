@@ -4,7 +4,6 @@
 #include "Contents/UserData/AccountLinkedUserDataMgr.h"
 #include "Contents/UserData/AccountUserData.h"
 #include "Contents/Async/AsyncWorkMgr.h"
-#include "Contents/Hotkeys/EmotionHotkeys.h"
 #include "Contents/Hotkeys/UserHotkeyMgr.h"
 #include "Contents/Messenger/WhisperBlockMgr.h"
 #include "Network/TextEncoding.h"
@@ -21,6 +20,11 @@
 #include <new>
 
 namespace {
+  enum AccountDataLoadType : int {
+    ACCOUNT_DATA_LOAD_WITH_PAYLOAD = 1,
+    ACCOUNT_DATA_LOAD_UNKNOWN_2 = 2,
+  };
+
   // INLINED
   const char* DefaultAccountName() {
     return OBFUSCATE_BYTES_TEXT("unknown", 0x1D6D75EDE7CD311FULL);
@@ -59,8 +63,11 @@ public:
 // FUNCTION: fn_03454
 template <>
 __declspec(noinline) WhisperNameAppender std::for_each(std::set<std::string>::const_iterator first, std::set<std::string>::const_iterator last, WhisperNameAppender function) {
-  for (; first != last; ++first) {
-    function(*first);
+  std::_Adl_verify_range(first, last);
+  auto unwrappedFirst = std::_Get_unwrapped(first);
+  const auto unwrappedLast = std::_Get_unwrapped(last);
+  for (; unwrappedFirst != unwrappedLast; ++unwrappedFirst) {
+    function(*unwrappedFirst);
   }
 
   return function;
@@ -125,8 +132,8 @@ void CAccountLinkedUserDataMgr::CompleteLoad(
       constexpr std::array<std::uint8_t, 5> typeSourceArray = OBFUSCATE_SOURCE("Type", 0xC52FB5FBB94FF917ULL);
       const std::uint8_t (&typeSource)[5] = typeSourceArray._Elems;
       const int type = root[(OBFUSCATE_DECRYPT(0xC52FB5FBB94FF917ULL, typeSource))].asInt();
-      if (type == 1 || type == 2) {
-        if (type == 1) {
+      if (type == ACCOUNT_DATA_LOAD_WITH_PAYLOAD || type == ACCOUNT_DATA_LOAD_UNKNOWN_2) {
+        if (type == ACCOUNT_DATA_LOAD_WITH_PAYLOAD) {
           constexpr std::array<std::uint8_t, 5> whisperSourceArray = OBFUSCATE_SOURCE("data", 0x93E7A3A1F587CDC5ULL);
           const std::uint8_t (&whisperSource)[5] = whisperSourceArray._Elems;
           LoadWhisperBlockList(root[(OBFUSCATE_DECRYPT(0x93E7A3A1F587CDC5ULL, whisperSource))]);
@@ -165,7 +172,7 @@ void CAccountLinkedUserDataMgr::Reset() {
   this->m_accountName = "unknown";
   this->m_loaded = false;
   g_whisperBlockMgr->Reset();
-  g_session.m_emotionHotkeys.saved.clear();
+  g_session.m_savedEmotionHotkeys.clear();
   g_userHotkeyMgr->Reset();
   this->RefreshUrls();
 }
@@ -177,11 +184,11 @@ void CAccountLinkedUserDataMgr::CompleteSave() {
 }
 
 // INLINED
-void EmotionHotkeys::Export(Json::Value& data) const {
+static void ExportEmotionHotkeys(const std::vector<std::string>& hotkeys, Json::Value& data) {
   Json::Value values;
 
   for (int index = 0; index < 10; ++index) {
-    values.append(ToUtf8(this->current[index], g_textCodePage));
+    values.append(ToUtf8(hotkeys[index], g_textCodePage));
   }
 
   data["EmotionHotkey"] = values;
@@ -204,7 +211,7 @@ void CAccountLinkedUserDataMgr::Save() {
   }
 
   if (g_session.HasEmotionHotkeyChanges() == true) {
-    g_session.m_emotionHotkeys.Export(data);
+    ExportEmotionHotkeys(g_session.m_emotionHotkeys, data);
   }
 
   if (g_userHotkeyMgr->HasChanges() == true) {

@@ -1,4 +1,5 @@
 #include "Contents/Effects/Skills/EvilLandEffect.h"
+#include "Contents/Effects/Core/EffectTypes.h"
 
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
@@ -9,7 +10,7 @@
 
 // OFFSET: 0x006FE300
 // FUNCTION: fn_06944
-CEvilLandEffect::CEvilLandEffect() : CEffect(1555), particles() {
+CEvilLandEffect::CEvilLandEffect() : CEffect(EF_EVILLAND), particles() {
 }
 
 // OFFSET: 0x006FE410
@@ -56,9 +57,9 @@ void CEvilLandEffect::Open() {
       particle->texture2 = alpha;
 
       const float left = static_cast<float>(column);
-      const float top = static_cast<float>(row);
       const float right = static_cast<float>(column + 1);
       const float bottom = static_cast<float>(row + 1);
+      const float top = static_cast<float>(row);
 
       particle->uv1[0][0] = left * textureStepU;
       particle->uv1[0][1] = top * textureStepV;

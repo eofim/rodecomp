@@ -15,18 +15,6 @@
 #include <vector>
 #include "Resource/MSGSTRINGID.h"
 
-// GLOBAL: gl_24720
-unsigned char g_digitCharacters[256] = {
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
-
 #pragma pack(push, 1)
 struct ReplayTaggedRecordHeader {
   /* 0000 */ std::uint16_t id;
@@ -61,7 +49,7 @@ __declspec(noinline) bool ITEM_INFO::IsEquipment() const {
   case TYPE_ARMORMB:
   case TYPE_ARMORTMB:
   case TYPE_GUN:
-  case 21:
+  case TYPE_UNKNOWN_21:
     return true;
   default:
     return false;
@@ -417,7 +405,7 @@ std::string ITEM_INFO::DisplayName(unsigned char detailed) const {
     const int id = std::atoi(this->itemId.c_str());
     if ((static_cast<unsigned>(id) - 9001u <= 498 || static_cast<unsigned>(id) - 10000u <= 999) && CardId(*this, 3) == 1) {
       AppendText(result, InlineApprentice(*this, text, capacity, 0) > 0 ? text : "");
-      AppendText(result, IdentifiedName(*this, text, capacity, 0) > 0 ? text : "");
+      AppendText(result, IdentifiedName(*this, text, capacity, 0) <= 0 ? "" : text);
     } else if (CardId(*this, 0) == 254 && CardId(*this, 1) == 0) {
       if (this->refiningLevel > 0) {
         AppendText(result, InlineRefine(*this, text, capacity, 0) > 0 ? text : "");
@@ -448,7 +436,7 @@ std::string ITEM_INFO::DisplayName(unsigned char detailed) const {
       case TYPE_ARMORMB:
       case TYPE_ARMORTMB:
       case TYPE_GUN:
-      case 21:
+      case TYPE_UNKNOWN_21:
         break;
       default:
         equipment = false;
@@ -478,16 +466,16 @@ std::string ITEM_INFO::DisplayName(unsigned char detailed) const {
           result += InlineElement(*this, text, capacity, 0) > 0 ? text : "";
           result += InlineStar(*this, text, capacity, 0) > 0 ? text : "";
           result += this->Creator(text, capacity, 0) > 0 ? text : "";
-        } else if (g_serviceType == ServiceRussia) {
+        } else if (g_serviceType != ServiceRussia) {
           result += InlineStar(*this, text, capacity, 0) > 0 ? text : "";
-          result += IdentifiedName(*this, text, capacity, 0) > 0 ? text : "";
-          result += InlineElement(*this, text, capacity, 0) > 0 ? text : "";
           result += this->Creator(text, capacity, 0) > 0 ? text : "";
+          result += InlineElement(*this, text, capacity, 0) > 0 ? text : "";
+          result += IdentifiedName(*this, text, capacity, 0) > 0 ? text : "";
         } else {
           result += InlineStar(*this, text, capacity, 0) > 0 ? text : "";
-          result += this->Creator(text, capacity, 0) > 0 ? text : "";
-          result += InlineElement(*this, text, capacity, 0) > 0 ? text : "";
           result += IdentifiedName(*this, text, capacity, 0) > 0 ? text : "";
+          result += InlineElement(*this, text, capacity, 0) > 0 ? text : "";
+          result += this->Creator(text, capacity, 0) > 0 ? text : "";
         }
       }
     }
@@ -549,28 +537,28 @@ static void AppendReplayRecord(std::vector<unsigned char>& records, const std::v
 // FUNCTION: fn_06590
 std::vector<unsigned char> ITEM_INFO::Serialize() const {
   std::vector<unsigned char> result;
-  AppendReplayRecord(result, BuildReplayTaggedRecord(281, nullptr, 0));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(283, &this->identity[0], 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(285, &this->identity[1], 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(284, &this->identity[2], 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(286, &this->identity[3], 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(287, &this->quantity, 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(288, &this->prices[0], 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(289, &this->prices[1], 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(290, this->cards, 16));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_BEGIN, nullptr, 0));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_ITEM_TYPE, &this->identity[0], 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_ITEM_INDEX, &this->identity[1], 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_LOCATION, &this->identity[2], 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_WEAR_LOCATION, &this->identity[3], 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_QUANTITY, &this->quantity, 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_PRICE, &this->prices[0], 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_REAL_PRICE, &this->prices[1], 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_CARDS, this->cards, 16));
   const int id = std::atoi(this->itemId.c_str());
-  AppendReplayRecord(result, BuildReplayTaggedRecord(291, &id, 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(292, this->displayName.c_str(), static_cast<std::uint32_t>(this->displayName.size())));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(293, &this->identified, 1));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(294, &this->damaged, 1));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(295, &this->refiningLevel, 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(296, &this->bindOnEquip, 2));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(297, &this->expireTime, 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(298, &this->sprite, 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(299, &this->grade, 2));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(300, &this->optionCount, 4));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(301, this->options, 25));
-  AppendReplayRecord(result, BuildReplayTaggedRecord(282, nullptr, 0));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_ITEM_ID, &id, 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_DISPLAY_NAME, this->displayName.c_str(), static_cast<std::uint32_t>(this->displayName.size())));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_IDENTIFIED, &this->identified, 1));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_DAMAGED, &this->damaged, 1));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_REFINING_LEVEL, &this->refiningLevel, 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_BIND_ON_EQUIP, &this->bindOnEquip, 2));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_EXPIRE_TIME, &this->expireTime, 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_SPRITE, &this->sprite, 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_GRADE, &this->grade, 2));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_OPTION_COUNT, &this->optionCount, 4));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_OPTIONS, this->options, 25));
+  AppendReplayRecord(result, BuildReplayTaggedRecord(ITEM_INFO_TAG_END, nullptr, 0));
   return result;
 }
 
@@ -687,7 +675,7 @@ __declspec(noinline) void LoadItemNameTables() {
       continue;
     }
 
-    g_tableStorage.LoadTokens(tokens, itemFiles[index], 2);
+    g_tableStorage.LoadTokens(tokens, itemFiles[index], COMMON_OBJECT_TOKENS_HASH_OR_LINE_WITH_SENTINEL);
     std::vector<char*>::iterator cursor = tokens.begin();
 
     while (cursor < tokens.end()) {
@@ -744,7 +732,7 @@ __declspec(noinline) void LoadItemNameTables() {
 
   if (loaded == 0) {
     if (ResourceExists("EventNum2ItemDisplayNameTable.txt", 0)) {
-      g_tableStorage.LoadTokens(tokens, "EventNum2ItemDisplayNameTable.txt", 0);
+      g_tableStorage.LoadTokens(tokens, "EventNum2ItemDisplayNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
       for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); token += 2) {
         ITEM_DESC& desc = EnsureItemDescription(std::atoi(*token), g_itemDescriptions);
         g_session.ConvertTooltipText(token[1], token[1]);
@@ -754,7 +742,7 @@ __declspec(noinline) void LoadItemNameTables() {
 
     if (ResourceExists("EventNum2itemDescTable.txt", 0)) {
       int id = 0;
-      g_tableStorage.LoadTokens(tokens, "EventNum2itemDescTable.txt", 1);
+      g_tableStorage.LoadTokens(tokens, "EventNum2itemDescTable.txt", COMMON_OBJECT_TOKENS_HASH_OR_LINE);
       for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); ++token) {
         char* text = *token;
         if (text == nullptr || *text == '\0') {
@@ -771,7 +759,7 @@ __declspec(noinline) void LoadItemNameTables() {
     }
 
     if (ResourceExists("EventIdNum2ItemDisplayNameTable.txt", 0)) {
-      g_tableStorage.LoadTokens(tokens, "EventIdNum2ItemDisplayNameTable.txt", 0);
+      g_tableStorage.LoadTokens(tokens, "EventIdNum2ItemDisplayNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
       for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); token += 2) {
         ITEM_DESC& desc = EnsureItemDescription(std::atoi(*token), g_itemDescriptions);
         g_session.ConvertTooltipText(token[1], token[1]);
@@ -781,7 +769,7 @@ __declspec(noinline) void LoadItemNameTables() {
 
     if (ResourceExists("EventIdNum2itemDescTable.txt", 0)) {
       int id = 0;
-      g_tableStorage.LoadTokens(tokens, "EventIdNum2itemDescTable.txt", 1);
+      g_tableStorage.LoadTokens(tokens, "EventIdNum2itemDescTable.txt", COMMON_OBJECT_TOKENS_HASH_OR_LINE);
       for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); ++token) {
         char* text = *token;
         if (text == nullptr || *text == '\0') {
@@ -801,7 +789,7 @@ __declspec(noinline) void LoadItemNameTables() {
   }
 
   if (ResourceExists("EventNum2ItemResNameTable.txt", 0)) {
-    g_tableStorage.LoadTokens(tokens, "EventNum2ItemResNameTable.txt", 0);
+    g_tableStorage.LoadTokens(tokens, "EventNum2ItemResNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
     for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); token += 2) {
       ITEM_DESC& desc = EnsureItemDescription(std::atoi(*token), g_itemDescriptions);
       desc.unidentifiedResource = token[1];
@@ -809,57 +797,57 @@ __declspec(noinline) void LoadItemNameTables() {
   }
 
   if (ResourceExists("EventIdNum2ItemResNameTable.txt", 0)) {
-    g_tableStorage.LoadTokens(tokens, "EventIdNum2ItemResNameTable.txt", 0);
+    g_tableStorage.LoadTokens(tokens, "EventIdNum2ItemResNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
     for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); token += 2) {
       ITEM_DESC& desc = EnsureItemDescription(std::atoi(*token), g_itemDescriptions);
       desc.identifiedResource = token[1];
     }
   }
 
-  g_tableStorage.LoadTokens(tokens, "itemSlotTable.txt", 0);
+  g_tableStorage.LoadTokens(tokens, "itemSlotTable.txt", COMMON_OBJECT_TOKENS_HASH);
   for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); token += 2) {
     ITEM_DESC& desc = EnsureItemDescription(std::atoi(*token), g_itemDescriptions);
     desc.descriptionFlags = std::atoi(token[1]);
   }
 
-  g_tableStorage.LoadTokens(tokens, "itemParamTable.txt", 0);
+  g_tableStorage.LoadTokens(tokens, "itemParamTable.txt", COMMON_OBJECT_TOKENS_HASH);
   for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); token += 3) {
     ITEM_DESC& desc = EnsureItemDescription(std::atoi(*token), g_itemDescriptions);
     desc.descriptionValues.push_back(std::atoi(token[1]));
     desc.descriptionValues.push_back(std::atoi(token[2]));
   }
 
-  g_tableStorage.LoadTokens(tokens, "CardItemNameTable.txt", 0);
+  g_tableStorage.LoadTokens(tokens, "CardItemNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
   for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); ++token) {
     EnsureItemCardName(std::atoi(*token), g_itemCardNames);
   }
 
-  g_tableStorage.LoadTokens(tokens, "Num2CardIllustNameTable.txt", 0);
+  g_tableStorage.LoadTokens(tokens, "Num2CardIllustNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
   for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); token += 2) {
     ItemCardName& card = EnsureItemCardName(std::atoi(*token), g_itemCardNames);
     card.name = token[1];
   }
 
-  g_tableStorage.LoadTokens(tokens, "CardPrefixNameTable.txt", 0);
+  g_tableStorage.LoadTokens(tokens, "CardPrefixNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
   for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); token += 2) {
     ItemCardName& card = EnsureItemCardName(std::atoi(*token), g_itemCardNames);
     card.prefix = token[1];
   }
 
-  g_tableStorage.LoadTokens(tokens, "CardPostfixNameTable.txt", 0);
+  g_tableStorage.LoadTokens(tokens, "CardPostfixNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
   for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); ++token) {
     ItemCardName& card = EnsureItemCardName(std::atoi(*token), g_itemCardNames);
     card.suffix = card.prefix;
     card.prefix = "";
   }
 
-  g_tableStorage.LoadTokens(tokens, "BookItemNameTable.txt", 0);
+  g_tableStorage.LoadTokens(tokens, "BookItemNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
   for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); ++token) {
     EnsureItemDescriptionLines(std::atoi(*token), g_bookItemNames).push_back(*token);
   }
 
   int metalId = 0;
-  g_tableStorage.LoadTokens(tokens, "MetalProcessItemList.txt", 1);
+  g_tableStorage.LoadTokens(tokens, "MetalProcessItemList.txt", COMMON_OBJECT_TOKENS_HASH_OR_LINE);
   for (std::vector<char*>::iterator token = tokens.begin(); token != tokens.end(); ++token) {
     char* text = *token;
     if (text == nullptr || *text == '\0') {
@@ -882,7 +870,8 @@ __declspec(noinline) void LoadItemNameTables() {
   unknownItemDesc.unidentifiedName = s_unknownItemName;
   unknownItemDesc.unidentifiedResource = "사과";
   unknownItemDesc.unidentifiedDescription.push_back(s_unknownItemName);
-  FindItemDescription(-1, g_itemDescriptions) = unknownItemDesc;
+  ITEM_DESC& invalidItemDesc = FindItemDescription(-1, g_itemDescriptions);
+  invalidItemDesc = unknownItemDesc;
 
   ItemCardName& sorry = FindItemCardName(0, g_itemCardNames);
   sorry.name = "sorry";

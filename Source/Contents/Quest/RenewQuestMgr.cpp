@@ -582,9 +582,9 @@ bool CRenewQuestMgr::IsNewQuest(unsigned int id) {
 // FUNCTION: fn_05454
 bool CRenewQuestMgr::IsInFilter(int filter, std::string_view icon) {
   switch (filter) {
-  case 0:
+  case QUEST_FILTER_ALL:
     return true;
-  case 1:
+  case QUEST_FILTER_OTHER:
     for (auto& entry : this->m_filters) {
       std::list<std::string>& icons = entry.second.m_icons;
       if (icons.end() != std::find(icons.begin(), icons.end(), icon)) {
@@ -646,7 +646,7 @@ void CRenewQuestMgr::ShowOngoingQuestInfo(unsigned int questId) {
 // FUNCTION: fn_05458
 void CRenewQuestMgr::ShowQuestInfo(unsigned int questId) {
   if (auto* window = static_cast<CUIRenewQuestUI*>(g_windowMgr.EnsureWindow(WID_RENEWQUESTUI))) {
-    window->UpdateQuestLists(0xF);
+    window->UpdateQuestLists(RENEW_QUEST_LIST_ALL);
     window->SelectQuest(questId);
   }
 }
@@ -667,7 +667,7 @@ void CRenewQuestMgr::UpdateQuestWindows() {
   }
 
   if (auto* window = static_cast<CUIRenewQuestUI*>(g_windowMgr.LookupWindow(WID_RENEWQUESTUI))) {
-    window->UpdateQuestLists(0xD);
+    window->UpdateQuestLists(RENEW_QUEST_LIST_PROGRESS | RENEW_QUEST_LIST_HOLD | RENEW_QUEST_LIST_WAIT);
   }
 }
 
@@ -785,7 +785,7 @@ void CRenewQuestMgr::ReadOngoingQuests(const char* buffer, unsigned int) {
   }
 
   if (auto* window = static_cast<CUIRenewQuestUI*>(g_windowMgr.LookupWindow(WID_RENEWQUESTUI))) {
-    window->UpdateQuestLists(0xD);
+    window->UpdateQuestLists(RENEW_QUEST_LIST_PROGRESS | RENEW_QUEST_LIST_HOLD | RENEW_QUEST_LIST_WAIT);
   }
 }
 

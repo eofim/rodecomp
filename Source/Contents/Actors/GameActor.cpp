@@ -18,12 +18,14 @@
 #include "Contents/Configuration/ServiceOptions.h"
 #include "Contents/Jobs/JobInheritance.h"
 #include "Contents/Effects/Core/EffectTypes.h"
+#include "Contents/Effects/Primitives/EffectPrim.h"
 #include "Contents/Ground/TerrainHeight.h"
 #include "Contents/Map/MapSkyMgr.h"
 #include "Contents/Tables/MessageTable.h"
 #include "Contents/World/World.h"
 #include "Utility/Math/AffineMatrix.h"
 #include "Render/Renderer.h"
+#include "Render/Projection/RenderProjection.h"
 #include "Resource/Sprites/ActionResource.h"
 #include "Resource/World/TerrainResource.h"
 #include "UI/Gauges/UIPcGage.h"
@@ -144,12 +146,12 @@ bool CGameActor::ProcessState() {
       this->isCounter = 1;
       if (g_session.IsPlayerJobId(this->GetEffectiveJob(-1)) != 0) {
         if (g_session.IsJobWeaponAllowed(this->GetEffectiveJob(-1), this->sex, this->GetWeapon())) {
-          this->SetAction(0x58, 4, 1);
+          this->SetAction(SPRITE_ACTION_ATTACK2, 4, 1);
         } else {
-          this->SetAction(0x50, 4, 1);
+          this->SetAction(SPRITE_ACTION_ATTACK, 4, 1);
         }
       } else {
-        this->SetAction(0x10, 4, 1);
+        this->SetAction(MONSTER_SPRITE_ACTION_ATTACK, 4, 1);
       }
       this->render.isMotionFreezed = true;
     }
@@ -268,13 +270,13 @@ bool CGameActor::ProcessState() {
   case ST_ATTACK:
   case ST_ATTACK2:
   case ST_THROW:
-  case 0x34:
-  case 0x35:
-  case 0x36:
-  case 0x38:
-  case 0x39:
-  case 0x3A:
-  case 0x3B:
+  case ST_UNKNOWN_52:
+  case ST_UNKNOWN_53:
+  case ST_UNKNOWN_54:
+  case ST_UNKNOWN_56:
+  case ST_UNKNOWN_57:
+  case ST_UNKNOWN_58:
+  case ST_UNKNOWN_59:
     this->ProcessMotion();
     if (this->render.isMotionFinished) {
       this->SetState(ST_STAND, 1);
@@ -385,12 +387,12 @@ bool CGameActor::ProcessState() {
   case ST_GUNREADY2:
   case ST_MADOSKILL:
   case ST_MADOSKILL2:
-  case 0x2F:
-  case 0x30:
-  case 0x31:
-  case 0x32:
-  case 0x33:
-  case 0x37:
+  case ST_SU_STOOP:
+  case ST_SU_HIDE:
+  case ST_SU_SCRATCH:
+  case ST_SU_BEGIN_SKILL:
+  case ST_SJ_FLASHKICK:
+  case ST_UNKNOWN_55:
     this->isCounter = 0;
     this->ProcessMotion();
     this->lastProcessStateTime = timeGetTime();
@@ -483,10 +485,10 @@ void CGameActor::ResetState() {
   this->render.visible = 1;
   this->render.flatDepth = 0;
   this->willBeDead = 0;
-  this->bodyState = 0;
+  this->bodyState = OPT1_NONE;
   this->stateFlags = 0;
   this->SetRiding(0);
-  this->effectState = 0;
+  this->effectState = OPT2_NONE;
   this->healthState = 0;
   this->vanishTime = 0;
   this->levelAuraType = 0;
@@ -498,7 +500,7 @@ void CGameActor::ResetState() {
   std::memset(this->hitWaveName, 0, sizeof(this->hitWaveName));
   this->guildId = 0;
   this->freezeEndTick = 0;
-  this->actorType = 0;
+  this->actorType = GRANNY_ACTOR_DEFAULT;
   this->sceneNameWindow = nullptr;
   this->actorTitleWindow = nullptr;
   this->isNeverAnimation = 0;
@@ -506,7 +508,7 @@ void CGameActor::ResetState() {
   this->isBladeStop = 0;
   this->homunAI = nullptr;
   this->merAI = nullptr;
-  this->objectType = 4;
+  this->objectType = PACKET_OBJECT_UNKNOWN_4;
   this->actorWindows[4] = 0;
   for (int index = 0; index < 3; ++index) {
     this->transformJobs[index] = -1;
@@ -549,16 +551,14 @@ void CGameActor::UpdateGaugePositions() {
       if (x < -3) {
         x = -3;
       }
-      const int maximumX = g_renderer->viewport.width - this->actorWindows[0]->geometry.width + 3;
-      if (x > maximumX) {
-        x = maximumX;
+      if (x > g_renderer->viewport.width - this->actorWindows[0]->geometry.width + 3) {
+        x = g_renderer->viewport.width - this->actorWindows[0]->geometry.width + 3;
       }
       if (y < -3) {
         y = -3;
       }
-      const int maximumY = g_renderer->viewport.height - this->actorWindows[0]->geometry.height + 3;
-      if (y > maximumY) {
-        y = maximumY;
+      if (y > g_renderer->viewport.height - this->actorWindows[0]->geometry.height + 3) {
+        y = g_renderer->viewport.height - this->actorWindows[0]->geometry.height + 3;
       }
       this->actorWindows[0]->Move(x, y);
     } else {
@@ -692,7 +692,7 @@ void CGameActor::UpdateStateEffects() {
   }
 
   const std::uint64_t now = timeGetTime();
-  if (IsSightActive(this->stateFlags) && static_cast<unsigned>(this->effectLaunchCnt) >= static_cast<unsigned>(EffectLifetime(22))) {
+  if (IsSightActive(this->stateFlags) && static_cast<unsigned>(this->effectLaunchCnt) >= static_cast<unsigned>(EffectLifetime(EF_SIGHT))) {
     this->effectLaunchCnt = 0;
     CRagEffect* effect = this->LaunchEffect(EF_SIGHT, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     if (effect) {
@@ -700,7 +700,7 @@ void CGameActor::UpdateStateEffects() {
     }
   }
 
-  if (IsRuwachActive(this->stateFlags) && static_cast<unsigned>(this->effectLaunchCnt) >= static_cast<unsigned>(EffectLifetime(33))) {
+  if (IsRuwachActive(this->stateFlags) && static_cast<unsigned>(this->effectLaunchCnt) >= static_cast<unsigned>(EffectLifetime(EF_RUWACH))) {
     this->effectLaunchCnt = 0;
     CRagEffect* effect = this->LaunchEffect(EF_RUWACH, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     if (effect) {
@@ -720,7 +720,7 @@ void CGameActor::UpdateHpGauge() {
 
   if (g_serviceOptions.Get(TT_MONSTERHP_ON_OFF) && this->hpGaugeWindow->displayMode != 0 &&
       !IsHiding(this->stateFlags) && !IsCloaking(this->stateFlags) && !IsInvisible(this->stateFlags) &&
-      g_windowMgr.windowVisibilityState != 2) {
+      g_windowMgr.windowVisibilityState != WINDOW_VISIBILITY_HIDDEN) {
     this->hpGaugeWindow->Show(WINDOW_VISIBLE);
     if (this->render.state == ST_DEAD && this->hpGaugeWindow->current != 0) {
       this->hpGaugeWindow->SetValues(0, this->hpGaugeWindow->maximum);
@@ -930,11 +930,14 @@ CGameObject* CGameActor::GetEffectCounter(int effectId) {
 float CGameActor::GetNameOffset() {
   float scale = 1.0f;
   if (0 != (this->render.flags & 0x10)) {
-    const unsigned int angle = this->render.shrinkPhase * 4 + 90;
-    if (angle > 270) {
+    int index = this->render.shrinkPhase * 4 + 90;
+    if (index > 270) {
       scale = 0.5f;
     } else {
-      scale = ((angle >= 90 ? g_sinTable[angle] : g_sinTable[90]) + 1.0f) * 0.25f + g_depthAverageHalf;
+      if (index < 90) {
+        index = 90;
+      }
+      scale = (g_sinTable[index] + g_projectionDepthNumerator) * 0.25f + g_depthAverageHalf;
     }
   }
 
@@ -982,9 +985,9 @@ float CGameActor::GetNameOffset() {
 
   if (g_session.IsBabyJob(this->GetEffectiveJob(-1))) {
     if (this->isRiding) {
-      return 4.0f;
+      return g_effectIconRadius;
     }
-    return -1.0f;
+    return g_heightSpeedSign;
   }
 
   if (g_session.IsDoramJob(this->GetEffectiveJob(-1))) {

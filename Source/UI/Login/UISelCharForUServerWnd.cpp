@@ -89,15 +89,17 @@ void UISelCharForUServerWnd::OnCreate(int, int) {
 
     const int slotIndex = info->slot;
     this->m_slots[slotIndex].job = info->job;
+    this->m_slots[slotIndex].action = 0;
+    this->m_slots[slotIndex].frame = 0;
     this->m_slots[slotIndex].robe = info->robe;
-    this->m_slotEnabled[slotIndex] = 0;
     this->m_slots[slotIndex].x = slotIndex % this->m_columns * 81 + 68;
     this->m_slots[slotIndex].y = slotIndex / this->m_columns * 149 + 191;
     this->m_slots[slotIndex].actionBase = 0;
-    this->m_slots[slotIndex].action = 0;
-    this->m_slots[slotIndex].frame = 0;
+    this->m_slotEnabled[slotIndex] = 0;
 
-    this->m_slots[slotIndex].actionNames[0] = static_cast<const std::string&>(g_equipmentResourceMgr->GetBodyResourceName(0, info->job, g_session.GetCurrentSex(), info->bodyCostume, 0));
+    const int sex = g_session.GetCurrentSex();
+    const int costume = info->bodyCostume;
+    this->m_slots[slotIndex].actionNames[0] = static_cast<const std::string&>(g_session.GetBodyActionResourceName(info->job, sex, costume, 0));
     this->m_slots[slotIndex].spriteNames[0] = static_cast<const std::string&>(g_session.GetBodySprName(info->job, g_session.GetCurrentSex(), info->bodyCostume, 0));
 
     int head = info->head;
@@ -148,7 +150,7 @@ int UISelCharForUServerWnd::SendMsg(UIWindow* sender, int message, std::intptr_t
     int characterIds[9] = {};
     int count = 0;
     for (int index = 0; index < g_session.characterCount; ++index) {
-      if (this->m_checkBoxes[index]->geometry.state != 0) {
+      if (this->m_checkBoxes[index]->geometry.state != CHECKBOX_UNCHECKED) {
         CMode* mode = g_modeMgr.currentMode;
         const int* character = reinterpret_cast<const int*>(mode->SendMsg(MM_QUERYCHARICTORINFO, index, 0, 0, 0));
         if (character) {
@@ -172,11 +174,11 @@ int UISelCharForUServerWnd::SendMsg(UIWindow* sender, int message, std::intptr_t
     break;
   }
   case ID_CHECK:
-    const int checkedCount = this->m_checkedCount + (sender->geometry.state != 0 ? 1 : -1);
+    const int checkedCount = this->m_checkedCount + (sender->geometry.state != CHECKBOX_UNCHECKED ? 1 : -1);
     this->m_checkedCount = checkedCount;
     if (checkedCount > 9) {
       g_windowMgr.Confirm(LookupMessage(MSI_ERROR_SELECT_CHARACTERS), 0, true, true, 0, "메시지", 280, 120, 0);
-      static_cast<UICheckBox*>(sender)->SetChecked(0);
+      static_cast<UICheckBox*>(sender)->SetChecked(CHECKBOX_UNCHECKED);
     }
     break;
   }

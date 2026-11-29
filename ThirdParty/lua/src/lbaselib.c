@@ -50,6 +50,8 @@ static int luaB_print (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525510
+// FUNCTION: fn_01240
 static int luaB_tonumber (lua_State *L) {
   int base = luaL_optint(L, 2, 10);
   if (base == 10) {  /* standard conversion */
@@ -90,6 +92,8 @@ static int luaB_error (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525690
+// FUNCTION: fn_01242
 static int luaB_getmetatable (lua_State *L) {
   luaL_checkany(L, 1);
   if (!lua_getmetatable(L, 1)) {
@@ -101,6 +105,8 @@ static int luaB_getmetatable (lua_State *L) {
 }
 
 
+// OFFSET: 0x005256E0
+// FUNCTION: fn_01243
 static int luaB_setmetatable (lua_State *L) {
   int t = lua_type(L, 2);
   luaL_checktype(L, 1, LUA_TTABLE);
@@ -114,6 +120,8 @@ static int luaB_setmetatable (lua_State *L) {
 }
 
 
+// OFFSET: 0x00526320
+// FUNCTION: fn_01272
 static void getfunc (lua_State *L, int opt) {
   if (lua_isfunction(L, 1)) lua_pushvalue(L, 1);
   else {
@@ -130,6 +138,8 @@ static void getfunc (lua_State *L, int opt) {
 }
 
 
+// OFFSET: 0x00525760
+// FUNCTION: fn_01244
 static int luaB_getfenv (lua_State *L) {
   getfunc(L, 1);
   if (lua_iscfunction(L, -1))  /* is a C function? */
@@ -140,6 +150,8 @@ static int luaB_getfenv (lua_State *L) {
 }
 
 
+// OFFSET: 0x005257B0
+// FUNCTION: fn_01245
 static int luaB_setfenv (lua_State *L) {
   luaL_checktype(L, 2, LUA_TTABLE);
   getfunc(L, 0);
@@ -158,6 +170,8 @@ static int luaB_setfenv (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525860
+// FUNCTION: fn_01246
 static int luaB_rawequal (lua_State *L) {
   luaL_checkany(L, 1);
   luaL_checkany(L, 2);
@@ -166,6 +180,8 @@ static int luaB_rawequal (lua_State *L) {
 }
 
 
+// OFFSET: 0x005258A0
+// FUNCTION: fn_01247
 static int luaB_rawget (lua_State *L) {
   luaL_checktype(L, 1, LUA_TTABLE);
   luaL_checkany(L, 2);
@@ -174,6 +190,8 @@ static int luaB_rawget (lua_State *L) {
   return 1;
 }
 
+// OFFSET: 0x005258E0
+// FUNCTION: fn_01248
 static int luaB_rawset (lua_State *L) {
   luaL_checktype(L, 1, LUA_TTABLE);
   luaL_checkany(L, 2);
@@ -184,12 +202,16 @@ static int luaB_rawset (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525920
+// FUNCTION: fn_01249
 static int luaB_gcinfo (lua_State *L) {
   lua_pushinteger(L, lua_getgccount(L));
   return 1;
 }
 
 
+// OFFSET: 0x00525950
+// FUNCTION: fn_01250
 static int luaB_collectgarbage (lua_State *L) {
   static const char *const opts[] = {"stop", "restart", "collect",
     "count", "step", "setpause", "setstepmul", NULL};
@@ -216,6 +238,8 @@ static int luaB_collectgarbage (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525A20
+// FUNCTION: fn_01251
 static int luaB_type (lua_State *L) {
   luaL_checkany(L, 1);
   lua_pushstring(L, luaL_typename(L, 1));
@@ -223,6 +247,8 @@ static int luaB_type (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525A50
+// FUNCTION: fn_01252
 static int luaB_next (lua_State *L) {
   luaL_checktype(L, 1, LUA_TTABLE);
   lua_settop(L, 2);  /* create a 2nd argument if there isn't one */
@@ -235,6 +261,8 @@ static int luaB_next (lua_State *L) {
 }
 
 
+// OFFSET: 0x005265E0
+// FUNCTION: fn_01277
 static int luaB_pairs (lua_State *L) {
   luaL_checktype(L, 1, LUA_TTABLE);
   lua_pushvalue(L, lua_upvalueindex(1));  /* return generator, */
@@ -244,6 +272,8 @@ static int luaB_pairs (lua_State *L) {
 }
 
 
+// OFFSET: 0x00526400
+// FUNCTION: fn_01273
 static int ipairsaux (lua_State *L) {
   int i = luaL_checkint(L, 2);
   luaL_checktype(L, 1, LUA_TTABLE);
@@ -254,6 +284,8 @@ static int ipairsaux (lua_State *L) {
 }
 
 
+// OFFSET: 0x005264C0
+// FUNCTION: fn_01275
 static int luaB_ipairs (lua_State *L) {
   luaL_checktype(L, 1, LUA_TTABLE);
   lua_pushvalue(L, lua_upvalueindex(1));  /* return generator, */
@@ -274,6 +306,8 @@ static int load_aux (lua_State *L, int status) {
 }
 
 
+// OFFSET: 0x00525AA0
+// FUNCTION: fn_01253
 static int luaB_loadstring (lua_State *L) {
   size_t l;
   const char *s = luaL_checklstring(L, 1, &l);
@@ -282,6 +316,8 @@ static int luaB_loadstring (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525B00
+// FUNCTION: fn_01254
 static int luaB_loadfile (lua_State *L) {
   const char *fname = luaL_optstring(L, 1, NULL);
   return load_aux(L, luaL_loadfile(L, fname));
@@ -312,6 +348,8 @@ static const char *generic_reader (lua_State *L, void *ud, size_t *size) {
 }
 
 
+// OFFSET: 0x00525B50
+// FUNCTION: fn_01255
 static int luaB_load (lua_State *L) {
   int status;
   const char *cname = luaL_optstring(L, 2, "=(load)");
@@ -322,6 +360,8 @@ static int luaB_load (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525BC0
+// FUNCTION: fn_01256
 static int luaB_dofile (lua_State *L) {
   const char *fname = luaL_optstring(L, 1, NULL);
   int n = lua_gettop(L);
@@ -331,6 +371,8 @@ static int luaB_dofile (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525C10
+// FUNCTION: fn_01257
 static int luaB_assert (lua_State *L) {
   luaL_checkany(L, 1);
   if (!lua_toboolean(L, 1))
@@ -355,6 +397,8 @@ static int luaB_unpack (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525D10
+// FUNCTION: fn_01259
 static int luaB_select (lua_State *L) {
   int n = lua_gettop(L);
   if (lua_type(L, 1) == LUA_TSTRING && *lua_tostring(L, 1) == '#') {
@@ -371,6 +415,8 @@ static int luaB_select (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525DA0
+// FUNCTION: fn_01260
 static int luaB_pcall (lua_State *L) {
   int status;
   luaL_checkany(L, 1);
@@ -381,6 +427,8 @@ static int luaB_pcall (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525DF0
+// FUNCTION: fn_01261
 static int luaB_xpcall (lua_State *L) {
   int status;
   luaL_checkany(L, 2);
@@ -393,6 +441,8 @@ static int luaB_xpcall (lua_State *L) {
 }
 
 
+// OFFSET: 0x00525E40
+// FUNCTION: fn_01262
 static int luaB_tostring (lua_State *L) {
   luaL_checkany(L, 1);
   if (luaL_callmeta(L, 1, "__tostring"))  /* is there a metafield? */
@@ -418,6 +468,8 @@ static int luaB_tostring (lua_State *L) {
 }
 
 
+// OFFSET: 0x00526500
+// FUNCTION: fn_01276
 static int luaB_newproxy (lua_State *L) {
   lua_settop(L, 1);
   lua_newuserdata(L, 0);  /* create proxy */
@@ -487,6 +539,8 @@ static const luaL_Reg base_funcs[] = {
 static const char *const statnames[] =
     {"running", "suspended", "normal", "dead"};
 
+// OFFSET: 0x00526200
+// FUNCTION: fn_01270
 static int costatus (lua_State *L, lua_State *co) {
   if (L == co) return CO_RUN;
   switch (lua_status(co)) {
@@ -507,6 +561,8 @@ static int costatus (lua_State *L, lua_State *co) {
 }
 
 
+// OFFSET: 0x00525F40
+// FUNCTION: fn_01263
 static int luaB_costatus (lua_State *L) {
   lua_State *co = lua_tothread(L, 1);
   luaL_argcheck(L, co, 1, "coroutine expected");
@@ -515,6 +571,8 @@ static int luaB_costatus (lua_State *L) {
 }
 
 
+// OFFSET: 0x00526130
+// FUNCTION: fn_01269
 static int auxresume (lua_State *L, lua_State *co, int narg) {
   int status = costatus(L, co);
   if (!lua_checkstack(co, narg))
@@ -540,6 +598,8 @@ static int auxresume (lua_State *L, lua_State *co, int narg) {
 }
 
 
+// OFFSET: 0x00525F90
+// FUNCTION: fn_01264
 static int luaB_coresume (lua_State *L) {
   lua_State *co = lua_tothread(L, 1);
   int r;
@@ -558,6 +618,8 @@ static int luaB_coresume (lua_State *L) {
 }
 
 
+// OFFSET: 0x00526450
+// FUNCTION: fn_01274
 static int luaB_auxwrap (lua_State *L) {
   lua_State *co = lua_tothread(L, lua_upvalueindex(1));
   int r = auxresume(L, co, lua_gettop(L));
@@ -573,6 +635,8 @@ static int luaB_auxwrap (lua_State *L) {
 }
 
 
+// OFFSET: 0x00526010
+// FUNCTION: fn_01265
 static int luaB_cocreate (lua_State *L) {
   lua_State *NL = lua_newthread(L);
   luaL_argcheck(L, lua_isfunction(L, 1) && !lua_iscfunction(L, 1), 1,
@@ -583,6 +647,8 @@ static int luaB_cocreate (lua_State *L) {
 }
 
 
+// OFFSET: 0x00526070
+// FUNCTION: fn_01266
 static int luaB_cowrap (lua_State *L) {
   luaB_cocreate(L);
   lua_pushcclosure(L, luaB_auxwrap, 1);
@@ -590,11 +656,15 @@ static int luaB_cowrap (lua_State *L) {
 }
 
 
+// OFFSET: 0x005260E0
+// FUNCTION: fn_01267
 static int luaB_yield (lua_State *L) {
   return lua_yield(L, lua_gettop(L));
 }
 
 
+// OFFSET: 0x00526100
+// FUNCTION: fn_01268
 static int luaB_corunning (lua_State *L) {
   if (lua_pushthread(L))
     lua_pushnil(L);  /* main thread is not a coroutine */
@@ -645,6 +715,8 @@ static void base_open (lua_State *L) {
 }
 
 
+// OFFSET: 0x00526620
+// FUNCTION: fn_01278
 LUALIB_API int luaopen_base (lua_State *L) {
   base_open(L);
   luaL_register(L, LUA_COLIBNAME, co_funcs);

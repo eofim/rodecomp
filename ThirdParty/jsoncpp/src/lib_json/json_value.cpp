@@ -73,6 +73,8 @@ public:
       releaseStringValue( memberName );
    }
 
+// OFFSET: 0x006E2710
+// FUNCTION: fn_06730
    virtual char *duplicateStringValue( const char *value, 
                                        unsigned int length = unknown )
    {
@@ -88,6 +90,8 @@ public:
       return newString;
    }
 
+// OFFSET: 0x006E3920
+// FUNCTION: fn_06750
    virtual void releaseStringValue( char *value )
    {
       if ( value )
@@ -95,6 +99,8 @@ public:
    }
 };
 
+// OFFSET: 0x006E4450
+// FUNCTION: fn_06759
 static ValueAllocator *&valueAllocator()
 {
    static DefaultValueAllocator defaultAllocator;
@@ -147,6 +153,8 @@ Value::CommentInfo::~CommentInfo()
 }
 
 
+// OFFSET: 0x006E40F0
+// FUNCTION: fn_06753
 void 
 Value::CommentInfo::setComment( const char *text )
 {
@@ -199,6 +207,8 @@ Value::CZString::~CZString()
       valueAllocator()->releaseMemberName( const_cast<char *>( cstr_ ) );
 }
 
+// OFFSET: 0x006E42F0
+// FUNCTION: fn_06756
 void 
 Value::CZString::swap( CZString &other )
 {
@@ -265,6 +275,8 @@ Value::CZString::isStaticString() const
  * memset( this, 0, sizeof(Value) )
  * This optimization is used in ValueInternalMap fast allocator.
  */
+// OFFSET: 0x006E0360
+// FUNCTION: fn_06678
 Value::Value( ValueType type )
    : type_( type )
    , allocated_( 0 )
@@ -309,6 +321,8 @@ Value::Value( ValueType type )
 }
 
 
+// OFFSET: 0x006E0280
+// FUNCTION: fn_06674
 Value::Value( Int value )
    : type_( intValue )
    , comments_( 0 )
@@ -320,6 +334,8 @@ Value::Value( Int value )
 }
 
 
+// OFFSET: 0x006E02A0
+// FUNCTION: fn_06675
 Value::Value( UInt value )
    : type_( uintValue )
    , comments_( 0 )
@@ -330,6 +346,8 @@ Value::Value( UInt value )
    value_.uint_ = value;
 }
 
+// OFFSET: 0x006E02C0
+// FUNCTION: fn_06676
 Value::Value( double value )
    : type_( realValue )
    , comments_( 0 )
@@ -340,6 +358,8 @@ Value::Value( double value )
    value_.real_ = value;
 }
 
+// OFFSET: 0x006E0320
+// FUNCTION: fn_06677
 Value::Value( const char *value )
    : type_( stringValue )
    , allocated_( true )
@@ -366,6 +386,8 @@ Value::Value( const char *beginValue,
 }
 
 
+// OFFSET: 0x006E0200
+// FUNCTION: fn_06673
 Value::Value( const std::string &value )
    : type_( stringValue )
    , allocated_( true )
@@ -404,6 +426,8 @@ Value::Value( const CppTL::ConstString &value )
 }
 # endif
 
+// OFFSET: 0x006E0450
+// FUNCTION: fn_06679
 Value::Value( bool value )
    : type_( booleanValue )
    , comments_( 0 )
@@ -415,6 +439,8 @@ Value::Value( bool value )
 }
 
 
+// OFFSET: 0x006DFFB0
+// FUNCTION: fn_06672
 Value::Value( const Value &other )
    : type_( other.type_ )
    , comments_( 0 )
@@ -469,6 +495,8 @@ Value::Value( const Value &other )
 }
 
 
+// OFFSET: 0x006E0AB0
+// FUNCTION: fn_06685
 Value::~Value()
 {
    switch ( type_ )
@@ -504,6 +532,8 @@ Value::~Value()
       delete[] comments_;
 }
 
+// OFFSET: 0x006E0C50
+// FUNCTION: fn_06687
 Value &
 Value::operator=( const Value &other )
 {
@@ -623,6 +653,8 @@ Value::operator >( const Value &other ) const
    return other < *this;
 }
 
+// OFFSET: 0x006E0DA0
+// FUNCTION: fn_06690
 bool 
 Value::operator ==( const Value &other ) const
 {
@@ -681,6 +713,8 @@ Value::asCString() const
 }
 
 
+// OFFSET: 0x006E2350
+// FUNCTION: fn_06720
 std::string 
 Value::asString() const
 {
@@ -712,6 +746,8 @@ Value::asConstString() const
 }
 # endif
 
+// OFFSET: 0x006E22A0
+// FUNCTION: fn_06719
 Value::Int 
 Value::asInt() const
 {
@@ -739,6 +775,8 @@ Value::asInt() const
    return 0; // unreachable;
 }
 
+// OFFSET: 0x006E2480
+// FUNCTION: fn_06721
 Value::UInt 
 Value::asUInt() const
 {
@@ -766,6 +804,8 @@ Value::asUInt() const
    return 0; // unreachable;
 }
 
+// OFFSET: 0x006E21E0
+// FUNCTION: fn_06718
 double 
 Value::asDouble() const
 {
@@ -791,6 +831,8 @@ Value::asDouble() const
    return 0; // unreachable;
 }
 
+// OFFSET: 0x006E2160
+// FUNCTION: fn_06716
 bool 
 Value::asBool() const
 {
@@ -869,6 +911,8 @@ Value::isConvertibleTo( ValueType other ) const
 
 
 /// Number of values in array or object
+// OFFSET: 0x006E4280
+// FUNCTION: fn_06755
 Value::UInt 
 Value::size() const
 {
@@ -905,6 +949,8 @@ Value::size() const
 }
 
 
+// OFFSET: 0x006E2760
+// FUNCTION: fn_06731
 bool 
 Value::empty() const
 {
@@ -1018,6 +1064,8 @@ Value::operator[]( const char *key )
 }
 
 
+// OFFSET: 0x006E3EA0
+// FUNCTION: fn_06752
 Value &
 Value::resolveReference( const char *key, 
                          bool isStatic )
@@ -1114,6 +1162,8 @@ Value::operator[]( const CppTL::ConstString &key ) const
 # endif
 
 
+// OFFSET: 0x006E2130
+// FUNCTION: fn_06715
 Value &
 Value::append( const Value &value )
 {
@@ -1137,6 +1187,8 @@ Value::get( const std::string &key,
    return get( key.c_str(), defaultValue );
 }
 
+// OFFSET: 0x006E39A0
+// FUNCTION: fn_06751
 Value
 Value::removeMember( const char* key )
 {
@@ -1201,6 +1253,8 @@ Value::isMember( const CppTL::ConstString &key ) const
 }
 #endif
 
+// OFFSET: 0x006E2D00
+// FUNCTION: fn_06737
 Value::Members 
 Value::getMemberNames() const
 {
@@ -1333,6 +1387,8 @@ Value::setComment( const char *comment,
 }
 
 
+// OFFSET: 0x006E4150
+// FUNCTION: fn_06754
 void 
 Value::setComment( const std::string &comment,
                    CommentPlacement placement )
@@ -1341,12 +1397,16 @@ Value::setComment( const std::string &comment,
 }
 
 
+// OFFSET: 0x006E2F20
+// FUNCTION: fn_06738
 bool 
 Value::hasComment( CommentPlacement placement ) const
 {
    return comments_ != 0  &&  comments_[placement].comment_ != 0;
 }
 
+// OFFSET: 0x006E2C20
+// FUNCTION: fn_06736
 std::string 
 Value::getComment( CommentPlacement placement ) const
 {
@@ -1356,6 +1416,8 @@ Value::getComment( CommentPlacement placement ) const
 }
 
 
+// OFFSET: 0x006E4380
+// FUNCTION: fn_06757
 std::string 
 Value::toStyledString() const
 {
@@ -1399,6 +1461,8 @@ Value::begin() const
    return const_iterator();
 }
 
+// OFFSET: 0x006E27C0
+// FUNCTION: fn_06733
 Value::const_iterator 
 Value::end() const
 {
@@ -1470,6 +1534,8 @@ Value::begin()
    return iterator();
 }
 
+// OFFSET: 0x006E2780
+// FUNCTION: fn_06732
 Value::iterator 
 Value::end()
 {
@@ -1555,6 +1621,8 @@ Path::Path( const std::string &path,
 }
 
 
+// OFFSET: 0x006E34B0
+// FUNCTION: fn_06748
 void 
 Path::makePath( const std::string &path,
                 const InArgs &in )

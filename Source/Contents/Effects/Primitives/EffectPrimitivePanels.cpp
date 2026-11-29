@@ -1,6 +1,7 @@
 #include "Contents/Effects/Primitives/EffectPrim.h"
 #include "Contents/Effects/Primitives/EffectPrimitiveState.h"
 #include "Contents/Map/MapSkyMgr.h"
+#include "Render/Projection/RenderProjection.h"
 #include "Utility/Math/AffineMatrix.h"
 
 // GLOBAL: gl_26017
@@ -27,14 +28,14 @@ void CEffectPrim::RenderFoldingRibbon(matrix& wtm) {
       continue;
     }
 
-    const unsigned char shade = slot.height[3] == 1.0f ? 30 : 155;
+    const unsigned char shade = slot.height[3] == g_projectionDepthNumerator ? 30 : 155;
 
     {
       const float dist = slot.distance;
       const float edge = 12.0f - slot.height[9] * 24.0f;
       const float cs = g_cosTable[slot.riseAngle];
       const float sn = g_sinTable[slot.riseAngle];
-      const int angle = slot.riseAngle + (slot.riseAngle < 270 ? 90 : -270);
+      const int angle = slot.riseAngle + (slot.riseAngle >= 270 ? -270 : 90);
       vec[0].x = dist;
       vec[0].z = -12.0f;
       vec[1].x = dist;
@@ -57,7 +58,7 @@ void CEffectPrim::RenderFoldingRibbon(matrix& wtm) {
     const float edge = 12.0f - slot.height[9] * 24.0f;
     const float cs = g_cosTable[slot.riseAngle];
     const float sn = g_sinTable[slot.riseAngle];
-    const int angle = slot.riseAngle + (slot.riseAngle < 270 ? 90 : -270);
+    const int angle = slot.riseAngle + (slot.riseAngle >= 270 ? -270 : 90);
     vec[0].x = dist;
     vec[0].z = edge;
     vec[1].x = dist;
@@ -97,26 +98,23 @@ void CEffectPrim::RenderFoldingRibbon(matrix& wtm) {
     vec[2] = mid2;
     this->RenderTeiRect(&rpCnt, slot.alphaB, vec[1], vec[0], vec[3], vec[2], wtm, 0, static_cast<char>(slot.height[1]), 0, shade, shade, 255, 0.0f, 1.0f, 0.0f, slot.height[9], 0);
 
-    bend -= 20;
-    if (bend < 0) {
-      bend += 360;
-    }
+    bend += (bend - 20 < 0 ? 360 : 0);
 
     rest = 1.0f - slot.height[9];
     vec[1] = vec[0];
     vec[2] = vec[3];
-    vec[0].x = g_cosTable[bend] * (rest * 32.0f) + vec[1].x;
-    vec[0].z = g_sinTable[bend] * (rest * 32.0f) + vec[1].z;
-    vec[3].x = g_cosTable[bend] * (rest * 40.0f) + vec[2].x;
-    vec[3].z = g_sinTable[bend] * (rest * 40.0f) + vec[2].z;
+    vec[0].x = g_cosTable[bend - 20] * (rest * 32.0f) + vec[1].x;
+    vec[0].z = g_sinTable[bend - 20] * (rest * 32.0f) + vec[1].z;
+    vec[3].x = g_cosTable[bend - 20] * (rest * 40.0f) + vec[2].x;
+    vec[3].z = g_sinTable[bend - 20] * (rest * 40.0f) + vec[2].z;
     this->RenderTeiRect(&rpCnt, slot.alphaB, vec[1], vec[0], vec[3], vec[2], wtm, 0, static_cast<char>(slot.height[1]), 0, shade, shade, 255, 0.0f, 1.0f, slot.height[9], 1.0f, 0);
 
     mid1 = vec[0];
     mid2 = vec[3];
-    vec[0].x = g_cosTable[bend] * 32.0f + vec[1].x;
-    vec[0].z = g_sinTable[bend] * 32.0f + vec[1].z;
-    vec[3].x = g_cosTable[bend] * 40.0f + vec[2].x;
-    vec[3].z = g_sinTable[bend] * 40.0f + vec[2].z;
+    vec[0].x = g_cosTable[bend - 20] * 32.0f + vec[1].x;
+    vec[0].z = g_sinTable[bend - 20] * 32.0f + vec[1].z;
+    vec[3].x = g_cosTable[bend - 20] * 40.0f + vec[2].x;
+    vec[3].z = g_sinTable[bend - 20] * 40.0f + vec[2].z;
     vec[1] = mid1;
     vec[2] = mid2;
     this->RenderTeiRect(&rpCnt, slot.alphaB, vec[1], vec[0], vec[3], vec[2], wtm, 0, static_cast<char>(slot.height[1]), 0, shade, shade, 255, 0.0f, 1.0f, 0.0f, slot.height[9], 0);
@@ -142,17 +140,17 @@ void CEffectPrim::RenderStandingPanels(matrix& wtm) {
     float sn = g_sinTable[this->state.slots[ec].rotStart];
     const int frame = this->state.slots[ec].process % 30;
     vec1.x = cs * (dist * g_depthAverageHalf) - sn * 0.0f;
-    vec1.y = -dist * 2.0f;
     vec1.z = sn * (dist * g_depthAverageHalf) + cs * 0.0f;
     vec2.x = cs * (dist * -0.5f) - sn * 0.0f;
+    vec1.y = -dist * 2.0f;
     vec2.y = -dist * 2.0f;
     vec2.z = sn * (dist * -0.5f) + cs * 0.0f;
     vec3.x = cs * (dist * -0.5f) - sn * dist;
     vec3.y = -dist * 2.0f;
     vec3.z = sn * (dist * -0.5f) + cs * dist;
+    vec4.z = sn * (dist * g_depthAverageHalf) + cs * dist;
     vec4.x = cs * (dist * g_depthAverageHalf) - sn * dist;
     vec4.y = -dist * 2.0f;
-    vec4.z = sn * (dist * g_depthAverageHalf) + cs * dist;
     this->RenderTeiRect(&rpCnt, this->state.slots[ec].alphaB, vec1, vec2, vec3, vec4, wtm, 1, frame + 87, 0, 255, 255, 255, 0.0f, 1.0f, 0.0f, 1.0f, 0);
 
     dist = this->state.slots[ec].distance;
@@ -285,7 +283,7 @@ void CEffectPrim::RenderHoverSquares(matrix& wtm) {
       alpha = static_cast<int>(vec1.y * g_effectHoverAlphaScale);
     }
     if (vec1.y <= 0.0f) {
-      this->RenderTeiRect(&rpCnt, static_cast<short>(alpha < 0 ? 0 : alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, static_cast<short>(alpha >= 0 ? alpha : 0), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
 
     vec1.x = slot.vecBNow.x + x1;
@@ -308,7 +306,7 @@ void CEffectPrim::RenderHoverSquares(matrix& wtm) {
       alpha = static_cast<int>(vec1.y * g_effectHoverAlphaScale);
     }
     if (vec1.y <= 0.0f) {
-      this->RenderTeiRect(&rpCnt, static_cast<short>(alpha < 0 ? 0 : alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, static_cast<short>(alpha >= 0 ? alpha : 0), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
 
     vec1.x = slot.vecTPre.x + x1;
@@ -331,7 +329,7 @@ void CEffectPrim::RenderHoverSquares(matrix& wtm) {
       alpha = static_cast<int>(vec1.y * g_effectHoverAlphaScale);
     }
     if (vec1.y <= 0.0f) {
-      this->RenderTeiRect(&rpCnt, static_cast<short>(alpha < 0 ? 0 : alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, static_cast<short>(alpha >= 0 ? alpha : 0), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
 
     vec1.x = slot.vecTNow.x + x1;
@@ -354,7 +352,7 @@ void CEffectPrim::RenderHoverSquares(matrix& wtm) {
       alpha = static_cast<int>(vec1.y * g_effectHoverAlphaScale);
     }
     if (vec1.y <= 0.0f) {
-      this->RenderTeiRect(&rpCnt, static_cast<short>(alpha < 0 ? 0 : alpha), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 0);
+      this->RenderTeiRect(&rpCnt, static_cast<short>(alpha >= 0 ? alpha : 0), vec1, vec2, vec3, vec4, wtm, 0, 0, 0, red, green, blue, 0.0f, 1.0f, 0.0f, 1.0f, 0);
     }
   }
 }

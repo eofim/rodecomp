@@ -18,10 +18,18 @@
 #include "Resource/ResourceMgr.h"
 #include "Resource/Bitmap/TextureNames.h"
 #include "Script/LuaScript.h"
+#include "UI/Buttons/ButtonState.h"
 #include "UI/Window/UIWindowMgr.h"
 #include <cstring>
 #include <mbstring.h>
 #include "Resource/MSGSTRINGID.h"
+
+// STRING: st_00939
+static const char g_messageTitle[] = "Message";
+
+// OFFSET: 0x00823C90
+// FUNCTION: fn_47478
+UIStylingshopTabParentWnd::~UIStylingshopTabParentWnd() = default;
 
 // OFFSET: 0x00829B50
 // FUNCTION: fn_10341
@@ -102,7 +110,7 @@ static void ClearChangedStyles(bool (&changed)[6]) {
 // FUNCTION: fn_10328
 void UIShowInfoWnd::ResetCheckBoxes() {
   for (int i = 0; i < 8; ++i) {
-    this->m_checks[i]->SetChecked(0);
+    this->m_checks[i]->SetChecked(CHECKBOX_UNCHECKED);
     this->m_checks[i]->SetBitmaps("유저인터페이스\\styleshop\\check_able.bmp", "유저인터페이스\\styleshop\\Notcheck.bmp");
   }
 
@@ -144,7 +152,7 @@ void UISlotForSelectWnd::OnLBtnDblClk(int, int) {
 // OFFSET: 0x0082A0C0
 // FUNCTION: fn_10354
 void UI2ndCostumeCheckBox::OnLBtnDown(int x, int y) {
-  if (this->m_disabled == 0 && this->geometry.state != 1) {
+  if (this->m_disabled == 0 && this->geometry.state != CHECKBOX_CHECKED) {
     UICheckBox::OnLBtnDown(x, y);
   }
 }
@@ -164,7 +172,7 @@ void UIStylingShopButton::OnLBtnUp(int, int) {
     return;
   }
 
-  this->geometry.state = 2;
+  this->geometry.state = BUTTON_STATE_PRESSED;
   if (this->parent) {
     if (g_windowMgr.WindowPolicy(3, this->parent->geometry.id) != 0) {
       int id = this->geometry.id;
@@ -200,8 +208,8 @@ void UIStylingShopButton::OnMouseHover(int, int) {
 // FUNCTION: fn_10358
 void UIStylingShopButton::OnMouseMove(int x, int y) {
   if (this->m_disabled == 0 && g_windowMgr.Capture() == this && x >= 0 && x < this->geometry.width && y >= 0 && y < this->geometry.height &&
-      this->geometry.state != 2) {
-    this->geometry.state = 2;
+      this->geometry.state != BUTTON_STATE_PRESSED) {
+    this->geometry.state = BUTTON_STATE_PRESSED;
     this->Invalidate();
   }
 }
@@ -242,15 +250,15 @@ int UI2ndCostumeWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
 
   if (argument1 == ID_CHECK) {
     if (sender == this->m_showCheckBox) {
-      if (this->m_display && this->m_hideCheckBox && this->m_showCheckBox->geometry.state != 0) {
+      if (this->m_display && this->m_hideCheckBox && this->m_showCheckBox->geometry.state != CHECKBOX_UNCHECKED) {
         this->m_display->job = 1;
-        this->m_hideCheckBox->SetChecked(0);
+        this->m_hideCheckBox->SetChecked(CHECKBOX_UNCHECKED);
         this->m_showInfo->Invalidate();
       }
     } else if (sender == this->m_hideCheckBox) {
-      if (this->m_display && this->m_showCheckBox && this->m_hideCheckBox->geometry.state != 0) {
+      if (this->m_display && this->m_showCheckBox && this->m_hideCheckBox->geometry.state != CHECKBOX_UNCHECKED) {
         this->m_display->job = 0;
-        this->m_showCheckBox->SetChecked(0);
+        this->m_showCheckBox->SetChecked(CHECKBOX_UNCHECKED);
         this->m_showInfo->Invalidate();
       }
     } else {
@@ -297,15 +305,15 @@ int UIBasicStylingWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argu
           this->m_display->headPalette = i + 1;
           this->m_display->Invalidate();
         } else {
-          g_windowMgr.Confirm(LookupMessage(MSI_STYLING_SHOP_IS_NOT_COLORING_HEAD), 0, false, false, 0, "메시지", 280, 120, 0);
+          g_windowMgr.Confirm(LookupMessage(MSI_STYLING_SHOP_IS_NOT_COLORING_HEAD), 0, false, false, 0, g_messageTitle, 280, 120, 0);
         }
       } else {
-        this->m_paletteButtons[i]->SetState(0);
+        this->m_paletteButtons[i]->SetState(BUTTON_STATE_NORMAL);
       }
     }
 
     if (!unselected) {
-      this->m_defaultPaletteButton->SetState(0);
+      this->m_defaultPaletteButton->SetState(BUTTON_STATE_NORMAL);
     } else if (unselected == true && sender == this->m_defaultPaletteButton) {
       this->m_display->headPalette = 0;
       this->m_display->Invalidate();
@@ -368,6 +376,16 @@ int UICostumeChangeWnd::SendMsg(UIWindow* sender, int message, std::intptr_t arg
   return 0;
 }
 
+// INLINED
+__forceinline static void CopyFavoriteStyles(UIStylingShopWnd* shop, UIDisplayCharacter* display) {
+  for (std::map<UIWindow*, UIStylingshopTabParentWnd*>::iterator it = shop->m_tabs.begin(); it != shop->m_tabs.end(); ++it) {
+    if (it->first->geometry.id == STYLINGSHOP_TAB_FAVORITE && it->second->geometry.visible == 1) {
+      shop->m_preview->CopyStyle(display);
+      shop->SendMsg(nullptr, UM_COMMAND, ID_BASE, 0, 0, 0);
+    }
+  }
+}
+
 // OFFSET: 0x0082D980
 // FUNCTION: fn_10372
 int UIMyStyleWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argument1, std::intptr_t argument2, std::intptr_t argument3, std::intptr_t argument4) {
@@ -379,18 +397,13 @@ int UIMyStyleWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argument1
     UIStylingShopWnd* shop = static_cast<UIStylingShopWnd*>(g_windowMgr.LookupWindow(WID_STYLINGSHOPWND));
     if (this->m_slots[this->m_selectedSlot]) {
       UIDisplayCharacter* display = this->m_slots[this->m_selectedSlot]->m_display;
-      for (std::map<UIWindow*, UIStylingshopTabParentWnd*>::iterator it = shop->m_tabs.begin(); it != shop->m_tabs.end(); ++it) {
-        if (it->first->geometry.id == STYLINGSHOP_TAB_FAVORITE && it->second->geometry.visible == 1) {
-          shop->m_preview->CopyStyle(display);
-          shop->SendMsg(nullptr, UM_COMMAND, ID_BASE, 0, 0, 0);
-        }
-      }
+      CopyFavoriteStyles(shop, display);
       shop->Invalidate();
     }
   } else {
     switch (argument1) {
     case ID_CLOSE:
-      if (g_windowMgr.Confirm(LookupMessage(MSI_STYLING_SHOP_DELETE_CHAR), 2, false, false, 0, "메시지", 280, 120, 0) != ID_NO) {
+      if (g_windowMgr.Confirm(LookupMessage(MSI_STYLING_SHOP_DELETE_CHAR), 2, false, false, 0, g_messageTitle, 280, 120, 0) != ID_NO) {
         for (int i = 0; i < 2; ++i) {
           if (sender == this->deleteStyleButtons[i]) {
             this->RemoveChild(this->m_slots[i], 1);
@@ -590,7 +603,8 @@ __declspec(noinline) void UIStylingshopTabParentWnd::UpdateFavoriteButton(const 
   }
 
   bool full = false;
-  for (std::map<UIWindow*, UIStylingshopTabParentWnd*>::iterator it = shop->m_tabs.begin(); it != shop->m_tabs.end(); ++it) {
+  std::map<UIWindow*, UIStylingshopTabParentWnd*>::iterator it = shop->m_tabs.begin();
+  while (it != shop->m_tabs.end()) {
     if (it->first->geometry.id == STYLINGSHOP_TAB_FAVORITE) {
       UIMyStyleWnd* myStyle = static_cast<UIMyStyleWnd*>(it->second);
       full = true;
@@ -602,6 +616,7 @@ __declspec(noinline) void UIStylingshopTabParentWnd::UpdateFavoriteButton(const 
       }
       break;
     }
+    ++it;
   }
 
   if (!full) {
@@ -721,7 +736,7 @@ void UIShowInfoWnd::CheckColoringGoods(bool* coloring) {
 
   for (unsigned int i = 0; i < this->m_list.size(); ++i) {
     this->m_checks[i]->SetTooltip("");
-    this->m_checks[i]->SetChecked(0);
+    this->m_checks[i]->SetChecked(CHECKBOX_UNCHECKED);
   }
   this->m_list.clear();
   ClearChangedStyles(this->m_changed);
@@ -980,12 +995,12 @@ bool UIShowInfoWnd::CheckPayment(const int& index, const int& zeny, const int& i
   if (zeny) {
     bool enough;
     if (g_session.m_zeny >= zeny) {
-      enough = true;
       this->m_checks[index]->SetTooltip("");
+      enough = true;
     } else {
-      enough = false;
       this->m_checks[index]->SetTooltip(
           LookupMessage(g_session.m_zeny + g_session.m_bankBalance >= zeny ? MSI_STYLING_SHOP_SUGGEST_TO_GO_TO_BANK : MSI_BANK_0_MINI));
+      enough = false;
     }
     return enough;
   }
@@ -1041,19 +1056,19 @@ void UIShowInfoWnd::UpdateChangedStyles() {
   bool coloring = true;
   this->CheckColoringGoods(&coloring);
   if (!this->m_changed[0] && this->m_display->headPalette != g_session.m_headPalette && coloring == true) {
-    this->m_checks[this->m_list.size()]->SetChecked(1);
+    this->m_checks[this->m_list.size()]->SetChecked(CHECKBOX_CHECKED);
     this->m_list.push_back(1);
     this->m_changed[0] = 1;
   }
 
   if (!this->m_changed[1] && this->m_display->head != g_session.m_head) {
-    this->m_checks[this->m_list.size()]->SetChecked(1);
+    this->m_checks[this->m_list.size()]->SetChecked(CHECKBOX_CHECKED);
     this->m_list.push_back(2);
     this->m_changed[1] = 1;
   }
 
   if (!this->m_changed[2] && this->m_display->bodyStyle != g_session.m_bodyStyle) {
-    this->m_checks[this->m_list.size()]->SetChecked(1);
+    this->m_checks[this->m_list.size()]->SetChecked(CHECKBOX_CHECKED);
     this->m_list.push_back(3);
     this->m_changed[2] = 1;
   }
@@ -1062,7 +1077,7 @@ void UIShowInfoWnd::UpdateChangedStyles() {
   g_session.m_hotkeyScript->Call("StylingShop_GetSeqnumber_by_goods", "sd>d", "TopAccessory", this->m_display->topAccessoryItemId, &sequence);
   if (!this->m_changed[3] && this->m_display->topAccessory != g_session.m_accessory2 && this->m_display->topAccessory != 0 &&
       sequence != 0) {
-    this->m_checks[this->m_list.size()]->SetChecked(1);
+    this->m_checks[this->m_list.size()]->SetChecked(CHECKBOX_CHECKED);
     this->m_list.push_back(4);
     this->m_changed[3] = 1;
   }
@@ -1070,7 +1085,7 @@ void UIShowInfoWnd::UpdateChangedStyles() {
   g_session.m_hotkeyScript->Call("StylingShop_GetSeqnumber_by_goods", "sd>d", "MidAccessory", this->m_display->middleAccessoryItemId, &sequence);
   if (!this->m_changed[4] && this->m_display->middleAccessory != g_session.m_accessory3 && this->m_display->middleAccessory != 0 &&
       sequence != 0) {
-    this->m_checks[this->m_list.size()]->SetChecked(1);
+    this->m_checks[this->m_list.size()]->SetChecked(CHECKBOX_CHECKED);
     this->m_list.push_back(5);
     this->m_changed[4] = 1;
   }
@@ -1078,13 +1093,13 @@ void UIShowInfoWnd::UpdateChangedStyles() {
   g_session.m_hotkeyScript->Call("StylingShop_GetSeqnumber_by_goods", "sd>d", "BottomAccessory", this->m_display->bottomAccessoryItemId, &sequence);
   if (!this->m_changed[5] && this->m_display->bottomAccessory != g_session.m_accessory && this->m_display->bottomAccessory != 0 &&
       sequence != 0) {
-    this->m_checks[this->m_list.size()]->SetChecked(1);
+    this->m_checks[this->m_list.size()]->SetChecked(CHECKBOX_CHECKED);
     this->m_list.push_back(6);
     this->m_changed[5] = 1;
   }
 
   if (!this->costumeChanged && this->m_display->job != g_session.m_bodyCostume) {
-    this->m_checks[this->m_list.size()]->SetChecked(1);
+    this->m_checks[this->m_list.size()]->SetChecked(CHECKBOX_CHECKED);
     this->m_list.push_back(7);
     this->costumeChanged = 1;
   }
@@ -1130,7 +1145,7 @@ int UIDisplayCharacter::SendMsg(UIWindow* sender, int message, std::intptr_t arg
   case ID_BOOKMARK:
     if (this->m_favoriteButton->m_argument == 0) {
       if (shop->AddToMyStyle() == true) {
-        g_windowMgr.Confirm(LookupMessage(MSI_STYLING_SHOP_REGISTER_BOOKMARK), 0, true, false, 0, "메시지", 280, 120, 0);
+        g_windowMgr.Confirm(LookupMessage(MSI_STYLING_SHOP_REGISTER_BOOKMARK), 0, true, false, 0, g_messageTitle, 280, 120, 0);
       } else {
         this->m_favoriteButton->SetTooltip(LookupMessage(MSI_STYLING_SHOP_FAIL_TO_ADD_CHAR_TO_LIKE));
       }
@@ -1259,11 +1274,11 @@ void UIShowInfoWnd::DrawPaymentItem(const int& type, const int& zeny, const int&
     char path[128];
     memset(path, 0, sizeof(path));
     bool accessory = true;
-    if (type == 4) {
+    if (type == STYLE_TABLE_TOP_ACCESSORY) {
       id = this->m_display->topAccessoryItemId;
-    } else if (type == 5) {
+    } else if (type == STYLE_TABLE_MID_ACCESSORY) {
       id = this->m_display->middleAccessoryItemId;
-    } else if (type == 6) {
+    } else if (type == STYLE_TABLE_BOTTOM_ACCESSORY) {
       id = this->m_display->bottomAccessoryItemId;
     } else {
       accessory = false;
@@ -1279,11 +1294,11 @@ void UIShowInfoWnd::DrawPaymentItem(const int& type, const int& zeny, const int&
 
     bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(path)));
   } else if (id != 0) {
-    if (type == 4) {
+    if (type == STYLE_TABLE_TOP_ACCESSORY) {
       id = this->m_display->topAccessoryItemId;
-    } else if (type == 5) {
+    } else if (type == STYLE_TABLE_MID_ACCESSORY) {
       id = this->m_display->middleAccessoryItemId;
-    } else if (type == 6) {
+    } else if (type == STYLE_TABLE_BOTTOM_ACCESSORY) {
       id = this->m_display->bottomAccessoryItemId;
     }
 
@@ -1448,12 +1463,12 @@ int UIStylingShopWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argum
           if (it->first->geometry.id == STYLINGSHOP_LAYOUT_2ND_COSTUME) {
             UI2ndCostumeWnd* costume = static_cast<UI2ndCostumeWnd*>(it->second);
             costume->m_hideCheckBox->SetChecked(costume->m_display->job == JT_NOVICE);
-            costume->m_showCheckBox->SetChecked(costume->m_hideCheckBox->geometry.state == 0);
+            costume->m_showCheckBox->SetChecked(costume->m_hideCheckBox->geometry.state == CHECKBOX_UNCHECKED);
           }
           it->second->Show(WINDOW_VISIBLE);
           it->second->InvalidateChildren();
         } else {
-          static_cast<UIButton*>(it->first)->SetState(0);
+          static_cast<UIButton*>(it->first)->SetState(BUTTON_STATE_NORMAL);
           it->second->Show(WINDOW_HIDDEN);
         }
       }
@@ -1465,7 +1480,7 @@ int UIStylingShopWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argum
     break;
   case ID_BUY:
     if (this->m_buyButton->m_argument == 0 &&
-        g_windowMgr.Confirm(LookupMessage(MSI_STYLING_SHOP_ADJUST_NEW_CHAR_STYLE), 2, false, false, 0, "메시지", 280, 120, 0) != ID_NO) {
+        g_windowMgr.Confirm(LookupMessage(MSI_STYLING_SHOP_ADJUST_NEW_CHAR_STYLE), 2, false, false, 0, g_messageTitle, 280, 120, 0) != ID_NO) {
       for (std::map<UIWindow*, UIStylingshopTabParentWnd*>::iterator it = this->m_tabs.begin(); it != this->m_tabs.end(); ++it) {
         UIStylingshopTabParentWnd* tab = it->second;
         if (tab->geometry.visible == 0) {
@@ -1487,6 +1502,18 @@ int UIStylingShopWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argum
   this->Invalidate();
   return 0;
 }
+
+enum StyleChangeKind : int {
+  STYLE_CHANGE_HAIR_PALETTE = 0,
+  STYLE_CHANGE_HAIR = 1,
+  STYLE_CHANGE_BODY_PALETTE = 2,
+  STYLE_CHANGE_TOP_ACCESSORY = 3,
+  STYLE_CHANGE_MID_ACCESSORY = 4,
+  STYLE_CHANGE_BOTTOM_ACCESSORY = 5,
+  STYLE_CHANGE_DORAM_HAIR = 6,
+  STYLE_CHANGE_DORAM_BODY_PALETTE = 8,
+  STYLE_CHANGE_BODY_STYLE = 9,
+};
 
 #pragma pack(push, 1)
 struct StyleChangeHeader {
@@ -1563,7 +1590,7 @@ void UIStylingShopWnd::OnCreate(int, int) {
   this->AddTab("유저인터페이스\\styleshop\\tab_hair_off.bmp", "유저인터페이스\\styleshop\\tab_hair_off.bmp", "유저인터페이스\\styleshop\\tab_hair_on.bmp", ID_BASE, basic,
                LookupMessage(MSI_STYLING_SHOP_BASICSTYLE));
   basic->Show(WINDOW_VISIBLE);
-  static_cast<UIButton*>(this->m_tabs.begin()->first)->SetState(2);
+  static_cast<UIButton*>(this->m_tabs.begin()->first)->SetState(BUTTON_STATE_PRESSED);
 
   UIAccessoryCusWnd* accessory = new (std::nothrow) UIAccessoryCusWnd();
   this->AddTab("유저인터페이스\\styleshop\\tab_accessories_off.bmp", "유저인터페이스\\styleshop\\tab_accessories_off_over.bmp",
@@ -1646,7 +1673,11 @@ void UIDisplayCharacter::Paint() {
 void UIShowInfoWnd::DrawPayments() {
   int positions[8][2];
   const bool primary = dynamic_cast<UIStylingshopTabParentWnd*>(this->parent)->primaryTabVisible;
-  if (primary == true || dynamic_cast<UIStylingshopTabParentWnd*>(this->parent)->accessoryTabVisible == true) {
+  const auto accessoryVisible = [this]() {
+    const bool accessory = dynamic_cast<UIStylingshopTabParentWnd*>(this->parent)->accessoryTabVisible;
+    return accessory;
+  };
+  if (primary == true || accessoryVisible() == true) {
     for (int i = 0; i < 8; ++i) {
       positions[i][0] = this->m_paymentLayout.textX + 3;
       positions[i][1] = this->m_paymentLayout.textYOffset + this->geometry.height / 8 * i;
@@ -1694,13 +1725,13 @@ void UIShowInfoWnd::DrawPayments() {
     std::uint32_t color = 0xBFBFBF;
     if (payable == true) {
       color = 0x5A5A84;
-      if (this->m_checks[row]->geometry.state != 0) {
+      if (this->m_checks[row]->geometry.state != CHECKBOX_UNCHECKED) {
         totalZeny += zeny;
       }
-      this->m_checks[row]->SetChecked(1);
+      this->m_checks[row]->SetChecked(CHECKBOX_CHECKED);
     } else {
       this->m_buyable = false;
-      this->m_checks[row]->SetChecked(0);
+      this->m_checks[row]->SetChecked(CHECKBOX_UNCHECKED);
     }
 
     if (zeny) {
@@ -1760,7 +1791,7 @@ void UIShowInfoWnd::DrawPayments() {
 
   if (this->m_list.size() < 8) {
     for (int i = static_cast<int>(this->m_list.size()); i < 8; ++i) {
-      this->m_checks[i]->SetChecked(0);
+      this->m_checks[i]->SetChecked(CHECKBOX_UNCHECKED);
     }
   }
 
@@ -1809,7 +1840,18 @@ void UIShowInfoWnd::DrawPayments() {
   }
 
   if (!favoriteVisible) {
-    shop->SetBuyEnabled(this->m_buyable);
+    if (!this->m_buyable) {
+      shop->m_buyButton->m_argument = 1;
+      shop->m_buyButton->SetBitmap("유저인터페이스\\styleshop\\btn_buy_disable.bmp", 0, 0);
+      shop->m_buyButton->SetBitmap("유저인터페이스\\styleshop\\btn_buy_disable.bmp", 1, 0);
+      shop->m_buyButton->SetBitmap("유저인터페이스\\styleshop\\btn_buy_disable.bmp", 2, 0);
+    } else {
+      shop->m_buyButton->m_argument = 0;
+      shop->m_buyButton->SetBitmap("유저인터페이스\\styleshop\\btn_buy_out.bmp", 0, 0);
+      shop->m_buyButton->SetBitmap("유저인터페이스\\styleshop\\btn_buy_over.bmp", 1, 0);
+      shop->m_buyButton->SetBitmap("유저인터페이스\\styleshop\\btn_buy_down.bmp", 2, 0);
+    }
+    shop->m_buyButton->Invalidate();
   }
   shop->Invalidate();
 }
@@ -1852,11 +1894,11 @@ bool UIShowInfoWnd::SendStyleChange() {
   bool changed = false;
   int index = 0;
   for (std::list<int>::iterator it = this->m_list.begin(); it != this->m_list.end(); ++it, ++index) {
-    int kind = 0;
+    int kind = STYLE_CHANGE_HAIR_PALETTE;
     int value = 0;
     const int type = *it;
     if (type == STYLE_TABLE_HEAD_PALETTE) {
-      if (this->m_checks[index]->geometry.state != 0) {
+      if (this->m_checks[index]->geometry.state != CHECKBOX_UNCHECKED) {
         changed = true;
         int table = STYLE_TABLE_HEAD_PALETTE;
         int seq = 0;
@@ -1864,57 +1906,57 @@ bool UIShowInfoWnd::SendStyleChange() {
         value = seq;
       }
     } else if (type == STYLE_TABLE_HEAD_STYLE) {
-      if (this->m_checks[index]->geometry.state != 0) {
+      if (this->m_checks[index]->geometry.state != CHECKBOX_UNCHECKED) {
         changed = true;
         int table = STYLE_TABLE_HEAD_STYLE;
         int seq = 0;
         g_session.m_hotkeyScript->Call("StylingShop_GetSeqnumber_by_goods", "sd>d", this->m_display->GetStyleTable(table).c_str(), this->m_display->head, &seq);
-        kind = g_session.IsDoramJob(g_session.GetDisplayJob()) == true ? 6 : 1;
+        kind = g_session.IsDoramJob(g_session.GetDisplayJob()) == true ? STYLE_CHANGE_DORAM_HAIR : STYLE_CHANGE_HAIR;
         value = seq;
       }
     } else if (type == STYLE_TABLE_BODY_PALETTE) {
-      if (this->m_checks[index]->geometry.state != 0) {
+      if (this->m_checks[index]->geometry.state != CHECKBOX_UNCHECKED) {
         changed = true;
         int table = STYLE_TABLE_BODY_PALETTE;
         int seq = 0;
         g_session.m_hotkeyScript->Call("StylingShop_GetSeqnumber_by_goods", "sd>d", this->m_display->GetStyleTable(table).c_str(), this->m_display->bodyStyle, &seq);
-        kind = g_session.IsDoramJob(g_session.GetDisplayJob()) == true ? 8 : 2;
+        kind = g_session.IsDoramJob(g_session.GetDisplayJob()) == true ? STYLE_CHANGE_DORAM_BODY_PALETTE : STYLE_CHANGE_BODY_PALETTE;
         value = seq;
       }
     } else if (type == STYLE_TABLE_TOP_ACCESSORY) {
-      if (this->m_checks[index]->geometry.state != 0) {
+      if (this->m_checks[index]->geometry.state != CHECKBOX_UNCHECKED) {
         changed = true;
         int table = STYLE_TABLE_TOP_ACCESSORY;
         int seq = 0;
         g_session.m_hotkeyScript->Call("StylingShop_GetSeqnumber_by_goods", "sd>d", this->m_display->GetStyleTable(table).c_str(), this->m_display->topAccessoryItemId, &seq);
-        kind = 3;
+        kind = STYLE_CHANGE_TOP_ACCESSORY;
         value = seq;
       }
     } else if (type == STYLE_TABLE_MID_ACCESSORY) {
-      if (this->m_checks[index]->geometry.state != 0) {
+      if (this->m_checks[index]->geometry.state != CHECKBOX_UNCHECKED) {
         changed = true;
         int table = STYLE_TABLE_MID_ACCESSORY;
         int seq = 0;
         g_session.m_hotkeyScript->Call("StylingShop_GetSeqnumber_by_goods", "sd>d", this->m_display->GetStyleTable(table).c_str(), this->m_display->middleAccessoryItemId, &seq);
-        kind = 4;
+        kind = STYLE_CHANGE_MID_ACCESSORY;
         value = seq;
       }
     } else if (type == STYLE_TABLE_BOTTOM_ACCESSORY) {
-      if (this->m_checks[index]->geometry.state != 0) {
+      if (this->m_checks[index]->geometry.state != CHECKBOX_UNCHECKED) {
         changed = true;
         int table = STYLE_TABLE_BOTTOM_ACCESSORY;
         int seq = 0;
         g_session.m_hotkeyScript->Call("StylingShop_GetSeqnumber_by_goods", "sd>d", this->m_display->GetStyleTable(table).c_str(), this->m_display->bottomAccessoryItemId, &seq);
-        kind = 5;
+        kind = STYLE_CHANGE_BOTTOM_ACCESSORY;
         value = seq;
       }
     } else if (type == STYLE_TABLE_BODY_STYLE) {
-      if (this->m_checks[index]->geometry.state != 0) {
+      if (this->m_checks[index]->geometry.state != CHECKBOX_UNCHECKED) {
         changed = true;
         std::map<int, int>::iterator job = this->m_display->m_jobs.find(this->m_display->job);
         if (this->m_display->m_jobs.end() != job) {
           value = job->second;
-          kind = 9;
+          kind = STYLE_CHANGE_BODY_STYLE;
         }
       }
     }
@@ -2027,15 +2069,15 @@ void UIMyStyleWnd::LoadLikeList() {
         display->headPalette = style.headPaletteNum;
         display->robe = style.robe;
         display->head = style.headStyle;
-        display->slotNumber = style.slotNum;
         display->job = style.bodyStyle;
+        display->slotNumber = style.slotNum;
         display->bodyStyle = style.bodyPaletteNum;
         display->topAccessory = style.topAccNum;
         display->middleAccessory = style.midAccNum;
         display->bottomAccessory = style.bottomAccNum;
 
-        int goods = 0;
         int count = 0;
+        int goods = 0;
         if (style.topAccNum != 0) {
           g_session.m_hotkeyScript->Call("StylingShop_GetSizeInTable", "s>d", "TopAccessory", &count);
           for (int index = 1; index < count + 1; ++index) {
@@ -2302,7 +2344,7 @@ void UIShowInfoWnd::OnCreate(int, int) {
     this->m_checks[i] = new (std::nothrow) UICheckBox();
     this->m_checks[i]->SetSize(17, 13);
     this->m_checks[i]->SetBitmaps("유저인터페이스\\styleshop\\check_able.bmp", "유저인터페이스\\styleshop\\Notcheck.bmp");
-    this->m_checks[i]->SetChecked(0);
+    this->m_checks[i]->SetChecked(CHECKBOX_UNCHECKED);
     this->m_checks[i]->Move(static_cast<int>(this->geometry.width * 0.1), this->geometry.height / 8 * i + this->m_checkTop);
     this->m_checks[i]->SetId(ID_BUTTON1);
     this->AddChild(this->m_checks[i]);
@@ -2323,7 +2365,7 @@ void UI2ndCostumeWnd::OnCreate(int, int) {
   this->m_hideCheckBox = new (std::nothrow) UI2ndCostumeCheckBox();
   this->m_hideCheckBox->SetSize(17, 13);
   this->m_hideCheckBox->SetBitmaps("유저인터페이스\\styleshop\\check_able.bmp", "유저인터페이스\\styleshop\\Notcheck.bmp");
-  this->m_hideCheckBox->SetChecked(0);
+  this->m_hideCheckBox->SetChecked(CHECKBOX_UNCHECKED);
   this->m_hideCheckBox->Move(13, 230);
   this->AddChild(this->m_hideCheckBox);
 
@@ -2337,7 +2379,7 @@ void UI2ndCostumeWnd::OnCreate(int, int) {
   this->m_showCheckBox = new (std::nothrow) UI2ndCostumeCheckBox();
   this->m_showCheckBox->SetSize(17, 13);
   this->m_showCheckBox->SetBitmaps("유저인터페이스\\styleshop\\check_able.bmp", "유저인터페이스\\styleshop\\Notcheck.bmp");
-  this->m_showCheckBox->SetChecked(0);
+  this->m_showCheckBox->SetChecked(CHECKBOX_UNCHECKED);
   this->m_showCheckBox->Move(13, 255);
   this->AddChild(this->m_showCheckBox);
 
@@ -2357,7 +2399,7 @@ void UI2ndCostumeWnd::OnCreate(int, int) {
   this->AddChild(this->m_showInfo);
 
   this->m_hideCheckBox->SetChecked(this->m_display->job == JT_NOVICE);
-  this->m_showCheckBox->SetChecked(this->m_hideCheckBox->geometry.state == 0);
+  this->m_showCheckBox->SetChecked(this->m_hideCheckBox->geometry.state == CHECKBOX_UNCHECKED);
 }
 
 // OFFSET: 0x00828380

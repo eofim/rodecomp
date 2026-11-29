@@ -90,6 +90,27 @@ namespace {
     /* 0008 */ int size;
   };
 
+  struct MessengerMemberCopy {
+    /* 0000 */ std::int32_t valid;
+    /* 0004 */ std::uint32_t accountId;
+    /* 0008 */ std::uint32_t characterId;
+    /* 000C */ std::string name;
+    /* 0024 */ std::string map;
+    /* 003C */ std::int32_t leader;
+    /* 0040 */ std::int32_t offline;
+    /* 0044 */ std::int32_t color;
+    /* 0048 */ std::uint16_t job;
+    /* 004A */ std::uint16_t level;
+    /* 004C */ std::int32_t dead;
+
+    // INLINED
+    __forceinline MessengerMemberCopy(const MessengerMember& other)
+        : valid(other.valid), accountId(other.accountId), characterId(other.characterId),
+          name(other.name), map(other.map), leader(other.leader), offline(other.offline),
+          color(other.color), job(other.job), level(other.level), dead(other.dead) {
+    }
+  };
+
 }
 
 class UIDragMiniPartyWnd : public UIFrameWnd {
@@ -104,7 +125,7 @@ public:
   void SetDragStartPosition(int first, int second);
   void SetGaugeValues(int current, int maximum);
 
-  /* 00B4 */ MessengerMember member;
+  /* 00B4 */ MessengerMemberCopy member;
   /* 0104 */ UIPcGage* gauge;
   /* 0108 */ int memberIndex;
   /* 010C */ int dragStartX;
@@ -834,7 +855,7 @@ void UIMessengerGroupWnd::OnCreate(int, int) {
 
   {
     std::string prefix = "유저인터페이스\\basic_interface\\mesbtn_0";
-    int ids[11] = {544, 232, 233, 234, 235, 377, 377, 445, 446, 447, 364};
+    int ids[11] = {ID_TOGGLE_PARTY_BOARD, ID_TALK, ID_FRIEND_INFO, ID_PARTY_SETTING, ID_DELETE_FRIEND, ID_TOGGLE_PARTY_MOUSE_LOCK, ID_TOGGLE_PARTY_MOUSE_LOCK, ID_OPEN_PARTY_SETTINGS, ID_LEAVE_PARTY, ID_OPEN_PARTY_INVITATION, ID_SORT_MINIPARTY};
     const char* friendTooltips[10] = {
       LookupMessage(MSI_MSG),  LookupMessage(MSI_1ON1),  LookupMessage(MSI_CHARACTER_INFO),  LookupMessage(MSI_FRIEND_SETTING), LookupMessage(MSI_DELETE),
       LookupMessage(MSI_LOCK_MOUSE), LookupMessage(MSI_UNLOCK_MOUSE), LookupMessage(MSI_CREATE_PARTY), LookupMessage(MSI_WITHDRAW_PARTY), LookupMessage(MSI_INVITE_PARTY),
@@ -955,8 +976,11 @@ void UIMessengerGroupWnd::Paint() {
 
   int shown = 0;
   int index = 0;
-  for (auto it = this->members.begin(); it != this->members.end(); ++it, ++index) {
+  auto it = this->members.begin();
+  while (it != this->members.end()) {
     if (index < this->scrollTop * this->columns) {
+      it++;
+      index++;
       continue;
     }
 
@@ -1097,9 +1121,13 @@ void UIMessengerGroupWnd::Paint() {
       }
     }
 
-    if (++shown == this->visibleRows * this->columns) {
-      break;
+    if (shown + 1 == this->visibleRows * this->columns) {
+      return;
     }
+
+    it++;
+    shown++;
+    index++;
   }
 }
 
@@ -1371,11 +1399,14 @@ void UIMessengerGroupWnd::UpdateGauges() {
 
   int shown = 0;
   int index = 0;
-  for (auto it = this->members.begin(); it != this->members.end(); ++it, ++index) {
+  auto it = this->members.begin();
+  while (it != this->members.end()) {
     if (index < this->scrollTop * this->columns) {
       if (this->gauges[index]->geometry.x != -100) {
         this->gauges[index]->Move(-100, -100);
       }
+      it++;
+      index++;
       continue;
     }
 
@@ -1398,9 +1429,13 @@ void UIMessengerGroupWnd::UpdateGauges() {
       }
     }
 
-    if (++shown > this->visibleRows * this->columns && this->gauges[index]->geometry.x != -100) {
+    if (shown + 1 > this->visibleRows * this->columns && this->gauges[index]->geometry.x != -100) {
       this->gauges[index]->Move(-100, -100);
     }
+
+    it++;
+    shown++;
+    index++;
   }
 }
 
@@ -1594,12 +1629,16 @@ int UIMessengerGroupWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a,
       int x = g_mouse.x + 1;
       int y = g_mouse.y + 1;
       x = std::max(x, 1);
-      const int maxX = g_renderer->viewport.width - menu->geometry.width;
-      x = std::min(maxX, x);
+      int maxX = g_renderer->viewport.width - menu->geometry.width;
+      if (x <= maxX) {
+        maxX = x;
+      }
       y = std::max(y, 1);
-      const int maxY = g_renderer->viewport.height - menu->geometry.height;
-      y = std::min(maxY, y);
-      menu->Move(x, y);
+      int maxY = g_renderer->viewport.height - menu->geometry.height;
+      if (y <= maxY) {
+        maxY = y;
+      }
+      menu->Move(maxX, maxY);
     }
     return 0;
   case UM_MENU_SELECTED: {
@@ -1682,16 +1721,17 @@ int UIMessengerGroupWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a,
     }
     return 0;
   }
-  case UM_COMMAND:
+  case UM_COMMAND: {
+    MessengerMember member;
     switch (a) {
     case ID_SENDMSG:
       if (!g_session.m_lockMouse && this->selected != -1) {
-        MessengerMember member = this->MemberAtIndex(this->selected);
+        member = this->MemberAtIndex(this->selected);
       }
       return 0;
     case ID_TALK:
       if (!g_session.m_lockMouse && this->selected != -1) {
-        MessengerMember member = this->MemberAtIndex(this->selected);
+        member = this->MemberAtIndex(this->selected);
         if (member.valid && !(member.name == g_session.DecodePlayerName())) {
           const char* tag = nullptr;
           if (g_windowMgr.IsFriend(member.name.c_str())) {
@@ -1708,7 +1748,7 @@ int UIMessengerGroupWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a,
       return 0;
     case ID_FRIEND_INFO:
       if (!g_session.m_lockMouse && this->selected != -1) {
-        MessengerMember member = this->MemberAtIndex(this->selected);
+        member = this->MemberAtIndex(this->selected);
         if (member.valid) {
           g_windowMgr.Confirm(LookupMessage(MSI_NOTSUPPORTEDYET), 0, true, false, 0, "메시지", 0x118, 0x78, 0);
         }
@@ -1745,7 +1785,7 @@ int UIMessengerGroupWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a,
       return 0;
     case ID_DELETE_FRIEND:
       if (!g_session.m_lockMouse && this->selected != -1) {
-        MessengerMember member = this->MemberAtIndex(this->selected);
+        member = this->MemberAtIndex(this->selected);
         if (member.valid) {
           if (this->mode == MESSENGER_TAB_FRIEND) {
             if (g_windowMgr.Confirm(LookupMessage(MSI_DO_YOU_REALLY_WANT_DELETE), 2, false, false, 0, "메시지", 0x118, 0x78, 0) == ID_YES) {
@@ -1764,7 +1804,7 @@ int UIMessengerGroupWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a,
       return 0;
     case ID_LEAVE:
       if (!g_session.m_lockMouse && this->selected != -1) {
-        MessengerMember member = this->MemberAtIndex(this->selected);
+        member = this->MemberAtIndex(this->selected);
         if (member.valid && member.name == g_session.DecodePlayerName()) {
           if (g_windowMgr.Confirm(LookupMessage(MSI_DO_YOU_REALLY_WANT_LEAVE), 2, false, false, 0, "메시지", 0x118, 0x78, 0) == ID_YES) {
             g_modeMgr.currentMode->SendMsg(MM_REQ_LEAVE_GROUP, 0, 0, 0, 0);
@@ -1835,7 +1875,7 @@ int UIMessengerGroupWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a,
       this->iconModeButtons[0]->Enable(0);
       this->SendMsg(sender, UM_RESIZE, 7, 0xF3, 0xB3, 0);
       return 0;
-    case 0x16C:
+    case ID_SORT_MINIPARTY:
       if (g_session.m_lockMouse != true) {
         g_windowMgr.RearrangeMiniPartyWindows();
       }
@@ -1924,6 +1964,7 @@ int UIMessengerGroupWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a,
       return 0;
     }
     return 0;
+  }
   case UM_SCROLLVERT:
   case UM_SCROLLVERTPAGEUP:
   case UM_SCROLLVERTPAGEDOWN: {

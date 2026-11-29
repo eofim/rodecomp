@@ -1,4 +1,5 @@
 #include "Client/Session/Session.h"
+#include "Contents/Actors/ActorEnums.h"
 #include "Contents/Jobs/JobId.h"
 #include "Contents/Actors/Resources/EquipmentResourceMgr.h"
 #include "Resource/ResourceMgr.h"
@@ -105,19 +106,19 @@ int CSession::GetDisplayJob() {
       return job + 13;
     }
   } else if (job == JT_MECHANIC) {
-    if (g_session.madogearType != 0) {
+    if (g_session.madogearType != MADOGEAR_TYPE_NONE) {
       return job + 28;
     }
   } else if (job == JT_MECHANIC_H) {
-    if (g_session.madogearType != 0) {
+    if (g_session.madogearType != MADOGEAR_TYPE_NONE) {
       return job + 23;
     }
   } else if (job == JT_MECHANIC_B) {
-    if (g_session.madogearType != 0) {
+    if (g_session.madogearType != MADOGEAR_TYPE_NONE) {
       return job + 12;
     }
   } else if (job == JT_MEISTER) {
-    if (g_session.madogearType != 0) {
+    if (g_session.madogearType != MADOGEAR_TYPE_NONE) {
       return job + 26;
     }
   } else if (job == JT_STAR_B) {
@@ -254,9 +255,9 @@ void CSession::NormalizeHead(int* head, int job) {
 // OFFSET: 0x00BAAB10
 // FUNCTION: fn_19750
 std::string EquipmentResourceMgr::GetHeadPalName(int head, int job, int sex, int palette) {
-  std::string result = "";
-  std::string sexName = "";
-  std::string headName = "";
+  std::string result;
+  std::string sexName;
+  std::string headName;
 
   if (g_session.IsDoramJob(job) == true) {
     if (head < 1 || head >= 11) {

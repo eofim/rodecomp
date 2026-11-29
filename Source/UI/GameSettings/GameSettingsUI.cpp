@@ -14,6 +14,7 @@
 #include "Contents/Sound/SoundMgr.h"
 #include "Network/Connection/Connection.h"
 #include "Network/Packets/PacketLengths.h"
+#include "Network/Packets/NoticeEnums.h"
 #include "Render/DeviceContext/DCSurface.h"
 #include "Render/Device/DisplayMode.h"
 #include "Render/DX7/RenderSystemDX7.h"
@@ -1221,7 +1222,7 @@ void CUIGroupLogInOut::Apply() {
 // OFFSET: 0x00A404F0
 // FUNCTION: fn_15974
 void CUIGroupRodexSpam::Apply() {
-  RodexSpamOptionPacket packet = {0x0B93, 1, 1};
+  RodexSpamOptionPacket packet = {0x0B93, USER_CONFIG_RODEX_SPAM_FILTER, 1};
   GetRagConnection().Send(GetRagConnection().GetPacketSize(static_cast<std::int16_t>(packet.id)), &packet);
 }
 
@@ -1611,7 +1612,7 @@ void CUIGroupProcessPriority::OnSelect(CUIRadioButton* button) {
 // OFFSET: 0x00A41F30
 // FUNCTION: fn_16007
 void CUIGroupRodexSpam::OnSelect(CUIRadioButton* button) {
-  RodexSpamOptionPacket packet = {0x0B93, 1, this->m_offButton != button};
+  RodexSpamOptionPacket packet = {0x0B93, USER_CONFIG_RODEX_SPAM_FILTER, this->m_offButton != button};
   GetRagConnection().Send(GetRagConnection().GetPacketSize(static_cast<std::int16_t>(packet.id)), &packet);
 }
 
@@ -1737,7 +1738,7 @@ void CUIGroupSound::Refresh() {
 void CUIGroupSpriteDetailLevel::Refresh() {
   this->m_slider->SetTotal(3);
   this->m_slider->SetVisible(1);
-  this->m_slider->SetPosition(std::min(static_cast<unsigned int>(g_effectDetailLevel), 2u));
+  this->m_slider->SetPosition(std::min(static_cast<unsigned int>(g_effectDetailLevel), static_cast<unsigned int>(SPRITE_QUALITY_HIGH)));
 }
 
 // OFFSET: 0x00A43A80
@@ -1745,7 +1746,7 @@ void CUIGroupSpriteDetailLevel::Refresh() {
 void CUIGroupTextureDetailLevel::Refresh() {
   this->m_slider->SetTotal(3);
   this->m_slider->SetVisible(1);
-  this->m_slider->SetPosition(std::min(static_cast<unsigned int>(g_textureDetailLevel), 2u));
+  this->m_slider->SetPosition(std::min(static_cast<unsigned int>(g_textureDetailLevel), static_cast<unsigned int>(TEXTURE_QUALITY_HIGH)));
 }
 
 // OFFSET: 0x00A43AC0
@@ -1805,11 +1806,17 @@ void CUIGameSettingsUI::OnTitleIconClick() {
 // OFFSET: 0x00A3F100
 // FUNCTION: fn_45480
 void CUIGameSettingsUI::OnApply() {
-  const bool modified = this->m_graphicsPage->IsModified();
-  if (g_windowMgr.Confirm(LookupMessage(modified ? MSI_GRAPHIC_SETTING_WARNING_RESTART : MSI_GRAPHIC_SETTING_APPLY), 2, true, false, 0, "메시지", 280, 120, 0) != ID_NO) {
-    this->m_graphicsPage->ApplySettings();
-    this->UpdateApplyButton();
+  if (this->m_graphicsPage->IsModified()) {
+    if (g_windowMgr.Confirm(LookupMessage(MSI_GRAPHIC_SETTING_WARNING_RESTART), 2, true, false, 0, "메시지", 280, 120, 0) == ID_NO) {
+      return;
+    }
+  } else {
+    if (g_windowMgr.Confirm(LookupMessage(MSI_GRAPHIC_SETTING_APPLY), 2, true, false, 0, "메시지", 280, 120, 0) == ID_NO) {
+      return;
+    }
   }
+  this->m_graphicsPage->ApplySettings();
+  this->UpdateApplyButton();
 }
 
 // OFFSET: 0x00A3F170
@@ -3048,7 +3055,7 @@ void GameSettingsUI::CUIGroupSound::OnCreate(int width, int height) {
   this->m_bgmSlider->SetBackground(std::string(OBFUSCATE_TEXT("유저인터페이스\\scroll1mid.bmp", 0xFD69A9B3F311818DULL)));
   this->m_bgmSlider->SetThumbImages(std::string(OBFUSCATE_TEXT("유저인터페이스\\scroll1bar_left.bmp", 0x7F2DFFC1ABE91F2BULL)), std::string(OBFUSCATE_TEXT("유저인터페이스\\scroll1bar_mid.bmp", 0xD98F5345098D630DULL)), std::string(OBFUSCATE_TEXT("유저인터페이스\\scroll1bar_right.bmp", 0x9B0F234DEFDF7593ULL)));
   this->AddChild(this->m_bgmSlider);
-  this->m_bgmMute = new CUICheckBox();
+  this->m_bgmMute = new CUICheckBox(CUICheckBox::NoInlineInit);
   this->m_bgmMute->SetSize(10, 10);
   this->m_bgmMute->Move(334, 13);
   this->m_bgmMute->SetOnCheck([this](bool checked) { this->OnBgmMute(checked); });
@@ -3536,11 +3543,11 @@ void GameSettingsUI::CUIGraphicsPage::ApplySettings() {
   if (spriteLevel != g_effectDetailLevel) {
     g_effectDetailLevel = spriteLevel;
     switch (spriteLevel) {
-    case 0:
+    case SPRITE_QUALITY_LOW:
       g_spriteHalfWidth = 1;
       g_spriteHalfHeight = 1;
       break;
-    case 1:
+    case SPRITE_QUALITY_MEDIUM:
       g_spriteHalfWidth = 0;
       g_spriteHalfHeight = 1;
       break;
@@ -3556,9 +3563,9 @@ void GameSettingsUI::CUIGraphicsPage::ApplySettings() {
   if (textureLevel != g_textureDetailLevel) {
     g_textureDetailLevel = textureLevel;
     int reduction = 1;
-    if (textureLevel == 0) {
+    if (textureLevel == TEXTURE_QUALITY_LOW) {
       reduction = 4;
-    } else if (textureLevel == 1) {
+    } else if (textureLevel == TEXTURE_QUALITY_MEDIUM) {
       reduction = 2;
     }
     if (reduction != g_textureReduction) {
@@ -3652,10 +3659,11 @@ void CUIGameSettingsUI::OnCreate(int width, int height) {
   static_cast<UIWindow*>(this->m_pages[2])->Move(0, 34);
 
   this->m_tab = new CUITab();
-  this->m_tab->SetSize(400, 18);
-  this->m_tab->Move(0, 17);
-  this->m_tab->SetOnChange([this](CUITabButton* button) { this->OnTabChanged(button); });
-  this->AddChild(this->m_tab);
+  auto& tab = this->m_tab;
+  tab->SetSize(400, 18);
+  tab->Move(0, 17);
+  tab->SetOnChange([this](CUITabButton* button) { this->OnTabChanged(button); });
+  this->AddChild(tab);
 
   CUITabButton* basicButton = new CUITabButton();
   basicButton->SetSize(72, 18);
@@ -3678,7 +3686,7 @@ void CUIGameSettingsUI::OnCreate(int width, int height) {
   basicButton->SetShadow(0, 0xFFFFFF);
   basicButton->SetOutline(0, 0xFFFFFF);
   basicButton->SetSkinColors(0, 0, 0, 0, 3, 1);
-  this->m_tab->AddChild(basicButton);
+  tab->AddChild(basicButton);
 
   CUITabButton* effectButton = new CUITabButton();
   effectButton->SetSize(72, 18);
@@ -3703,7 +3711,7 @@ void CUIGameSettingsUI::OnCreate(int width, int height) {
   effectButton->SetShadow(0, 0xFFFFFF);
   effectButton->SetOutline(0, 0xFFFFFF);
   effectButton->useSkinColors = 1;
-  this->m_tab->AddChild(effectButton);
+  tab->AddChild(effectButton);
 
   CUITabButton* controlButton = new CUITabButton();
   controlButton->SetSize(72, 18);
@@ -3728,7 +3736,7 @@ void CUIGameSettingsUI::OnCreate(int width, int height) {
   controlButton->SetShadow(0, 0xFFFFFF);
   controlButton->SetOutline(0, 0xFFFFFF);
   controlButton->SetSkinColors(0, 0, 0, 0, 3, 1);
-  this->m_tab->AddChild(controlButton);
+  tab->AddChild(controlButton);
 
   CUITabButton* graphicsButton = new CUITabButton();
   graphicsButton->SetSize(72, 18);
@@ -3753,7 +3761,7 @@ void CUIGameSettingsUI::OnCreate(int width, int height) {
   graphicsButton->SetShadow(0, 0xFFFFFF);
   graphicsButton->SetOutline(0, 0xFFFFFF);
   graphicsButton->SetSkinColors(0, 0, 0, 0, 3, 1);
-  this->m_tab->AddChild(graphicsButton);
+  tab->AddChild(graphicsButton);
 
   CUITabButton* etcButton = new CUITabButton();
   etcButton->SetSize(72, 18);
@@ -3778,7 +3786,7 @@ void CUIGameSettingsUI::OnCreate(int width, int height) {
   etcButton->SetShadow(0, 0xFFFFFF);
   etcButton->SetOutline(0, 0xFFFFFF);
   etcButton->SetSkinColors(0, 0, 0, 0, 3, 1);
-  this->m_tab->AddChild(etcButton);
+  tab->AddChild(etcButton);
 
   this->m_pageContainer = new CUIImageButton();
   this->m_pageContainer->SetSize(42, 20);
@@ -3842,7 +3850,7 @@ void CUIGameSettingsUI::OnCreate(int width, int height) {
   effectButton->page = this->m_pages[0];
   controlButton->page = this->m_pages[1];
   etcButton->page = this->m_pages[2];
-  this->m_tab->Select(basicButton);
+  tab->Select(basicButton);
 }
 
 // OFFSET: 0x00A40C40
@@ -3870,7 +3878,7 @@ void CUIGameSettingsUI::OnInit() {
 // OFFSET: 0x00A33250
 // FUNCTION: fn_15406
 void GameSettingsUI::CUIOptionItem::OnCreate(int width, int height) {
-  this->m_check = new CUICheckBox();
+  this->m_check = new CUICheckBox(CUICheckBox::NoInlineInit);
   this->m_check->SetSize(34, 15);
   this->m_check->Move(8, 5);
   this->m_check->SetOnCheck([this](bool checked) { this->OnCheck(checked); });

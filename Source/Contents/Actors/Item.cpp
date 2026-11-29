@@ -2,6 +2,7 @@
 
 #include "Contents/Actors/ActorPickNode.h"
 #include "Client/Mode/CGameMode.h"
+#include "Client/Mode/GameModeEnums.h"
 #include "Client/Input/InputCharset.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Session/Session.h"
@@ -66,7 +67,7 @@ void CItem::SetRenderInfo(const float* bounds, float x, float y) {
     info->accountId = this->itemAid;
     info->job = ItemPickJob;
     info->healthState = 0;
-    info->kind = 1;
+    info->kind = ACTOR_PICK_ITEM;
 
     const int width = static_cast<int>(info->corners[1].x - info->corners[0].x);
     if (width < minimumSize) {
@@ -147,7 +148,8 @@ static inline vector3d DropEffectPosition(float x, float y, float z) {
 // OFFSET: 0x00D8B530
 // FUNCTION: fn_46711
 int CItem::GetGradeDropEffect(int grade) const {
-  int gradeEffectId = 2485;
+  constexpr int noGradeDropEffect = 2485;
+  int gradeEffectId = noGradeDropEffect;
   switch (grade) {
   case ITEM_DROP_GRADE_BLUE:
     gradeEffectId = EF_DROPITEM_BLUE;

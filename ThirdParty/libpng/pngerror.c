@@ -35,6 +35,8 @@ png_default_warning PNGARG((png_const_structrp png_ptr,
  * to replace the error function at run-time.
  */
 #ifdef PNG_ERROR_TEXT_SUPPORTED
+// OFFSET: 0x00E74C20
+// FUNCTION: fn_25180
 PNG_FUNCTION(void,PNGAPI
 png_error,(png_const_structrp png_ptr, png_const_charp error_message),
     PNG_NORETURN)
@@ -108,7 +110,9 @@ png_err,(png_const_structrp png_ptr),PNG_NORETURN)
 /* Utility to safely appends strings to a buffer.  This never errors out so
  * error checking is not required in the caller.
  */
-size_t
+// OFFSET: 0x00E75200
+// FUNCTION: fn_25190
+__declspec(noinline) size_t
 png_safecat(png_charp buffer, size_t bufsize, size_t pos,
     png_const_charp string)
 {
@@ -212,6 +216,8 @@ png_format_number(png_const_charp start, png_charp end, int format,
  * you should supply a replacement warning function and use
  * png_set_error_fn() to replace the warning function at run-time.
  */
+// OFFSET: 0x00E752E0
+// FUNCTION: fn_25193
 void PNGAPI
 png_warning(png_const_structrp png_ptr, png_const_charp warning_message)
 {
@@ -243,6 +249,8 @@ png_warning(png_const_structrp png_ptr, png_const_charp warning_message)
  * is introduced by @<number>, where 'number' starts at 1.  This follows the
  * standard established by X/Open for internationalizable error messages.
  */
+// OFFSET: 0x00E75340
+// FUNCTION: fn_25194
 void
 png_warning_parameter(png_warning_parameters p, int number,
     png_const_charp string)
@@ -251,6 +259,8 @@ png_warning_parameter(png_warning_parameters p, int number,
       (void)png_safecat(p[number-1], (sizeof p[number-1]), 0, string);
 }
 
+// OFFSET: 0x00E753E0
+// FUNCTION: fn_47574
 void
 png_warning_parameter_unsigned(png_warning_parameters p, int number, int format,
     png_alloc_size_t value)
@@ -358,6 +368,8 @@ png_formatted_warning(png_const_structrp png_ptr, png_warning_parameters p,
 #endif /* WARNINGS */
 
 #ifdef PNG_BENIGN_ERRORS_SUPPORTED
+// OFFSET: 0x00E74A20
+// FUNCTION: fn_25173
 void PNGAPI
 png_benign_error(png_const_structrp png_ptr, png_const_charp error_message)
 {
@@ -388,6 +400,8 @@ png_benign_error(png_const_structrp png_ptr, png_const_charp error_message)
 #  endif
 }
 
+// OFFSET: 0x00E749F0
+// FUNCTION: fn_25172
 void /* PRIVATE */
 png_app_warning(png_const_structrp png_ptr, png_const_charp error_message)
 {
@@ -401,6 +415,8 @@ png_app_warning(png_const_structrp png_ptr, png_const_charp error_message)
 #  endif
 }
 
+// OFFSET: 0x00E749C0
+// FUNCTION: fn_25171
 void /* PRIVATE */
 png_app_error(png_const_structrp png_ptr, png_const_charp error_message)
 {
@@ -476,6 +492,8 @@ png_format_buffer(png_const_structrp png_ptr, png_charp buffer, png_const_charp
 #endif /* WARNINGS || ERROR_TEXT */
 
 #if defined(PNG_READ_SUPPORTED) && defined(PNG_ERROR_TEXT_SUPPORTED)
+// OFFSET: 0x00E74AB0
+// FUNCTION: fn_25175
 PNG_FUNCTION(void,PNGAPI
 png_chunk_error,(png_const_structrp png_ptr, png_const_charp error_message),
     PNG_NORETURN)
@@ -493,6 +511,8 @@ png_chunk_error,(png_const_structrp png_ptr, png_const_charp error_message),
 #endif /* READ && ERROR_TEXT */
 
 #ifdef PNG_WARNINGS_SUPPORTED
+// OFFSET: 0x00E74B40
+// FUNCTION: fn_25177
 void PNGAPI
 png_chunk_warning(png_const_structrp png_ptr, png_const_charp warning_message)
 {
@@ -510,6 +530,8 @@ png_chunk_warning(png_const_structrp png_ptr, png_const_charp warning_message)
 
 #ifdef PNG_READ_SUPPORTED
 #ifdef PNG_BENIGN_ERRORS_SUPPORTED
+// OFFSET: 0x00E74A80
+// FUNCTION: fn_25174
 void PNGAPI
 png_chunk_benign_error(png_const_structrp png_ptr, png_const_charp
     error_message)
@@ -527,6 +549,8 @@ png_chunk_benign_error(png_const_structrp png_ptr, png_const_charp
 #endif
 #endif /* READ */
 
+// OFFSET: 0x00E74AF0
+// FUNCTION: fn_25176
 void /* PRIVATE */
 png_chunk_report(png_const_structrp png_ptr, png_const_charp message, int error)
 {
@@ -568,6 +592,8 @@ png_chunk_report(png_const_structrp png_ptr, png_const_charp message, int error)
 
 #ifdef PNG_ERROR_TEXT_SUPPORTED
 #ifdef PNG_FLOATING_POINT_SUPPORTED
+// OFFSET: 0x00E74C50
+// FUNCTION: fn_25181
 PNG_FUNCTION(void,
 png_fixed_error,(png_const_structrp png_ptr, png_const_charp name),PNG_NORETURN)
 {
@@ -593,26 +619,18 @@ png_fixed_error,(png_const_structrp png_ptr, png_const_charp name),PNG_NORETURN)
 /* This API only exists if ANSI-C style error handling is used,
  * otherwise it is necessary for png_default_error to be overridden.
  */
+// OFFSET: 0x00E75260
+// FUNCTION: fn_25192
 jmp_buf* PNGAPI
 png_set_longjmp_fn(png_structrp png_ptr, png_longjmp_ptr longjmp_fn,
     size_t jmp_buf_size)
 {
-   /* From libpng 1.6.0 the app gets one chance to set a 'jmpbuf_size' value
-    * and it must not change after that.  Libpng doesn't care how big the
-    * buffer is, just that it doesn't change.
-    *
-    * If the buffer size is no *larger* than the size of jmp_buf when libpng is
-    * compiled a built in jmp_buf is returned; this preserves the pre-1.6.0
-    * semantics that this call will not fail.  If the size is larger, however,
-    * the buffer is allocated and this may fail, causing the function to return
-    * NULL.
-    */
    if (png_ptr == NULL)
       return NULL;
 
    if (png_ptr->jmp_buf_ptr == NULL)
    {
-      png_ptr->jmp_buf_size = 0; /* not allocated */
+      png_ptr->jmp_buf_size = 0;
 
       if (jmp_buf_size <= (sizeof png_ptr->jmp_buf_local))
          png_ptr->jmp_buf_ptr = &png_ptr->jmp_buf_local;
@@ -623,13 +641,13 @@ png_set_longjmp_fn(png_structrp png_ptr, png_longjmp_ptr longjmp_fn,
              png_malloc_warn(png_ptr, jmp_buf_size));
 
          if (png_ptr->jmp_buf_ptr == NULL)
-            return NULL; /* new NULL return on OOM */
+            return NULL;
 
          png_ptr->jmp_buf_size = jmp_buf_size;
       }
    }
 
-   else /* Already allocated: check the size */
+   else
    {
       size_t size = png_ptr->jmp_buf_size;
 
@@ -637,31 +655,22 @@ png_set_longjmp_fn(png_structrp png_ptr, png_longjmp_ptr longjmp_fn,
       {
          size = (sizeof png_ptr->jmp_buf_local);
          if (png_ptr->jmp_buf_ptr != &png_ptr->jmp_buf_local)
-         {
-            /* This is an internal error in libpng: somehow we have been left
-             * with a stack allocated jmp_buf when the application regained
-             * control.  It's always possible to fix this up, but for the moment
-             * this is a png_error because that makes it easy to detect.
-             */
             png_error(png_ptr, "Libpng jmp_buf still allocated");
-            /* png_ptr->jmp_buf_ptr = &png_ptr->jmp_buf_local; */
-         }
       }
 
       if (size != jmp_buf_size)
       {
          png_warning(png_ptr, "Application jmp_buf size changed");
-         return NULL; /* caller will probably crash: no choice here */
+         return NULL;
       }
    }
 
-   /* Finally fill in the function, now we have a satisfactory buffer. It is
-    * valid to change the function on every call.
-    */
    png_ptr->longjmp_fn = longjmp_fn;
    return png_ptr->jmp_buf_ptr;
 }
 
+// OFFSET: 0x00E75000
+// FUNCTION: fn_25185
 void /* PRIVATE */
 png_free_jmpbuf(png_structrp png_ptr)
 {
@@ -754,6 +763,8 @@ png_default_error,(png_const_structrp png_ptr, png_const_charp error_message),
    png_longjmp(png_ptr, 1);
 }
 
+// OFFSET: 0x00E750B0
+// FUNCTION: fn_25186
 PNG_FUNCTION(void,PNGAPI
 png_longjmp,(png_const_structrp png_ptr, int val),PNG_NORETURN)
 {
@@ -831,6 +842,8 @@ png_default_warning(png_const_structrp png_ptr, png_const_charp warning_message)
  * return to the calling routine or serious problems will occur.  The return
  * method used in the default routine calls longjmp(png_ptr->jmp_buf_ptr, 1)
  */
+// OFFSET: 0x00E75240
+// FUNCTION: fn_25191
 void PNGAPI
 png_set_error_fn(png_structrp png_ptr, png_voidp error_ptr,
     png_error_ptr error_fn, png_error_ptr warning_fn)
@@ -917,13 +930,13 @@ png_safe_error),(png_structp png_nonconst_ptr, png_const_charp error_message),
 }
 
 #ifdef PNG_WARNINGS_SUPPORTED
-void /* PRIVATE */ PNGCBAPI
+// OFFSET: 0x00E751D0
+// FUNCTION: fn_25189
+void PNGCBAPI
 png_safe_warning(png_structp png_nonconst_ptr, png_const_charp warning_message)
 {
    png_const_structrp png_ptr = png_nonconst_ptr;
    png_imagep image = png_voidcast(png_imagep, png_ptr->error_ptr);
-
-   /* A warning is only logged if there is no prior warning or error. */
    if (image->warning_or_error == 0)
    {
       png_safecat(image->message, (sizeof image->message), 0, warning_message);
@@ -932,7 +945,9 @@ png_safe_warning(png_structp png_nonconst_ptr, png_const_charp warning_message)
 }
 #endif
 
-int /* PRIVATE */
+// OFFSET: 0x00E75140
+// FUNCTION: fn_25188
+int
 png_safe_execute(png_imagep image_in, int (*function)(png_voidp), png_voidp arg)
 {
    volatile png_imagep image = image_in;

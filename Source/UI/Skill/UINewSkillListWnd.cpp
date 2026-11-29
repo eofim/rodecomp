@@ -1,7 +1,9 @@
 #include "Contents/Jobs/JobId.h"
+#include "Contents/Sprites/SpriteLayerOrder.h"
 #include "Client/Mode/ModeDragState.h"
 #include "Contents/Skin/SkinMgr.h"
 #include "Client/Mode/ModeMessage.h"
+#include "Client/Mode/GameModeEnums.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/WindowId.h"
 #include "UI/Window/UIEnums.h"
@@ -162,7 +164,7 @@ int g_skillListHeadOffsetY;
 // OFFSET: 0x009AE900
 // FUNCTION: fn_45694
 bool UINewSkillListWnd::CanUseSkill(const CSkillInfo& skill) const {
-  return skill.available != 0 && skill.level != 0 && skill.type != 0;
+  return skill.available != 0 && skill.level != 0 && skill.type != SKILLTYPE_PASSIVE;
 }
 
 // OFFSET: 0x009AE930
@@ -227,8 +229,8 @@ void UINewSkillListWnd::DrawCharacter() {
       offsetY = y;
     }
 
-    if (layer == 1) {
-      CActRes* bodyAction = static_cast<CActRes*>(ResourceMgr::Instance().Load(actions[0].c_str()));
+    if (layer == SPRITE_LAYER_HEAD) {
+      CActRes* bodyAction = static_cast<CActRes*>(ResourceMgr::Instance().Load(actions[SPRITE_LAYER_BODY].c_str()));
       const ActionFrame& bodyFrame = bodyAction->Frame(23, frame);
       if (actionFrame.anchorCount != 0 && bodyFrame.anchorCount != 0 && actionFrame.anchors[0].attachmentId == bodyFrame.anchors[0].attachmentId) {
         offsetX += bodyFrame.anchors[0].x - actionFrame.anchors[0].x;
@@ -239,19 +241,19 @@ void UINewSkillListWnd::DrawCharacter() {
     }
     const std::uint32_t* palette = sprite->palette;
     switch (layer) {
-    case 0:
+    case SPRITE_LAYER_BODY:
       if (bodyPalette != 0) {
         palette = static_cast<CPaletteRes*>(ResourceMgr::Instance().Load(bodyPal.c_str()))->palette;
       }
       break;
-    case 1:
+    case SPRITE_LAYER_HEAD:
       if (headPalette != 0) {
         palette = static_cast<CPaletteRes*>(ResourceMgr::Instance().Load(headPal.c_str()))->palette;
       }
       break;
     }
 
-    const SpriteFrameCell& cell = actionFrame.Cell(layer <= 1 ? layer : 0);
+    const SpriteFrameCell& cell = actionFrame.Cell(layer <= SPRITE_LAYER_HEAD ? layer : SPRITE_LAYER_BODY);
     if (cell.image == -1) {
       continue;
     }
@@ -326,8 +328,7 @@ void UINewSkillListWnd::DrawSkillList() {
       if (level != 0) {
         std::sprintf(text, g_serviceType == ServiceBrazil ? "Nv :" : "Lv :");
         const int labelX = this->m_locked != 0 || !usesLevel ? textX + 1 : textX + 12;
-        const std::uint32_t gray = (shade << 8 | shade) << 8 | shade;
-        this->DrawTextAt(labelX, textY, text, 0, 0, 12, gray, 0, 0);
+        this->DrawTextAt(labelX, textY, text, 0, 0, 12, (shade << 8 | shade) << 8 | shade, 0, 0);
 
         int levelX;
         if (usesLevel) {
@@ -337,9 +338,9 @@ void UINewSkillListWnd::DrawSkillList() {
           }
           levelX = (this->m_locked == 0 ? 37 : 25) + textX;
           std::sprintf(text, "%2d", useLevel);
-          this->DrawTextAt(levelX, textY, text, 0, 0, 12, useLevel == it->level ? gray : 255, 0, 0);
+          this->DrawTextAt(levelX, textY, text, 0, 0, 12, useLevel == it->level ? (shade << 8 | shade) << 8 | shade : 255, 0, 0);
           levelX += 7 + this->TextWidth(text, 0, 0, 12, 0, 0);
-          this->DrawTextAt(levelX, textY, "/ ", 0, 0, 12, gray, 0, 0);
+          this->DrawTextAt(levelX, textY, "/ ", 0, 0, 12, (shade << 8 | shade) << 8 | shade, 0, 0);
           levelX += this->TextWidth("/ ", 0, 0, 12, 0, 0);
           std::sprintf(text, "%2d", it->level);
         } else {
@@ -348,7 +349,7 @@ void UINewSkillListWnd::DrawSkillList() {
         }
         this->DrawTextAt(levelX, textY, text, 0, 0, 12, (red << 8 | green) << 8 | green, 0, 0);
 
-        if (it->type == 0) {
+        if (it->type == SKILLTYPE_PASSIVE) {
           std::sprintf(text, LookupMessage(MSI_PASSIVE));
         } else {
           int sp = static_cast<int>(it->spCost);
@@ -384,7 +385,7 @@ void UINewSkillListWnd::DrawSkillList() {
             std::sprintf(text, "Sp : %d", sp);
           }
         }
-        this->DrawTextAt(textX + 100, textY, text, 0, 0, 12, gray, 0, 0);
+        this->DrawTextAt(textX + 100, textY, text, 0, 0, 12, (shade << 8 | shade) << 8 | shade, 0, 0);
       }
 
       this->DrawTextAt(textX, y + 35, it->DisplayName(), 0, 0, 12, (shade << 8 | shade) << 8 | shade, 0, 0);
@@ -1196,7 +1197,7 @@ void UINewSkillListWnd::UpdateRequiredSkills() {
             break;
           }
         }
-        skill.entries[i].requiredLevel = level;
+        skill.entries.data()[i].requiredLevel = level;
         this->m_values.emplace_front(reinterpret_cast<const NewSkillListValue&>(skill.entries[i]));
       }
       return;
@@ -1776,8 +1777,8 @@ void UINewSkillListWnd::DrawSkillTree() {
       }
     }
 
-    const int nameWidth = this->TextWidth(it->DisplayName(), 0, 0, 11, 0, 0);
     int nameOffset = 0;
+    const int nameWidth = this->TextWidth(it->DisplayName(), 0, 0, 11, 0, 0);
     if (nameWidth < 48) {
       nameOffset = (48 - nameWidth) / 2;
     }

@@ -20,6 +20,8 @@
  * with unsigned numbers for convenience, although one supported
  * ancillary chunk uses signed (two's complement) numbers.
  */
+// OFFSET: 0x00E7EC50
+// FUNCTION: fn_25311
 void PNGAPI
 png_save_uint_32(png_bytep buf, png_uint_32 i)
 {
@@ -47,6 +49,8 @@ png_save_uint_16(png_bytep buf, unsigned int i)
  * we should call png_set_sig_bytes() to tell libpng how many of the
  * bytes have already been written.
  */
+// OFFSET: 0x00E80CD0
+// FUNCTION: fn_25348
 void PNGAPI
 png_write_sig(png_structrp png_ptr)
 {
@@ -69,6 +73,8 @@ png_write_sig(png_structrp png_ptr)
  * The total_length is the sum of the lengths of all the data you will be
  * passing in png_write_chunk_data().
  */
+// OFFSET: 0x00E7FD30
+// FUNCTION: fn_25330
 static void
 png_write_chunk_header(png_structrp png_ptr, png_uint_32 chunk_name,
     png_uint_32 length)
@@ -123,6 +129,8 @@ png_write_chunk_start(png_structrp png_ptr, png_const_bytep chunk_string,
  * sum of the lengths from these calls *must* add up to the total_length
  * given to png_write_chunk_header().
  */
+// OFFSET: 0x00E7FCB0
+// FUNCTION: fn_25328
 void PNGAPI
 png_write_chunk_data(png_structrp png_ptr, png_const_bytep data, size_t length)
 {
@@ -142,6 +150,8 @@ png_write_chunk_data(png_structrp png_ptr, png_const_bytep data, size_t length)
 }
 
 /* Finish a chunk started with png_write_chunk_header(). */
+// OFFSET: 0x00E7FCF0
+// FUNCTION: fn_25329
 void PNGAPI
 png_write_chunk_end(png_structrp png_ptr)
 {
@@ -171,6 +181,8 @@ png_write_chunk_end(png_structrp png_ptr)
  * png_write_chunk_start(), png_write_chunk_data(), and png_write_chunk_end()
  * functions instead.
  */
+// OFFSET: 0x00E7FDE0
+// FUNCTION: fn_25331
 static void
 png_write_complete_chunk(png_structrp png_ptr, png_uint_32 chunk_name,
     png_const_bytep data, size_t length)
@@ -188,6 +200,8 @@ png_write_complete_chunk(png_structrp png_ptr, png_uint_32 chunk_name,
 }
 
 /* This is the API that calls the internal function above. */
+// OFFSET: 0x00E7FC80
+// FUNCTION: fn_25327
 void PNGAPI
 png_write_chunk(png_structrp png_ptr, png_const_bytep chunk_string,
     png_const_bytep data, size_t length)
@@ -246,6 +260,8 @@ png_image_size(png_structrp png_ptr)
     * first argument is the *compressed* data (and it must be deflate
     * compressed.)
     */
+// OFFSET: 0x00E7E380
+// FUNCTION: fn_25304
 static void
 optimize_cmf(png_bytep data, png_alloc_size_t data_size)
 {
@@ -288,6 +304,8 @@ optimize_cmf(png_bytep data, png_alloc_size_t data_size)
 #endif /* WRITE_OPTIMIZE_CMF */
 
 /* Initialize the compressor for the appropriate type of compression. */
+// OFFSET: 0x00E7E610
+// FUNCTION: fn_25306
 static int
 png_deflate_claim(png_structrp png_ptr, png_uint_32 owner,
     png_alloc_size_t data_size)
@@ -435,6 +453,8 @@ png_deflate_claim(png_structrp png_ptr, png_uint_32 owner,
 }
 
 /* Clean up (or trim) a linked list of compression buffers. */
+// OFFSET: 0x00E7EAA0
+// FUNCTION: fn_25308
 void /* PRIVATE */
 png_free_buffer_list(png_structrp png_ptr, png_compression_bufferp *listp)
 {
@@ -474,6 +494,8 @@ typedef struct
    png_byte             output[1024]; /* First block of output */
 } compression_state;
 
+// OFFSET: 0x00E7F6A0
+// FUNCTION: fn_25321
 static void
 png_text_compress_init(compression_state *comp, png_const_bytep input,
     png_alloc_size_t input_len)
@@ -668,6 +690,8 @@ png_write_compressed_data_out(png_structrp png_ptr, compression_state *comp)
  * information.  Note that the rest of this code depends upon this
  * information being correct.
  */
+// OFFSET: 0x00E7F6E0
+// FUNCTION: fn_25323
 void /* PRIVATE */
 png_write_IHDR(png_structrp png_ptr, png_uint_32 width, png_uint_32 height,
     int bit_depth, int color_type, int compression_type, int filter_type,
@@ -838,6 +862,8 @@ png_write_IHDR(png_structrp png_ptr, png_uint_32 width, png_uint_32 height,
  * correct order for PNG, so people can redefine it to any convenient
  * structure.
  */
+// OFFSET: 0x00E7F9B0
+// FUNCTION: fn_25324
 void /* PRIVATE */
 png_write_PLTE(png_structrp png_ptr, png_const_colorp palette,
     png_uint_32 num_pal)
@@ -927,17 +953,15 @@ png_write_PLTE(png_structrp png_ptr, png_const_colorp palette,
  * checking and (at the end) clearing png_ptr->zowner; it does some sanity
  * checks on the 'mode' flags while doing this.
  */
-void /* PRIVATE */
+// OFFSET: 0x00E7E400
+// FUNCTION: fn_25305
+void
 png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
     png_alloc_size_t input_len, int flush)
 {
    if (png_ptr->zowner != png_IDAT)
    {
-      /* First time.   Ensure we have a temporary buffer for compression and
-       * trim the buffer list if it has more than one entry to free memory.
-       * If 'WRITE_COMPRESSED_TEXT' is not set the list will never have been
-       * created at this point, but the check here is quick and safe.
-       */
+
       if (png_ptr->zbuffer_list == NULL)
       {
          png_ptr->zbuffer_list = png_voidcast(png_compression_bufferp,
@@ -948,54 +972,37 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
       else
          png_free_buffer_list(png_ptr, &png_ptr->zbuffer_list->next);
 
-      /* It is a terminal error if we can't claim the zstream. */
       if (png_deflate_claim(png_ptr, png_IDAT, png_image_size(png_ptr)) != Z_OK)
          png_error(png_ptr, png_ptr->zstream.msg);
 
-      /* The output state is maintained in png_ptr->zstream, so it must be
-       * initialized here after the claim.
-       */
       png_ptr->zstream.next_out = png_ptr->zbuffer_list->output;
       png_ptr->zstream.avail_out = png_ptr->zbuffer_size;
    }
 
-   /* Now loop reading and writing until all the input is consumed or an error
-    * terminates the operation.  The _out values are maintained across calls to
-    * this function, but the input must be reset each time.
-    */
    png_ptr->zstream.next_in = PNGZ_INPUT_CAST(input);
-   png_ptr->zstream.avail_in = 0; /* set below */
+   png_ptr->zstream.avail_in = 0;
    for (;;)
    {
       int ret;
 
-      /* INPUT: from the row data */
       uInt avail = ZLIB_IO_MAX;
 
       if (avail > input_len)
-         avail = (uInt)input_len; /* safe because of the check */
+         avail = (uInt)input_len;
 
       png_ptr->zstream.avail_in = avail;
       input_len -= avail;
 
       ret = deflate(&png_ptr->zstream, input_len > 0 ? Z_NO_FLUSH : flush);
 
-      /* Include as-yet unconsumed input */
       input_len += png_ptr->zstream.avail_in;
       png_ptr->zstream.avail_in = 0;
 
-      /* OUTPUT: write complete IDAT chunks when avail_out drops to zero. Note
-       * that these two zstream fields are preserved across the calls, therefore
-       * there is no need to set these up on entry to the loop.
-       */
       if (png_ptr->zstream.avail_out == 0)
       {
          png_bytep data = png_ptr->zbuffer_list->output;
          uInt size = png_ptr->zbuffer_size;
 
-         /* Write an IDAT containing the data then reset the buffer.  The
-          * first IDAT may need deflate header optimization.
-          */
 #ifdef PNG_WRITE_OPTIMIZE_CMF_SUPPORTED
             if ((png_ptr->mode & PNG_HAVE_IDAT) == 0 &&
                 png_ptr->compression_type == PNG_COMPRESSION_TYPE_BASE)
@@ -1009,23 +1016,13 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
          png_ptr->zstream.next_out = data;
          png_ptr->zstream.avail_out = size;
 
-         /* For SYNC_FLUSH or FINISH it is essential to keep calling zlib with
-          * the same flush parameter until it has finished output, for NO_FLUSH
-          * it doesn't matter.
-          */
          if (ret == Z_OK && flush != Z_NO_FLUSH)
             continue;
       }
 
-      /* The order of these checks doesn't matter much; it just affects which
-       * possible error might be detected if multiple things go wrong at once.
-       */
-      if (ret == Z_OK) /* most likely return code! */
+      if (ret == Z_OK)
       {
-         /* If all the input has been consumed then just return.  If Z_FINISH
-          * was used as the flush parameter something has gone wrong if we get
-          * here.
-          */
+
          if (input_len == 0)
          {
             if (flush == Z_FINISH)
@@ -1037,9 +1034,7 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
 
       else if (ret == Z_STREAM_END && flush == Z_FINISH)
       {
-         /* This is the end of the IDAT data; any pending output must be
-          * flushed.  For small PNG files we may still be at the beginning.
-          */
+
          png_bytep data = png_ptr->zbuffer_list->output;
          uInt size = png_ptr->zbuffer_size - png_ptr->zstream.avail_out;
 
@@ -1055,13 +1050,13 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
          png_ptr->zstream.next_out = NULL;
          png_ptr->mode |= PNG_HAVE_IDAT | PNG_AFTER_IDAT;
 
-         png_ptr->zowner = 0; /* Release the stream */
+         png_ptr->zowner = 0;
          return;
       }
 
       else
       {
-         /* This is an error condition. */
+
          png_zstream_error(png_ptr, ret);
          png_error(png_ptr, png_ptr->zstream.msg);
       }
@@ -1069,6 +1064,8 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
 }
 
 /* Write an IEND chunk */
+// OFFSET: 0x00E7F6C0
+// FUNCTION: fn_25322
 void /* PRIVATE */
 png_write_IEND(png_structrp png_ptr)
 {
@@ -1080,6 +1077,8 @@ png_write_IEND(png_structrp png_ptr)
 
 #ifdef PNG_WRITE_gAMA_SUPPORTED
 /* Write a gAMA chunk */
+// OFFSET: 0x00E802C0
+// FUNCTION: fn_25337
 void /* PRIVATE */
 png_write_gAMA_fixed(png_structrp png_ptr, png_fixed_point file_gamma)
 {
@@ -1095,6 +1094,8 @@ png_write_gAMA_fixed(png_structrp png_ptr, png_fixed_point file_gamma)
 
 #ifdef PNG_WRITE_sRGB_SUPPORTED
 /* Write a sRGB chunk */
+// OFFSET: 0x00E80C90
+// FUNCTION: fn_25347
 void /* PRIVATE */
 png_write_sRGB(png_structrp png_ptr, int srgb_intent)
 {
@@ -1113,6 +1114,8 @@ png_write_sRGB(png_structrp png_ptr, int srgb_intent)
 
 #ifdef PNG_WRITE_iCCP_SUPPORTED
 /* Write an iCCP chunk */
+// OFFSET: 0x00E80370
+// FUNCTION: fn_25339
 void /* PRIVATE */
 png_write_iCCP(png_structrp png_ptr, png_const_charp name,
     png_const_bytep profile)
@@ -1175,7 +1178,9 @@ png_write_iCCP(png_structrp png_ptr, png_const_charp name,
 
 #ifdef PNG_WRITE_sPLT_SUPPORTED
 /* Write a sPLT chunk */
-void /* PRIVATE */
+// OFFSET: 0x00E80B30
+// FUNCTION: fn_25346
+void
 png_write_sPLT(png_structrp png_ptr, png_const_sPLT_tp spalette)
 {
    png_uint_32 name_len;
@@ -1188,14 +1193,11 @@ png_write_sPLT(png_structrp png_ptr, png_const_sPLT_tp spalette)
    int i;
 #endif
 
-   png_debug(1, "in png_write_sPLT");
-
    name_len = png_check_keyword(png_ptr, spalette->name, new_name);
 
    if (name_len == 0)
       png_error(png_ptr, "sPLT: invalid keyword");
 
-   /* Make sure we include the NULL after the name */
    png_write_chunk_header(png_ptr, png_sPLT,
        (png_uint_32)(name_len + 2 + palette_size));
 
@@ -1203,7 +1205,6 @@ png_write_sPLT(png_structrp png_ptr, png_const_sPLT_tp spalette)
 
    png_write_chunk_data(png_ptr, &spalette->depth, 1);
 
-   /* Loop through each palette entry, writing appropriately */
 #ifdef PNG_POINTER_INDEXING_SUPPORTED
    for (ep = spalette->entries; ep<spalette->entries + spalette->nentries; ep++)
    {
@@ -1259,6 +1260,8 @@ png_write_sPLT(png_structrp png_ptr, png_const_sPLT_tp spalette)
 
 #ifdef PNG_WRITE_sBIT_SUPPORTED
 /* Write the sBIT chunk */
+// OFFSET: 0x00E809A0
+// FUNCTION: fn_25344
 void /* PRIVATE */
 png_write_sBIT(png_structrp png_ptr, png_const_color_8p sbit, int color_type)
 {
@@ -1318,6 +1321,8 @@ png_write_sBIT(png_structrp png_ptr, png_const_color_8p sbit, int color_type)
 
 #ifdef PNG_WRITE_cHRM_SUPPORTED
 /* Write the cHRM chunk */
+// OFFSET: 0x00E7FBE0
+// FUNCTION: fn_25326
 void /* PRIVATE */
 png_write_cHRM_fixed(png_structrp png_ptr, const png_xy *xy)
 {
@@ -1344,6 +1349,8 @@ png_write_cHRM_fixed(png_structrp png_ptr, const png_xy *xy)
 
 #ifdef PNG_WRITE_tRNS_SUPPORTED
 /* Write the tRNS chunk */
+// OFFSET: 0x00E81000
+// FUNCTION: fn_25352
 void /* PRIVATE */
 png_write_tRNS(png_structrp png_ptr, png_const_bytep trans_alpha,
     png_const_color_16p tran, int num_trans, int color_type)
@@ -1410,6 +1417,8 @@ png_write_tRNS(png_structrp png_ptr, png_const_bytep trans_alpha,
 
 #ifdef PNG_WRITE_bKGD_SUPPORTED
 /* Write the background chunk */
+// OFFSET: 0x00E7FA80
+// FUNCTION: fn_25325
 void /* PRIVATE */
 png_write_bKGD(png_structrp png_ptr, png_const_color_16p back, int color_type)
 {
@@ -1473,6 +1482,8 @@ png_write_bKGD(png_structrp png_ptr, png_const_color_16p back, int color_type)
 
 #ifdef PNG_WRITE_eXIf_SUPPORTED
 /* Write the Exif data */
+// OFFSET: 0x00E7FEA0
+// FUNCTION: fn_25333
 void /* PRIVATE */
 png_write_eXIf(png_structrp png_ptr, png_bytep exif, int num_exif)
 {
@@ -1495,6 +1506,8 @@ png_write_eXIf(png_structrp png_ptr, png_bytep exif, int num_exif)
 
 #ifdef PNG_WRITE_hIST_SUPPORTED
 /* Write the histogram */
+// OFFSET: 0x00E802F0
+// FUNCTION: fn_25338
 void /* PRIVATE */
 png_write_hIST(png_structrp png_ptr, png_const_uint_16p hist, int num_hist)
 {
@@ -1526,6 +1539,8 @@ png_write_hIST(png_structrp png_ptr, png_const_uint_16p hist, int num_hist)
 
 #ifdef PNG_WRITE_tEXt_SUPPORTED
 /* Write a tEXt chunk */
+// OFFSET: 0x00E80E90
+// FUNCTION: fn_25350
 void /* PRIVATE */
 png_write_tEXt(png_structrp png_ptr, png_const_charp key, png_const_charp text,
     size_t text_len)
@@ -1569,6 +1584,8 @@ png_write_tEXt(png_structrp png_ptr, png_const_charp key, png_const_charp text,
 
 #ifdef PNG_WRITE_zTXt_SUPPORTED
 /* Write a compressed text chunk */
+// OFFSET: 0x00E81140
+// FUNCTION: fn_25353
 void /* PRIVATE */
 png_write_zTXt(png_structrp png_ptr, png_const_charp key, png_const_charp text,
     int compression)
@@ -1620,6 +1637,8 @@ png_write_zTXt(png_structrp png_ptr, png_const_charp key, png_const_charp text,
 
 #ifdef PNG_WRITE_iTXt_SUPPORTED
 /* Write an iTXt chunk */
+// OFFSET: 0x00E804B0
+// FUNCTION: fn_25340
 void /* PRIVATE */
 png_write_iTXt(png_structrp png_ptr, int compression, png_const_charp key,
     png_const_charp lang, png_const_charp lang_key, png_const_charp text)
@@ -1720,6 +1739,8 @@ png_write_iTXt(png_structrp png_ptr, int compression, png_const_charp key,
 
 #ifdef PNG_WRITE_oFFs_SUPPORTED
 /* Write the oFFs chunk */
+// OFFSET: 0x00E80720
+// FUNCTION: fn_25341
 void /* PRIVATE */
 png_write_oFFs(png_structrp png_ptr, png_int_32 x_offset, png_int_32 y_offset,
     int unit_type)
@@ -1805,6 +1826,8 @@ png_write_pCAL(png_structrp png_ptr, png_charp purpose, png_int_32 X0,
 
 #ifdef PNG_WRITE_sCAL_SUPPORTED
 /* Write the sCAL chunk */
+// OFFSET: 0x00E80A70
+// FUNCTION: fn_25345
 void /* PRIVATE */
 png_write_sCAL_s(png_structrp png_ptr, int unit, png_const_charp width,
     png_const_charp height)
@@ -1835,6 +1858,8 @@ png_write_sCAL_s(png_structrp png_ptr, int unit, png_const_charp width,
 
 #ifdef PNG_WRITE_pHYs_SUPPORTED
 /* Write the pHYs chunk */
+// OFFSET: 0x00E80930
+// FUNCTION: fn_25343
 void /* PRIVATE */
 png_write_pHYs(png_structrp png_ptr, png_uint_32 x_pixels_per_unit,
     png_uint_32 y_pixels_per_unit,
@@ -1859,6 +1884,8 @@ png_write_pHYs(png_structrp png_ptr, png_uint_32 x_pixels_per_unit,
 /* Write the tIME chunk.  Use either png_convert_from_struct_tm()
  * or png_convert_from_time_t(), or fill in the structure yourself.
  */
+// OFFSET: 0x00E80F50
+// FUNCTION: fn_25351
 void /* PRIVATE */
 png_write_tIME(png_structrp png_ptr, png_const_timep mod_time)
 {
@@ -2001,6 +2028,8 @@ png_write_start_row(png_structrp png_ptr)
 }
 
 /* Internal use only.  Called when finished processing a row of data. */
+// OFFSET: 0x00E80180
+// FUNCTION: fn_25336
 void /* PRIVATE */
 png_write_finish_row(png_structrp png_ptr)
 {
@@ -2092,23 +2121,21 @@ png_write_finish_row(png_structrp png_ptr)
  * sp will always be >= dp, so we should never overwrite anything.
  * See the default: case for the easiest code to understand.
  */
-void /* PRIVATE */
+// OFFSET: 0x00E7E860
+// FUNCTION: fn_25307
+void
 png_do_write_interlace(png_row_infop row_info, png_bytep row, int pass)
 {
-   /* Arrays to facilitate easy interlacing - use pass (0 - 6) as index */
 
-   /* Start of interlace block */
+// GLOBAL: gl_28398
    static const png_byte png_pass_start[7] = {0, 4, 0, 2, 0, 1, 0};
 
-   /* Offset to next interlace block */
+// GLOBAL: gl_28399
    static const png_byte png_pass_inc[7] = {8, 8, 4, 4, 2, 2, 1};
 
-   png_debug(1, "in png_do_write_interlace");
-
-   /* We don't have to do anything on the last pass (6) */
    if (pass < 6)
    {
-      /* Each pixel depth is handled separately */
+
       switch (row_info->pixel_depth)
       {
          case 1:
@@ -2230,30 +2257,25 @@ png_do_write_interlace(png_row_infop row_info, png_bytep row, int pass)
             png_uint_32 row_width = row_info->width;
             size_t pixel_bytes;
 
-            /* Start at the beginning */
             dp = row;
 
-            /* Find out how many bytes each pixel takes up */
             pixel_bytes = (row_info->pixel_depth >> 3);
 
-            /* Loop through the row, only looking at the pixels that matter */
             for (i = png_pass_start[pass]; i < row_width;
                i += png_pass_inc[pass])
             {
-               /* Find out where the original pixel is */
+
                sp = row + (size_t)i * pixel_bytes;
 
-               /* Move the pixel */
                if (dp != sp)
                   memcpy(dp, sp, pixel_bytes);
 
-               /* Next pixel */
                dp += pixel_bytes;
             }
             break;
          }
       }
-      /* Set new row width */
+
       row_info->width = (row_info->width +
           png_pass_inc[pass] - 1 -
           png_pass_start[pass]) /
@@ -2275,6 +2297,8 @@ png_write_filtered_row(png_structrp png_ptr, png_bytep filtered_row,
     size_t row_bytes);
 
 #ifdef PNG_WRITE_FILTER_SUPPORTED
+// OFFSET: 0x00E7F200
+// FUNCTION: fn_25316
 static size_t /* PRIVATE */
 png_setup_sub_row(png_structrp png_ptr, png_uint_32 bpp,
     size_t row_bytes, size_t lmins)
@@ -2336,6 +2360,8 @@ png_setup_sub_row_only(png_structrp png_ptr, png_uint_32 bpp,
    }
 }
 
+// OFFSET: 0x00E7F3C0
+// FUNCTION: fn_25318
 static size_t /* PRIVATE */
 png_setup_up_row(png_structrp png_ptr, size_t row_bytes, size_t lmins)
 {
@@ -2379,6 +2405,8 @@ png_setup_up_row_only(png_structrp png_ptr, size_t row_bytes)
    }
 }
 
+// OFFSET: 0x00E7EC80
+// FUNCTION: fn_25312
 static size_t /* PRIVATE */
 png_setup_avg_row(png_structrp png_ptr, png_uint_32 bpp,
     size_t row_bytes, size_t lmins)
@@ -2743,6 +2771,8 @@ png_write_find_filter(png_structrp png_ptr, png_row_infop row_info)
 
 
 /* Do the actual writing of a previously filtered row. */
+// OFFSET: 0x00E7FEF0
+// FUNCTION: fn_25334
 static void
 png_write_filtered_row(png_structrp png_ptr, png_bytep filtered_row,
     size_t full_row_length/*includes filter byte*/)

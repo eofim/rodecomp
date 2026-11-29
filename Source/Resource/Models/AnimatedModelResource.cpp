@@ -193,57 +193,57 @@ bool C3dAnimModelRes::Load(const char* name) {
     if (header != 0x12345678u) {
       ShowErrorDialog("data corrupt", 0);
       return false;
-    }
-
-    file.Read(field, sizeof(field));
-    node->name = std::string(field);
-    file.Read(field, sizeof(field));
-    node->parentName = std::string(field);
-    file.Read(&node->textureCount, 4);
-    node->textures = new CTexture*[node->textureCount];
-
-    for (int texture = 0; texture < node->textureCount; ++texture) {
-      int id;
-      file.Read(&id, 4);
-      const std::string textureName = names[id];
-      node->textures[texture] = g_texMgr.Load(textureName.c_str(), 0, false, true, false);
-      node->textures[texture]->Retain();
-    }
-
-    file.Read(&node->vertexCount, 4);
-
-    for (int frameIndex = 0; frameIndex < this->frameCount; ++frameIndex) {
-      AnimatedModelFrame& frame = node->frames[frameIndex];
-      frame.AllocateVertices(node->vertexCount);
-      file.Read(node->frames[frameIndex].vertices, node->vertexCount * 12);
-    }
-
-    file.Read(&node->textureVertexCount, 4);
-    file.Read(&node->sharedTextureVertices, 4);
-
-    if (node->sharedTextureVertices) {
-      AnimatedModelFrame& frame = node->frames[0];
-      frame.AllocateTextureVertices(node->textureVertexCount);
-      file.Read(node->frames[0].textureVertices, node->textureVertexCount * 12);
     } else {
+      file.Read(field, sizeof(field));
+      node->name = std::string(field);
+      file.Read(field, sizeof(field));
+      node->parentName = std::string(field);
+      file.Read(&node->textureCount, 4);
+      node->textures = new CTexture*[node->textureCount];
+
+      for (int texture = 0; texture < node->textureCount; ++texture) {
+        int id;
+        file.Read(&id, 4);
+        const std::string textureName = names[id];
+        node->textures[texture] = g_texMgr.Load(textureName.c_str(), 0, false, true, false);
+        node->textures[texture]->Retain();
+      }
+
+      file.Read(&node->vertexCount, 4);
+
       for (int frameIndex = 0; frameIndex < this->frameCount; ++frameIndex) {
         AnimatedModelFrame& frame = node->frames[frameIndex];
-        frame.AllocateTextureVertices(node->textureVertexCount);
-        file.Read(node->frames[frameIndex].textureVertices, node->textureVertexCount * 12);
+        frame.AllocateVertices(node->vertexCount);
+        file.Read(node->frames[frameIndex].vertices, node->vertexCount * 12);
       }
-    }
 
-    file.Read(&node->faceCount, 4);
-    node->faceColors = new std::array<std::uint32_t, 3>[node->faceCount];
-    node->faces = new AnimatedModelFace[node->faceCount];
-    file.Read(node->faces, node->faceCount * 24);
-    this->nodes.push_back(node);
-    std::uint32_t footer;
-    file.Read(&footer, 4);
+      file.Read(&node->textureVertexCount, 4);
+      file.Read(&node->sharedTextureVertices, 4);
 
-    if (footer != 0x12345678u) {
-      ShowErrorDialog("data corrupt", 0);
-      return false;
+      if (node->sharedTextureVertices) {
+        AnimatedModelFrame& frame = node->frames[0];
+        frame.AllocateTextureVertices(node->textureVertexCount);
+        file.Read(node->frames[0].textureVertices, node->textureVertexCount * 12);
+      } else {
+        for (int frameIndex = 0; frameIndex < this->frameCount; ++frameIndex) {
+          AnimatedModelFrame& frame = node->frames[frameIndex];
+          frame.AllocateTextureVertices(node->textureVertexCount);
+          file.Read(node->frames[frameIndex].textureVertices, node->textureVertexCount * 12);
+        }
+      }
+
+      file.Read(&node->faceCount, 4);
+      node->faceColors = new std::array<std::uint32_t, 3>[node->faceCount];
+      node->faces = new AnimatedModelFace[node->faceCount];
+      file.Read(node->faces, node->faceCount * 24);
+      this->nodes.push_back(node);
+      std::uint32_t footer;
+      file.Read(&footer, 4);
+
+      if (footer != 0x12345678u) {
+        ShowErrorDialog("data corrupt", 0);
+        return false;
+      }
     }
   }
 
@@ -356,7 +356,7 @@ bool C3dGrannyModelRes::Load(const char* name) {
   this->modelCount = 0;
   this->maxBoneCount = 0;
   this->textureCount = 0;
-  this->animationMode = 0;
+  this->animationMode = GRANNY_ANIMATION_MODE_DEFAULT;
   const char* cursor = std::strchr(name, '_');
 
   if (!cursor) {
@@ -367,12 +367,9 @@ bool C3dGrannyModelRes::Load(const char* name) {
   char number[10];
   int length = 0;
 
-  for (; *cursor != '.'; ++cursor) {
-    if (length >= 4) {
-      break;
-    }
-
-    number[length++] = *cursor;
+  while (*cursor != '.' && length < 4) {
+    number[length] = *cursor;
+    ++length, ++cursor;
   }
 
   number[length] = 0;
@@ -396,7 +393,8 @@ bool C3dGrannyModelRes::Load(const char* name) {
       this->textures = new GrannyTextureEntry[this->textureCount];
 
       for (int index = 0; index < this->textureCount; ++index) {
-        this->textures[index].texture = nullptr;
+        GrannyTextureEntry& entry = this->textures[index];
+        entry.texture = nullptr;
         this->InitializeTexture(this->textures[index], info->textures[index]);
       }
 
@@ -409,7 +407,7 @@ bool C3dGrannyModelRes::Load(const char* name) {
       this->localPose = GrannyNewLocalPose(this->maxBoneCount);
 
       if (this->deformBufferSize) {
-        this->animationMode = 4;
+        this->animationMode = GRANNY_ANIMATION_MODE_DEFORMABLE;
       }
 
       result = true;

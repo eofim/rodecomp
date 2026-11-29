@@ -11,6 +11,7 @@
 #include "Resource/Bitmap/BitmapResource.h"
 #include "Resource/ResourceMgr.h"
 #include "Resource/Bitmap/TextureNames.h"
+#include "UI/Buttons/ButtonState.h"
 #include "UI/Buttons/UIBasicButton.h"
 #include "UI/Buttons/UIBitmapButton.h"
 #include "UI/Buttons/UIBmpTextButton.h"
@@ -124,7 +125,9 @@ void UIHotkeyGuideWnd::OnCreate(int, int) {
   this->m_labels[66] = HotkeyGuideLabel("B", MakeKey(274, 210, 6, 36, 0, 36), HotkeyGuideKey());
   this->m_labels[67] = HotkeyGuideLabel("C", MakeKey(196, 210, 6, 36, 0, 36), HotkeyGuideKey());
   this->m_labels[68] = HotkeyGuideLabel("D", MakeKey(177, 171, 6, 36, 0, 36), HotkeyGuideKey());
-  this->m_labels[69] = HotkeyGuideLabel("E", HotkeyGuideKey(157, 132, 6, 36, 0, 36), HotkeyGuideKey());
+  std::string text69;
+  text69 = "E";
+  this->m_labels[69] = HotkeyGuideLabel(text69, HotkeyGuideKey(157, 132, 6, 36, 0, 36), HotkeyGuideKey());
   this->m_labels[70] = HotkeyGuideLabel("F", HotkeyGuideKey(216, 171, 6, 36, 0, 36), HotkeyGuideKey());
   this->m_labels[71] = HotkeyGuideLabel("G", HotkeyGuideKey(255, 171, 6, 36, 0, 36), HotkeyGuideKey());
   this->m_labels[72] = HotkeyGuideLabel("H", HotkeyGuideKey(294, 171, 6, 36, 0, 36), HotkeyGuideKey());
@@ -276,7 +279,7 @@ void UIHotkeyGuideWnd::Paint() {
 void UIHotkeyGuideWnd::OnProcess() {
   auto tab = this->m_tabs.begin();
   for (; tab != this->m_tabs.end(); ++tab) {
-    if ((*tab)->geometry.state == 2) {
+    if ((*tab)->geometry.state == BUTTON_STATE_PRESSED) {
       int id = (*tab)->geometry.id;
       if (id != this->m_current) {
         this->m_keys.clear();

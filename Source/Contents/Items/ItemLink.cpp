@@ -1,4 +1,4 @@
-#include "Contents/Items/ItemDescription.h"
+#include "Contents/Items/ItemDescriptionCopy.h"
 #include "Contents/Items/ItemInfo.h"
 #include "Contents/Items/ItemLink.h"
 #include "Network/TextEncoding.h"
@@ -45,10 +45,10 @@ int UIChatHisBox::Number(std::string text) {
 // FUNCTION: fn_11507
 int UIChatHisBox::DecodeCards(std::vector<std::int32_t>& fields, const char* text, int& position, const char& delimiter, const int& length, int field) {
   std::string value("");
-  std::vector<std::int32_t> cards;
   int count = 1;
+  std::vector<std::int32_t> cards;
 
-  while (++position < length + 1) {
+  for (++position; position < length + 1; ++position) {
     const char byte = text[position];
 
     if (byte >= '0') {
@@ -84,7 +84,7 @@ void UIChatHisBox::DecodeOptions(std::vector<std::int32_t>& options, const char*
 
     if (byte >= '0') {
       value += byte;
-    } else if (byte == separator || byte == recordSeparator) {
+    } else if (separator == byte || recordSeparator == byte) {
       options.push_back(this->Number(value));
       value.clear();
     } else {
@@ -210,7 +210,7 @@ bool UIChatHisBox::ItemFromLinkFields(const std::vector<std::int32_t>& fields, I
     return false;
   }
 
-  ITEM_DESC description = FindItemDescription(fields[2]);
+  ITEM_DESC description(ITEM_DESC::InlineCopy, FindItemDescription(fields[2]));
   item.SetName(description.identifiedName);
   std::string name = description.identifiedName;
   LowercaseText(name);

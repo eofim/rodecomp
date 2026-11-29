@@ -17,6 +17,10 @@ UITagTextViewer::UITagTextViewer()
       m_outlineColor(0xFFFFFF), m_horizontalAlign(TEXT_ALIGN_LEFT), m_verticalAlign(TEXT_ALIGN_TOP), m_cursorY(0), m_offsetY(m_topMargin) {
 }
 
+// OFFSET: 0x0083E4C0
+// FUNCTION: fn_47635
+TagTextViewer::UIScroll::~UIScroll() = default;
+
 // OFFSET: 0x0083E740
 // FUNCTION: fn_10520
 void TagTextViewer::UIScroll::StorePosition(UIWindow* child) {
@@ -204,8 +208,9 @@ int UITagTextViewer::SendMsg(
   case UM_SCROLLVERTPAGEDOWN: {
     if (this->parent && this->parent->geometry.id == WID_SAYDIALOGWND) {
       bool hasPageButton = false;
-      for (UIBitmapButton* button : static_cast<UISayDialogWnd*>(this->parent)->m_buttons) {
-        if (button->geometry.id == ID_NEXT || button->geometry.id == ID_CLOSE) {
+      UISayDialogWnd* sayDialog = static_cast<UISayDialogWnd*>(this->parent);
+      for (auto it = sayDialog->m_buttons.begin(); it != sayDialog->m_buttons.end(); ++it) {
+        if ((*it)->geometry.id == ID_NEXT || (*it)->geometry.id == ID_CLOSE) {
           hasPageButton = true;
           break;
         }
@@ -323,8 +328,9 @@ void UITagTextViewer::Layout() {
   );
   const std::vector<LineWindows> lines = info.m_lines;
 
-  int offset = std::max(this->m_topMargin, 0);
-  const unsigned int content = static_cast<unsigned int>(this->m_topMargin) + static_cast<unsigned int>(info.m_height);
+  int topMargin = this->m_topMargin;
+  int offset = std::max(topMargin, 0);
+  const unsigned int content = static_cast<unsigned int>(topMargin) + static_cast<unsigned int>(info.m_height);
   if (static_cast<unsigned int>(this->geometry.height) > content) {
     if (this->m_verticalAlign == 5) {
       offset = this->geometry.height - info.m_height - this->m_topMargin;

@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <cstring>
 
 // GLOBAL: gl_25029
 unsigned char g_cryptonPermutation0[16] = {0x0F, 0x09, 0x06, 0x08, 0x09, 0x09, 0x04, 0x0C, 0x06, 0x02, 0x06, 0x0A, 0x01, 0x03, 0x05, 0x0F};
@@ -188,29 +189,6 @@ static_assert(sizeof(SealContext) == 0x1C9C);
 
 // GLOBAL: gl_25067
 static int g_keyedBoxRound;
-
-// INLINED
-static unsigned int CryptonRotate(unsigned int value, unsigned int shift) {
-  return _rotl(value, shift);
-}
-
-// INLINED
-static __forceinline unsigned int CryptonKeyTransform(unsigned int value, unsigned int lane) {
-  switch (lane) {
-  case 0:
-    return (CryptonRotate(value, 24) & 0xFCCFFCCFu) ^ (CryptonRotate(value, 16) & 0xF33FF33Fu) ^
-           (CryptonRotate(value, 8) & 0xCFFCCFFCu) ^ (value & 0x3FF33FF3u);
-  case 1:
-    return (CryptonRotate(value, 24) & 0xF33FF33Fu) ^ (CryptonRotate(value, 16) & 0xCFFCCFFCu) ^
-           (CryptonRotate(value, 8) & 0x3FF33FF3u) ^ (value & 0xFCCFFCCFu);
-  case 2:
-    return (CryptonRotate(value, 24) & 0xCFFCCFFCu) ^ (CryptonRotate(value, 16) & 0x3FF33FF3u) ^
-           (CryptonRotate(value, 8) & 0xFCCFFCCFu) ^ (value & 0xF33FF33Fu);
-  default:
-    return (CryptonRotate(value, 24) & 0x3FF33FF3u) ^ (CryptonRotate(value, 16) & 0xFCCFFCCFu) ^
-           (CryptonRotate(value, 8) & 0xF33FF33Fu) ^ (value & 0xCFFCCFFCu);
-  }
-}
 
 // INLINED
 static __forceinline void CryptonRound(unsigned int* y, const unsigned int* x, const unsigned int* key, bool alternate) {
@@ -438,33 +416,98 @@ void CryptonEncryptBlock(const unsigned int* input, unsigned int* output) {
   }
 }
 
+#define CRYPTON_BYTE(x, n) (static_cast<unsigned char>((x) >> (8 * n)))
+
+#define CRYPTON_GAMMA_TAU(x, b, m, p, q) \
+  (x) = ((static_cast<unsigned int>(p[CRYPTON_BYTE(b[0], m)])) | \
+         (static_cast<unsigned int>(q[CRYPTON_BYTE(b[1], m)]) << 8) | \
+         (static_cast<unsigned int>(p[CRYPTON_BYTE(b[2], m)]) << 16) | \
+         (static_cast<unsigned int>(q[CRYPTON_BYTE(b[3], m)]) << 24))
+
+#define CRYPTON_MA_0 0x3fcff3fc
+#define CRYPTON_MA_1 0xfc3fcff3
+#define CRYPTON_MA_2 0xf3fc3fcf
+#define CRYPTON_MA_3 0xcff3fc3f
+
+#define CRYPTON_MB_0 0xcffccffc
+#define CRYPTON_MB_1 0xf33ff33f
+#define CRYPTON_MB_2 0xfccffccf
+#define CRYPTON_MB_3 0x3ff33ff3
+
+#define CRYPTON_PI(b, n0, n1, n2, n3) \
+  (((b)[0] & CRYPTON_MA_##n0) ^ \
+   ((b)[1] & CRYPTON_MA_##n1) ^ \
+   ((b)[2] & CRYPTON_MA_##n2) ^ \
+   ((b)[3] & CRYPTON_MA_##n3))
+
+#define CRYPTON_PHI_N(x, n0, n1, n2, n3) \
+  ((x) & CRYPTON_MB_##n0) ^ \
+  (_rotl((x), 8) & CRYPTON_MB_##n1) ^ \
+  (_rotl((x), 16) & CRYPTON_MB_##n2) ^ \
+  (_rotl((x), 24) & CRYPTON_MB_##n3)
+
+#define CRYPTON_PHI0(x, y) \
+  (y)[0] = CRYPTON_PHI_N((x)[0], 0, 1, 2, 3); \
+  (y)[1] = CRYPTON_PHI_N((x)[1], 3, 0, 1, 2); \
+  (y)[2] = CRYPTON_PHI_N((x)[2], 2, 3, 0, 1); \
+  (y)[3] = CRYPTON_PHI_N((x)[3], 1, 2, 3, 0)
+
+#define CRYPTON_PHI1(x, y) \
+  (y)[0] = CRYPTON_PHI_N((x)[0], 3, 0, 1, 2); \
+  (y)[1] = CRYPTON_PHI_N((x)[1], 2, 3, 0, 1); \
+  (y)[2] = CRYPTON_PHI_N((x)[2], 1, 2, 3, 0); \
+  (y)[3] = CRYPTON_PHI_N((x)[3], 0, 1, 2, 3)
+
+#define CRYPTON_H0_BLOCK(n, r0, r1) \
+  g_cryptonEncryptKey[4 * n + 8] = _rotl(g_cryptonEncryptKey[4 * n + 0], r0); \
+  g_cryptonEncryptKey[4 * n + 9] = rc ^ g_cryptonEncryptKey[4 * n + 1]; \
+  g_cryptonEncryptKey[4 * n + 10] = _rotl(g_cryptonEncryptKey[4 * n + 2], r1); \
+  g_cryptonEncryptKey[4 * n + 11] = rc ^ g_cryptonEncryptKey[4 * n + 3]
+
+#define CRYPTON_H1_BLOCK(n, r0, r1) \
+  g_cryptonEncryptKey[4 * n + 8] = rc ^ g_cryptonEncryptKey[4 * n + 0]; \
+  g_cryptonEncryptKey[4 * n + 9] = _rotl(g_cryptonEncryptKey[4 * n + 1], r0); \
+  g_cryptonEncryptKey[4 * n + 10] = rc ^ g_cryptonEncryptKey[4 * n + 2]; \
+  g_cryptonEncryptKey[4 * n + 11] = _rotl(g_cryptonEncryptKey[4 * n + 3], r1)
+
+// INLINED
+static void CryptonGenerateTables() {
+  unsigned int i, xl, xr, yl, yr;
+
+  for (i = 0; i < 256; ++i) {
+    xl = (i & 0xf0) >> 4;
+    xr = i & 15;
+
+    yr = xr ^ g_cryptonPermutation1[xl ^ g_cryptonPermutation0[xr]];
+    yl = xl ^ g_cryptonPermutation0[xr] ^ g_cryptonPermutation2[yr];
+
+    yr |= (yl << 4);
+    g_cryptonSbox[i] = static_cast<unsigned char>(yr);
+    g_cryptonInverseSbox[yr] = static_cast<unsigned char>(i);
+
+    xr = yr * 0x01010101;
+    xl = i * 0x01010101;
+
+    g_cryptonTable0[i] = xr & 0x3fcff3fc;
+    g_cryptonTable1[yr] = xl & 0xfc3fcff3;
+    g_cryptonTable2[i] = xr & 0xf3fc3fcf;
+    g_cryptonTable3[yr] = xl & 0xcff3fc3f;
+  }
+}
+
 // OFFSET: 0x00B103A0
 // FUNCTION: fn_18406
 unsigned int* CryptonSetKey(const unsigned int* input, unsigned int keyBits) {
+  unsigned int i, rc, t0, t1, tmp[4];
+
   if (!g_cryptonTablesReady) {
-    for (unsigned int i = 0; i < 256; ++i) {
-      const unsigned int high = (i & 0xF0) >> 4;
-      const unsigned int low = i & 15;
-      unsigned int value = low ^ g_cryptonPermutation1[high ^ g_cryptonPermutation0[low]];
-      const unsigned int left = high ^ g_cryptonPermutation0[low] ^ g_cryptonPermutation2[value];
-      value |= left << 4;
-      g_cryptonSbox[i] = static_cast<unsigned char>(value);
-      g_cryptonInverseSbox[value] = static_cast<unsigned char>(i);
-      const unsigned int spreadValue = value * 0x01010101u;
-      const unsigned int spreadIndex = i * 0x01010101u;
-      g_cryptonTable0[i] = spreadValue & 0x3FCFF3FCu;
-      g_cryptonTable1[value] = spreadIndex & 0xFC3FCFF3u;
-      g_cryptonTable2[i] = spreadValue & 0xF3FC3FCFu;
-      g_cryptonTable3[value] = spreadIndex & 0xCFF3FC3Fu;
-    }
+    CryptonGenerateTables();
     g_cryptonTablesReady = 1;
   }
 
-  g_cryptonEncryptKey[7] = 0;
-  g_cryptonEncryptKey[6] = 0;
-  g_cryptonEncryptKey[3] = 0;
-  g_cryptonEncryptKey[2] = 0;
-  switch ((keyBits + 63) >> 6) {
+  g_cryptonEncryptKey[2] = g_cryptonEncryptKey[3] = g_cryptonEncryptKey[6] = g_cryptonEncryptKey[7] = 0;
+
+  switch ((keyBits + 63) / 64) {
   case 4:
     g_cryptonEncryptKey[3] = input[6];
     g_cryptonEncryptKey[7] = input[7];
@@ -478,98 +521,53 @@ unsigned int* CryptonSetKey(const unsigned int* input, unsigned int keyBits) {
     g_cryptonEncryptKey[5] = input[3];
   }
 
-  unsigned int t[4];
-  t[0] = (g_cryptonEncryptKey[0] & 0x3FCFF3FCu) ^ (g_cryptonEncryptKey[1] & 0xFC3FCFF3u) ^ (g_cryptonEncryptKey[2] & 0xF3FC3FCFu) ^ (g_cryptonEncryptKey[3] & 0xCFF3FC3Fu) ^ g_cryptonKeyConstants[0];
-  t[1] = (g_cryptonEncryptKey[0] & 0xFC3FCFF3u) ^ (g_cryptonEncryptKey[1] & 0xF3FC3FCFu) ^ (g_cryptonEncryptKey[2] & 0xCFF3FC3Fu) ^ (g_cryptonEncryptKey[3] & 0x3FCFF3FCu) ^ g_cryptonKeyConstants[1];
-  t[2] = (g_cryptonEncryptKey[0] & 0xF3FC3FCFu) ^ (g_cryptonEncryptKey[1] & 0xCFF3FC3Fu) ^ (g_cryptonEncryptKey[2] & 0x3FCFF3FCu) ^ (g_cryptonEncryptKey[3] & 0xFC3FCFF3u) ^ g_cryptonKeyConstants[2];
-  t[3] = (g_cryptonEncryptKey[0] & 0xCFF3FC3Fu) ^ (g_cryptonEncryptKey[1] & 0x3FCFF3FCu) ^ (g_cryptonEncryptKey[2] & 0xFC3FCFF3u) ^ (g_cryptonEncryptKey[3] & 0xF3FC3FCFu) ^ g_cryptonKeyConstants[3];
-  for (unsigned int lane = 0; lane < 4; ++lane) {
-    g_cryptonEncryptKey[lane] = CryptonGammaTau(t[0], t[1], t[2], t[3], lane, false);
-  }
+  tmp[0] = CRYPTON_PI(g_cryptonEncryptKey, 0, 1, 2, 3) ^ g_cryptonKeyConstants[0];
+  tmp[1] = CRYPTON_PI(g_cryptonEncryptKey, 1, 2, 3, 0) ^ g_cryptonKeyConstants[1];
+  tmp[2] = CRYPTON_PI(g_cryptonEncryptKey, 2, 3, 0, 1) ^ g_cryptonKeyConstants[2];
+  tmp[3] = CRYPTON_PI(g_cryptonEncryptKey, 3, 0, 1, 2) ^ g_cryptonKeyConstants[3];
 
-  t[0] = (g_cryptonEncryptKey[4] & 0xFC3FCFF3u) ^ (g_cryptonEncryptKey[5] & 0xF3FC3FCFu) ^ (g_cryptonEncryptKey[6] & 0xCFF3FC3Fu) ^ (g_cryptonEncryptKey[7] & 0x3FCFF3FCu) ^ g_cryptonKeyConstants[4];
-  t[1] = (g_cryptonEncryptKey[4] & 0xF3FC3FCFu) ^ (g_cryptonEncryptKey[5] & 0xCFF3FC3Fu) ^ (g_cryptonEncryptKey[6] & 0x3FCFF3FCu) ^ (g_cryptonEncryptKey[7] & 0xFC3FCFF3u) ^ g_cryptonKeyConstants[5];
-  t[2] = (g_cryptonEncryptKey[4] & 0xCFF3FC3Fu) ^ (g_cryptonEncryptKey[5] & 0x3FCFF3FCu) ^ (g_cryptonEncryptKey[6] & 0xFC3FCFF3u) ^ (g_cryptonEncryptKey[7] & 0xF3FC3FCFu) ^ g_cryptonKeyConstants[6];
-  t[3] = (g_cryptonEncryptKey[4] & 0x3FCFF3FCu) ^ (g_cryptonEncryptKey[5] & 0xFC3FCFF3u) ^ (g_cryptonEncryptKey[6] & 0xF3FC3FCFu) ^ (g_cryptonEncryptKey[7] & 0xCFF3FC3Fu) ^ g_cryptonKeyConstants[7];
-  for (unsigned int lane = 0; lane < 4; ++lane) {
-    g_cryptonEncryptKey[lane + 4] = CryptonGammaTau(t[0], t[1], t[2], t[3], lane, true);
-  }
+  CRYPTON_GAMMA_TAU(g_cryptonEncryptKey[0], tmp, 0, g_cryptonSbox, g_cryptonInverseSbox);
+  CRYPTON_GAMMA_TAU(g_cryptonEncryptKey[1], tmp, 1, g_cryptonInverseSbox, g_cryptonSbox);
+  CRYPTON_GAMMA_TAU(g_cryptonEncryptKey[2], tmp, 2, g_cryptonSbox, g_cryptonInverseSbox);
+  CRYPTON_GAMMA_TAU(g_cryptonEncryptKey[3], tmp, 3, g_cryptonInverseSbox, g_cryptonSbox);
 
-  const unsigned int first = g_cryptonEncryptKey[0] ^ g_cryptonEncryptKey[1] ^ g_cryptonEncryptKey[2] ^ g_cryptonEncryptKey[3];
-  const unsigned int second = g_cryptonEncryptKey[4] ^ g_cryptonEncryptKey[5] ^ g_cryptonEncryptKey[6] ^ g_cryptonEncryptKey[7];
-  for (unsigned int i = 0; i < 4; ++i) {
-    g_cryptonEncryptKey[i] ^= second;
-  }
-  for (unsigned int i = 0; i < 4; ++i) {
-    g_cryptonEncryptKey[i + 4] ^= first;
-  }
+  tmp[0] = CRYPTON_PI(g_cryptonEncryptKey + 4, 1, 2, 3, 0) ^ g_cryptonKeyConstants[4];
+  tmp[1] = CRYPTON_PI(g_cryptonEncryptKey + 4, 2, 3, 0, 1) ^ g_cryptonKeyConstants[5];
+  tmp[2] = CRYPTON_PI(g_cryptonEncryptKey + 4, 3, 0, 1, 2) ^ g_cryptonKeyConstants[6];
+  tmp[3] = CRYPTON_PI(g_cryptonEncryptKey + 4, 0, 1, 2, 3) ^ g_cryptonKeyConstants[7];
 
-  g_cryptonEncryptKey[8] = CryptonRotate(g_cryptonEncryptKey[0], 8);
-  g_cryptonEncryptKey[9] = g_cryptonEncryptKey[1] ^ 0x01010101u;
-  g_cryptonEncryptKey[10] = CryptonRotate(g_cryptonEncryptKey[2], 16);
-  g_cryptonEncryptKey[11] = g_cryptonEncryptKey[3] ^ 0x01010101u;
-  g_cryptonEncryptKey[12] = g_cryptonEncryptKey[4] ^ 0x01010101u;
-  g_cryptonEncryptKey[13] = CryptonRotate(g_cryptonEncryptKey[5], 16);
-  g_cryptonEncryptKey[14] = g_cryptonEncryptKey[6] ^ 0x01010101u;
-  g_cryptonEncryptKey[15] = CryptonRotate(g_cryptonEncryptKey[7], 24);
-  g_cryptonEncryptKey[16] = g_cryptonEncryptKey[8] ^ 0x02020202u;
-  g_cryptonEncryptKey[17] = CryptonRotate(g_cryptonEncryptKey[9], 24);
-  g_cryptonEncryptKey[18] = g_cryptonEncryptKey[10] ^ 0x02020202u;
-  g_cryptonEncryptKey[19] = CryptonRotate(g_cryptonEncryptKey[11], 8);
-  g_cryptonEncryptKey[20] = CryptonRotate(g_cryptonEncryptKey[12], 8);
-  g_cryptonEncryptKey[21] = g_cryptonEncryptKey[13] ^ 0x02020202u;
-  g_cryptonEncryptKey[22] = CryptonRotate(g_cryptonEncryptKey[14], 16);
-  g_cryptonEncryptKey[23] = g_cryptonEncryptKey[15] ^ 0x02020202u;
-  g_cryptonEncryptKey[24] = CryptonRotate(g_cryptonEncryptKey[16], 16);
-  g_cryptonEncryptKey[25] = g_cryptonEncryptKey[17] ^ 0x04040404u;
-  g_cryptonEncryptKey[26] = CryptonRotate(g_cryptonEncryptKey[18], 24);
-  g_cryptonEncryptKey[27] = g_cryptonEncryptKey[19] ^ 0x04040404u;
-  g_cryptonEncryptKey[28] = g_cryptonEncryptKey[20] ^ 0x04040404u;
-  g_cryptonEncryptKey[29] = CryptonRotate(g_cryptonEncryptKey[21], 24);
-  g_cryptonEncryptKey[30] = g_cryptonEncryptKey[22] ^ 0x04040404u;
-  g_cryptonEncryptKey[31] = CryptonRotate(g_cryptonEncryptKey[23], 8);
-  g_cryptonEncryptKey[32] = g_cryptonEncryptKey[24] ^ 0x08080808u;
-  g_cryptonEncryptKey[33] = CryptonRotate(g_cryptonEncryptKey[25], 8);
-  g_cryptonEncryptKey[34] = g_cryptonEncryptKey[26] ^ 0x08080808u;
-  g_cryptonEncryptKey[35] = CryptonRotate(g_cryptonEncryptKey[27], 16);
-  g_cryptonEncryptKey[36] = CryptonRotate(g_cryptonEncryptKey[28], 16);
-  g_cryptonEncryptKey[37] = g_cryptonEncryptKey[29] ^ 0x08080808u;
-  g_cryptonEncryptKey[38] = CryptonRotate(g_cryptonEncryptKey[30], 24);
-  g_cryptonEncryptKey[39] = g_cryptonEncryptKey[31] ^ 0x08080808u;
-  g_cryptonEncryptKey[40] = CryptonRotate(g_cryptonEncryptKey[32], 24);
-  g_cryptonEncryptKey[41] = g_cryptonEncryptKey[33] ^ 0x10101010u;
-  g_cryptonEncryptKey[42] = CryptonRotate(g_cryptonEncryptKey[34], 8);
-  g_cryptonEncryptKey[43] = g_cryptonEncryptKey[35] ^ 0x10101010u;
-  g_cryptonEncryptKey[44] = g_cryptonEncryptKey[36] ^ 0x10101010u;
-  g_cryptonEncryptKey[45] = CryptonRotate(g_cryptonEncryptKey[37], 8);
-  g_cryptonEncryptKey[46] = g_cryptonEncryptKey[38] ^ 0x10101010u;
-  g_cryptonEncryptKey[47] = CryptonRotate(g_cryptonEncryptKey[39], 16);
-  g_cryptonEncryptKey[48] = g_cryptonEncryptKey[40] ^ 0x20202020u;
-  g_cryptonEncryptKey[49] = CryptonRotate(g_cryptonEncryptKey[41], 16);
-  g_cryptonEncryptKey[50] = g_cryptonEncryptKey[42] ^ 0x20202020u;
-  g_cryptonEncryptKey[51] = CryptonRotate(g_cryptonEncryptKey[43], 24);
+  CRYPTON_GAMMA_TAU(g_cryptonEncryptKey[4], tmp, 0, g_cryptonInverseSbox, g_cryptonSbox);
+  CRYPTON_GAMMA_TAU(g_cryptonEncryptKey[5], tmp, 1, g_cryptonSbox, g_cryptonInverseSbox);
+  CRYPTON_GAMMA_TAU(g_cryptonEncryptKey[6], tmp, 2, g_cryptonInverseSbox, g_cryptonSbox);
+  CRYPTON_GAMMA_TAU(g_cryptonEncryptKey[7], tmp, 3, g_cryptonSbox, g_cryptonInverseSbox);
 
-  for (unsigned int group = 0; group < 13; ++group) {
-    if (group & 1) {
-      g_cryptonDecryptKey[(12 - group) * 4 + 0] = CryptonKeyTransform(g_cryptonEncryptKey[group * 4 + 0], 3);
-      g_cryptonDecryptKey[(12 - group) * 4 + 1] = CryptonKeyTransform(g_cryptonEncryptKey[group * 4 + 1], 0);
-      g_cryptonDecryptKey[(12 - group) * 4 + 2] = CryptonKeyTransform(g_cryptonEncryptKey[group * 4 + 2], 1);
-      g_cryptonDecryptKey[(12 - group) * 4 + 3] = CryptonKeyTransform(g_cryptonEncryptKey[group * 4 + 3], 2);
+  t0 = g_cryptonEncryptKey[0] ^ g_cryptonEncryptKey[1] ^ g_cryptonEncryptKey[2] ^ g_cryptonEncryptKey[3];
+  t1 = g_cryptonEncryptKey[4] ^ g_cryptonEncryptKey[5] ^ g_cryptonEncryptKey[6] ^ g_cryptonEncryptKey[7];
+
+  g_cryptonEncryptKey[0] ^= t1; g_cryptonEncryptKey[1] ^= t1;
+  g_cryptonEncryptKey[2] ^= t1; g_cryptonEncryptKey[3] ^= t1;
+  g_cryptonEncryptKey[4] ^= t0; g_cryptonEncryptKey[5] ^= t0;
+  g_cryptonEncryptKey[6] ^= t0; g_cryptonEncryptKey[7] ^= t0;
+
+  rc = 0x01010101;
+  CRYPTON_H0_BLOCK(0, 8, 16); CRYPTON_H1_BLOCK(1, 16, 24); rc <<= 1;
+  CRYPTON_H1_BLOCK(2, 24, 8); CRYPTON_H0_BLOCK(3, 8, 16); rc <<= 1;
+  CRYPTON_H0_BLOCK(4, 16, 24); CRYPTON_H1_BLOCK(5, 24, 8); rc <<= 1;
+  CRYPTON_H1_BLOCK(6, 8, 16); CRYPTON_H0_BLOCK(7, 16, 24); rc <<= 1;
+  CRYPTON_H0_BLOCK(8, 24, 8); CRYPTON_H1_BLOCK(9, 8, 16); rc <<= 1;
+  CRYPTON_H1_BLOCK(10, 16, 24);
+
+  for (i = 0; i < 13; ++i) {
+    if (i & 1) {
+      CRYPTON_PHI0(g_cryptonEncryptKey + 4 * i, g_cryptonDecryptKey + 48 - 4 * i);
     } else {
-      g_cryptonDecryptKey[(12 - group) * 4 + 0] = CryptonKeyTransform(g_cryptonEncryptKey[group * 4 + 0], 0);
-      g_cryptonDecryptKey[(12 - group) * 4 + 1] = CryptonKeyTransform(g_cryptonEncryptKey[group * 4 + 1], 1);
-      g_cryptonDecryptKey[(12 - group) * 4 + 2] = CryptonKeyTransform(g_cryptonEncryptKey[group * 4 + 2], 2);
-      g_cryptonDecryptKey[(12 - group) * 4 + 3] = CryptonKeyTransform(g_cryptonEncryptKey[group * 4 + 3], 3);
+      CRYPTON_PHI1(g_cryptonEncryptKey + 4 * i, g_cryptonDecryptKey + 48 - 4 * i);
     }
   }
-  g_cryptonDecryptKey[48] = CryptonKeyTransform(g_cryptonDecryptKey[48], 0);
-  g_cryptonDecryptKey[49] = CryptonKeyTransform(g_cryptonDecryptKey[49], 1);
-  g_cryptonDecryptKey[50] = CryptonKeyTransform(g_cryptonDecryptKey[50], 2);
-  g_cryptonDecryptKey[51] = CryptonKeyTransform(g_cryptonDecryptKey[51], 3);
-  g_cryptonEncryptKey[48] = CryptonKeyTransform(g_cryptonEncryptKey[48], 0);
-  g_cryptonEncryptKey[49] = CryptonKeyTransform(g_cryptonEncryptKey[49], 1);
-  g_cryptonEncryptKey[50] = CryptonKeyTransform(g_cryptonEncryptKey[50], 2);
-  g_cryptonEncryptKey[51] = CryptonKeyTransform(g_cryptonEncryptKey[51], 3);
+
+  CRYPTON_PHI1(g_cryptonDecryptKey + 48, g_cryptonDecryptKey + 48);
+  CRYPTON_PHI1(g_cryptonEncryptKey + 48, g_cryptonEncryptKey + 48);
+
   return g_cryptonDecryptKeys;
 }
 
@@ -702,9 +700,7 @@ int ShaTransform(const unsigned char* state, unsigned int word, unsigned int* di
   int i;
 
   w[0] = word;
-  for (i = 1; i < 16; ++i) {
-    w[i] = 0;
-  }
+  std::memset(w + 1, 0, 15 * sizeof(unsigned int));
   for (i = 16; i < 80; ++i) {
     w[i] = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
   }
@@ -759,23 +755,26 @@ int ShaTransform(const unsigned char* state, unsigned int word, unsigned int* di
 // OFFSET: 0x00B11B80
 // FUNCTION: fn_18411
 void BuildKeyedBoxes(unsigned char* boxes, const unsigned char* key, int keyLength, int count) {
-  if (count <= 0) {
-    return;
-  }
+  int box;
+  int pass;
+  int i;
+  int j;
+  int keyIndex;
+  unsigned char swap;
 
-  for (int box = 0; box < count; ++box) {
-    for (int i = 0; i < 256; ++i) {
+  for (box = 0; box < count; ++box) {
+    for (i = 0; i < 256; ++i) {
       boxes[box * 256 + i] = static_cast<unsigned char>(i);
     }
   }
 
-  int j = keyLength;
-  int keyIndex = 0;
-  for (int box = 0; box < count; ++box) {
-    for (int pass = 0; pass < 8; ++pass) {
-      for (int i = 0; i < 256; ++i) {
+  j = keyLength;
+  keyIndex = 0;
+  for (box = 0; box < count; ++box) {
+    for (pass = 0; pass < 8; ++pass) {
+      for (i = 0; i < 256; ++i) {
         j = (boxes[box * 256 + (pass * box + i) % 256] + j + key[keyIndex]) % 256;
-        unsigned char swap = boxes[box * 256 + i];
+        swap = boxes[box * 256 + i];
         boxes[box * 256 + i] = boxes[box * 256 + j];
         boxes[box * 256 + j] = swap;
         keyIndex = (keyIndex + 1) % keyLength;
@@ -893,18 +892,30 @@ int KeyedBoxFeistel(const unsigned char* input, unsigned char* output, int lengt
 // OFFSET: 0x00B134A0
 // FUNCTION: fn_18415
 int SealGenerate(const SealContext* key, unsigned int in, unsigned int* out) {
-  unsigned int a = in ^ key->r[12];
-  unsigned int b = SEAL_ROT8(in) ^ key->r[13];
-  unsigned int c = SEAL_ROT16(in) ^ key->r[14];
-  unsigned int d = SEAL_ROT24(in) ^ key->r[15];
+  int i;
+  int j;
+  int l;
+  unsigned int a;
+  unsigned int b;
+  unsigned int c;
+  unsigned int d;
   unsigned int n1;
   unsigned int n2;
   unsigned int n3;
   unsigned int n4;
+  unsigned int* wp;
   unsigned short p;
   unsigned short q;
 
-  for (int j = 0; j < 2; ++j) {
+  wp = out;
+  for (l = 0; l < 4; l++) {
+    a = in ^ key->r[4 * l];
+    b = SEAL_ROT8(in) ^ key->r[4 * l + 1];
+    c = SEAL_ROT16(in) ^ key->r[4 * l + 2];
+    d = SEAL_ROT24(in) ^ key->r[4 * l + 3];
+  }
+
+  for (j = 0; j < 2; j++) {
     p = a & 0x7FC;
     b += key->t[p / 4];
     a = SEAL_ROT9(a);
@@ -936,7 +947,7 @@ int SealGenerate(const SealContext* key, unsigned int in, unsigned int* out) {
     a += key->t[p / 4];
     d = SEAL_ROT9(d);
 
-    for (int i = 0; i < 64; ++i) {
+    for (i = 0; i < 64; i++) {
       p = a & 0x7FC;
       b += key->t[p / 4];
       a = SEAL_ROT9(a);
@@ -966,10 +977,10 @@ int SealGenerate(const SealContext* key, unsigned int in, unsigned int* out) {
       a += key->t[q / 4];
       d = SEAL_ROT9(d);
 
-      *out++ = b + key->s[4 * i];
-      *out++ = c ^ key->s[4 * i + 1];
-      *out++ = d + key->s[4 * i + 2];
-      *out++ = a ^ key->s[4 * i + 3];
+      *wp++ = b + key->s[4 * i];
+      *wp++ = c ^ key->s[4 * i + 1];
+      *wp++ = d + key->s[4 * i + 2];
+      *wp++ = a ^ key->s[4 * i + 3];
 
       if (i & 1) {
         a += n3;

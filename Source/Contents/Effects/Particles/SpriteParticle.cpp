@@ -90,7 +90,7 @@ void CSpriteParticle::Reset() {
   this->velocity.z = 0;
   this->animation = 0;
   this->frame = 0;
-  this->loopMode = 0;
+  this->loopMode = MT_LOOP;
   this->applyActorExtent = 0;
   this->applyActorLift = 0;
   this->screenOffsetX = 0;
@@ -101,7 +101,7 @@ void CSpriteParticle::Reset() {
 // OFFSET: 0x00B40E30
 // FUNCTION: fn_18864
 void CSpriteParticle::UpdateFrame() {
-  if (!this->action || this->loopMode == 3) {
+  if (!this->action || this->loopMode == MT_MANUAL_FRAME) {
     return;
   }
 
@@ -262,11 +262,9 @@ void CSpriteParticle::Draw(char mode) {
     for (int v = 0; v < 4; ++v) {
       vector3d& worldVertex = worldVertices[v];
       const vector3d& point = cellVertices[v];
-      worldVertex = vector3d{
-          point.y * finalTransform.values[3] + point.x * finalTransform.values[0] + point.z * finalTransform.values[6] + finalTransform.values[9],
-          point.y * finalTransform.values[4] + point.x * finalTransform.values[1] + point.z * finalTransform.values[7] + finalTransform.values[10],
-          point.y * finalTransform.values[5] + point.x * finalTransform.values[2] + point.z * finalTransform.values[8] + finalTransform.values[11]
-      };
+      worldVertex.x = point.y * finalTransform.values[3] + point.x * finalTransform.values[0] + point.z * finalTransform.values[6] + finalTransform.values[9];
+      worldVertex.y = point.y * finalTransform.values[4] + point.x * finalTransform.values[1] + point.z * finalTransform.values[7] + finalTransform.values[10];
+      worldVertex.z = point.y * finalTransform.values[5] + point.x * finalTransform.values[2] + point.z * finalTransform.values[8] + finalTransform.values[11];
       g_renderer->Project(&worldVertex.x, view, primitive->vertices[v]);
     }
 
@@ -307,7 +305,9 @@ void CSpriteParticle::Draw(char mode) {
       destinationBlend = 6;
     }
     primitive->destinationBlend = destinationBlend;
-    g_renderer->Submit(primitive, this->flags);
+    using SubmitWithInt = void (CRenderer::*)(RenderCommand*, int);
+    auto submitWithInt = reinterpret_cast<SubmitWithInt>(&CRenderer::Submit);
+    (g_renderer->*submitWithInt)(primitive, this->flags);
   }
 }
 

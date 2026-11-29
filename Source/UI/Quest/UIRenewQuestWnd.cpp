@@ -3,6 +3,7 @@
 #include "Client/Mode/CMode.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Render/DeviceContext/DCSurface.h"
+#include "UI/Quest/UIRenewQuestUI.h"
 #include "UI/Quest/UIRenewQuestWnd.h"
 
 #include "Client/Application/ApplicationWindow.h"
@@ -42,6 +43,14 @@
 #include "UI/Quest/UIQuestDisplay.h"
 #include <cstddef>
 #include <cstring>
+
+namespace {
+enum RenewQuestRefreshType : int {
+  RENEW_QUEST_REFRESH_ALL = 0,
+  RENEW_QUEST_REFRESH_ONGOING = 1,
+  RENEW_QUEST_REFRESH_RECOMMENDED = 2,
+};
+}
 
 #pragma pack(push, 1)
 struct PACKET_CZ_ACTIVE_QUEST {
@@ -143,7 +152,7 @@ void UINpcSprWnd::OnLBtnUp(int, int) {
 // OFFSET: 0x007F97F0
 // FUNCTION: fn_09936
 void UINpcSprWnd::ResetCursor(int, int) {
-  g_modeMgr.currentMode->SetCursorAction(2);
+  g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_BUTTON);
 }
 
 // OFFSET: 0x007F9800
@@ -778,7 +787,7 @@ void UIRenewQuestWnd::OnCreate(int, int) {
     this->AddChild(this->m_rows.icons[index]);
   }
 
-  this->SendMsg(this, UM_REFRESHITEM, 0, 0, 0, 0);
+  this->SendMsg(this, UM_REFRESHITEM, RENEW_QUEST_REFRESH_ALL, 0, 0, 0);
 }
 
 // OFFSET: 0x007FC870
@@ -986,13 +995,13 @@ void UIRenewQuestWnd::UpdateScroll() {
 // OFFSET: 0x007FD500
 // FUNCTION: fn_09980
 void UIRenewQuestWnd::RefreshQuestLists(int type, unsigned int questId) {
-  if (type == 0 || type == 1) {
+  if (type == RENEW_QUEST_REFRESH_ALL || type == RENEW_QUEST_REFRESH_ONGOING) {
     this->m_questIds[0].clear();
     this->m_questIds[2].clear();
     this->m_questIds[3].clear();
     CRenewQuestMgr* mgr = g_renewQuestMgr;
     for (auto it = mgr->m_ongoingQuests.begin(); mgr->m_ongoingQuests.end() != it; ++it) {
-      if (it->second.questType == 1) {
+      if (it->second.questType == ONGOING_QUEST_COOLDOWN) {
         this->m_questIds[3].push_back(it->first);
       } else if (it->second.m_state == 1) {
         this->m_questIds[0].push_back(it->first);
@@ -1002,7 +1011,7 @@ void UIRenewQuestWnd::RefreshQuestLists(int type, unsigned int questId) {
     }
   }
 
-  if (type == 0 || type == 2) {
+  if (type == RENEW_QUEST_REFRESH_ALL || type == RENEW_QUEST_REFRESH_RECOMMENDED) {
     this->m_questIds[1].clear();
     CRenewQuestMgr* mgr = g_renewQuestMgr;
     for (auto it = mgr->m_recommendedQuests.begin(); mgr->m_recommendedQuests.end() != it; ++it) {
@@ -1096,7 +1105,7 @@ int UIRenewQuestWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         if (this->m_tab == 1) {
           if (checkMessage == 1) {
             g_renewQuestMgr->SetRecommendedQuestActive(questId, argument2 != 0);
-            this->SendMsg(this, UM_REFRESHITEM, 2, 0, 0, 0);
+            this->SendMsg(this, UM_REFRESHITEM, RENEW_QUEST_REFRESH_RECOMMENDED, 0, 0, 0);
             g_renewQuestMgr->SaveRecommendedActiveList();
             return 0;
           }

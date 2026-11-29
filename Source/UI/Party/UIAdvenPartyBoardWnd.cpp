@@ -19,6 +19,7 @@
 #include "UI/Window/InputFocus.h"
 #include "UI/Party/UIAdvenPartyBoardWnd.h"
 #include "UI/Party/UIApplyForPartyWnd.h"
+#include "UI/Buttons/ButtonState.h"
 #include "UI/Buttons/UIBasicButton.h"
 #include "UI/Buttons/UIBmpTextButton.h"
 #include "UI/Buttons/UIBitmapButton.h"
@@ -786,7 +787,7 @@ void UIAdvenPartyBoardWnd::LoadPage(int pageValue) {
 // FUNCTION: fn_09318
 void UIJobSlotButton::SetSelected(bool value) {
   this->selected = value;
-  this->SetState(0);
+  this->SetState(BUTTON_STATE_NORMAL);
 
   if (value == 1) {
     this->SetBitmap(this->selectedImage.c_str(), 0, 0);
@@ -858,6 +859,55 @@ __forceinline void UIPartyInfoWnd::Reset() {
 }
 
 // INLINED
+__forceinline void UIAdvenPartyBoardWnd::Search(int trigger) {
+  this->searching = 1;
+
+  if (!Digits(TextValue(this->minimum))) {
+    char number[10] = {};
+    StringFormat(number, sizeof(number), _TRUNCATE, "%d", std::max(1, (g_session.m_level - 5)));
+    this->minimum->SetText(number);
+  }
+
+  if (!Digits(TextValue(this->maximum))) {
+    char number[10] = {};
+    StringFormat(number, sizeof(number), _TRUNCATE, "%d", (g_session.m_level + 5));
+    this->maximum->SetText(number);
+  }
+
+  CAdvenPartyInfo filter;
+  filter.tanker = this->jobs[0]->selected;
+  filter.healer = this->jobs[1]->selected;
+  filter.dealer = this->jobs[2]->selected;
+  filter.assist = this->jobs[3]->selected;
+
+  if (this->minimum->Length() > 0) {
+    filter.minimumLevel = std::atoi(this->minimum->Text());
+  }
+
+  if (this->minimum->Length() > 0) {
+    filter.maximumLevel = std::atoi(this->maximum->Text());
+  }
+
+  if (this->selectedType != 0) {
+    filter.type = this->selectedType;
+  }
+
+  filter.memo = this->memo->Text();
+  filter.characterName = g_session.DecodePlayerName();
+
+  this->SetPageButtonEnabled(PageButton::Previous, 0);
+  this->SetPageButtonEnabled(PageButton::Next, 0);
+  DisableButton(this->refresh, 1);
+  this->refresh->Invalidate();
+
+  if (trigger != 246 && trigger != 218) {
+    this->page = 1;
+  }
+
+  g_adventurerAgencyMgr->RequestSearch(filter, this->page);
+}
+
+// INLINED
 __forceinline void UIAdvenPartyBoardWnd::RefreshRows() {
   for (int index = 0; index < 10; ++index) {
     this->rows[index]->Reset();
@@ -908,7 +958,7 @@ void UIAdvenPartyBoardWnd::UpdatePagination() {
   this->Invalidate();
 
   if (g_session.partyLeader == 0) {
-    this->ownParty->SetState(3);
+    this->ownParty->SetState(BUTTON_STATE_DISABLED);
   }
 
   DisableButton(this->refresh, 0);
@@ -927,62 +977,13 @@ void UIAdvenPartyBoardWnd::ResetSearch() {
   this->types->Select(0);
 
   for (int index = 0; index < 4; ++index) {
-    this->jobs[index]->SetState(0);
+    this->jobs[index]->SetState(BUTTON_STATE_NORMAL);
     this->jobs[index]->SetSelected(0);
   }
 
   this->searching = 0;
   this->memo->SetText("");
   this->InvalidateChildren();
-}
-
-// INLINED
-__forceinline void UIAdvenPartyBoardWnd::Search(int trigger) {
-  this->searching = 1;
-
-  if (!Digits(TextValue(this->minimum))) {
-    char number[10] = {};
-    StringFormat(number, sizeof(number), _TRUNCATE, "%d", std::max(1, (g_session.m_level - 5)));
-    this->minimum->SetText(number);
-  }
-
-  if (!Digits(TextValue(this->maximum))) {
-    char number[10] = {};
-    StringFormat(number, sizeof(number), _TRUNCATE, "%d", (g_session.m_level + 5));
-    this->maximum->SetText(number);
-  }
-
-  CAdvenPartyInfo filter;
-  filter.tanker = this->jobs[0]->selected;
-  filter.healer = this->jobs[1]->selected;
-  filter.dealer = this->jobs[2]->selected;
-  filter.assist = this->jobs[3]->selected;
-
-  if (this->minimum->Length() > 0) {
-    filter.minimumLevel = std::atoi(this->minimum->Text());
-  }
-
-  if (this->minimum->Length() > 0) {
-    filter.maximumLevel = std::atoi(this->maximum->Text());
-  }
-
-  if (this->selectedType != 0) {
-    filter.type = this->selectedType;
-  }
-
-  filter.memo = this->memo->Text();
-  filter.characterName = g_session.DecodePlayerName();
-
-  this->SetPageButtonEnabled(PageButton::Previous, 0);
-  this->SetPageButtonEnabled(PageButton::Next, 0);
-  DisableButton(this->refresh, 1);
-  this->refresh->Invalidate();
-
-  if (trigger != 246 && trigger != 218) {
-    this->page = 1;
-  }
-
-  g_adventurerAgencyMgr->RequestSearch(filter, this->page);
 }
 
 // OFFSET: 0x007C0420
@@ -1033,16 +1034,13 @@ int UIAdvenPartyBoardWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a
       }
 
       break;
-    case ID_FIND:
-      this->Search(static_cast<int>(c));
-      break;
     case ID_CLOSE:
       g_windowMgr.CloseWindow(WID_ADVENPARTYBOARDWND);
       break;
     case ID_SELECT_PARTY_LISTING: {
       const auto& info = this->rows[static_cast<int>(b)]->info;
 
-      if (info.accountId == g_session.m_aid) {
+      if (g_session.m_aid == info.accountId) {
         g_windowMgr.CloseWindow(WID_APPLYFORPARTYWND);
         auto* window = static_cast<UIRegisterPartyWnd*>(g_windowMgr.EnsureWindow(WID_REGISTERPARTYWND));
 
@@ -1090,6 +1088,9 @@ int UIAdvenPartyBoardWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a
       this->page = 1;
       this->searching = 0;
       this->LoadPage(1);
+      break;
+    case ID_FIND:
+      this->Search(static_cast<int>(c));
       break;
     default:
       break;

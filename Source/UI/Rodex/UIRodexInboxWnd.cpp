@@ -30,6 +30,9 @@
 #include <cstring>
 #include <list>
 
+// STRING: st_00939
+static const char g_messageTitle[] = "Message";
+
 namespace {
 #pragma pack(push, 1)
 struct PACKET_CZ_OPEN_RODEXBOX {
@@ -230,7 +233,7 @@ void UIRodexInboxWnd::OnCreate(int width, int height) {
     this->checks[row]->SetSize(14, 14);
     this->checks[row]->SetBitmaps("유저인터페이스\\basic_interface\\rodexsystem\\renewal\\checkbox_on.bmp", "유저인터페이스\\basic_interface\\rodexsystem\\renewal\\checkbox_off.bmp");
     this->checks[row]->Move(0x11, row * 0x2C + 0x6C);
-    this->checks[row]->SetChecked(0);
+    this->checks[row]->SetChecked(CHECKBOX_UNCHECKED);
     this->checks[row]->m_message = 0;
     this->checks[row]->Show(WINDOW_HIDDEN);
     this->AddChild(this->checks[row]);
@@ -401,7 +404,7 @@ void UIRodexInboxWnd::Paint() {
         }
       } else {
         this->checks[row]->Show(WINDOW_HIDDEN);
-        this->checks[row]->SetChecked(0);
+        this->checks[row]->SetChecked(CHECKBOX_UNCHECKED);
         this->checks[row]->m_message = 0;
         this->senderButtons[row]->Enable(0);
         this->subjectButtons[row]->Enable(0);
@@ -600,7 +603,7 @@ void UIRodexInboxWnd::DrawExpireTime(int row, __time32_t sendTime, __time32_t ex
 void UIRodexInboxWnd::ClearChecks() {
   ++this->page;
   for (int i = 0; i < 6; ++i) {
-    this->checks[i]->SetChecked(0);
+    this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
     this->checks[i]->m_message = 0;
   }
   this->Invalidate();
@@ -743,7 +746,7 @@ void UIRodexInboxWnd::RequestMailAttachments(int type, std::int64_t mailId) {
 void UIRodexInboxWnd::InitializeMailActions() {
   this->page = 0;
   for (int i = 0; i < 6; ++i) {
-    this->checks[i]->SetChecked(0);
+    this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
     this->checks[i]->m_message = 0;
   }
 
@@ -887,7 +890,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         this->searchTab->SendMsg(this, UM_SETSTATE, 0, 0, 0, 0);
         sender->SendMsg(this, UM_SETSTATE, 1, 0, 0, 0);
         for (int i = 0; i < 6; ++i) {
-          this->checks[i]->SetChecked(0);
+          this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
           this->checks[i]->m_message = 0;
         }
         this->page = 0;
@@ -909,7 +912,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         this->page = 0;
       } else {
         for (int i = 0; i < 6; ++i) {
-          this->checks[i]->SetChecked(0);
+          this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
           this->checks[i]->m_message = 0;
         }
       }
@@ -930,7 +933,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
     case ID_REFRESH: {
       g_rodexMailStore->PurgeFlagged();
       for (int i = 0; i < 6; ++i) {
-        this->checks[i]->SetChecked(0);
+        this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
         this->checks[i]->m_message = 0;
       }
 
@@ -969,7 +972,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         const int firstRow = this->page * 6;
         for (int i = 0; i < 6; ++i) {
           UICheckBox* check = this->checks[i];
-          if (check->geometry.visible == 1 && check->geometry.state != 0 && check->m_message != -1) {
+          if (check->geometry.visible == 1 && check->geometry.state != CHECKBOX_UNCHECKED && check->m_message != -1) {
             selected.push_back(RodexMailEntry(this->searchResults[firstRow + i]));
           }
         }
@@ -977,11 +980,11 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         if (selected.size() == 0) {
           break;
         }
-        if (g_windowMgr.Confirm(LookupMessage(MSI_RODEX_DELETE_SELECT_MAIL), 2, false, false, 0, "메시지", 280, 120, 0) != ID_YES) {
+        if (g_windowMgr.Confirm(LookupMessage(MSI_RODEX_DELETE_SELECT_MAIL), 2, false, false, 0, g_messageTitle, 280, 120, 0) != ID_YES) {
           break;
         }
         for (int i = 0; i < 6; ++i) {
-          this->checks[i]->SetChecked(0);
+          this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
           this->checks[i]->m_message = 0;
         }
 
@@ -996,7 +999,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         std::list<int> selected;
         for (int i = 0; i < 6; ++i) {
           UICheckBox* check = this->checks[i];
-          if (check->geometry.visible == 1 && check->geometry.state != 0) {
+          if (check->geometry.visible == 1 && check->geometry.state != CHECKBOX_UNCHECKED) {
             const int id = check->m_message;
             if (id != -1) {
               selected.push_back(id);
@@ -1007,11 +1010,11 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         if (selected.size() == 0) {
           break;
         }
-        if (g_windowMgr.Confirm(LookupMessage(MSI_RODEX_DELETE_SELECT_MAIL), 2, false, false, 0, "메시지", 280, 120, 0) != ID_YES) {
+        if (g_windowMgr.Confirm(LookupMessage(MSI_RODEX_DELETE_SELECT_MAIL), 2, false, false, 0, g_messageTitle, 280, 120, 0) != ID_YES) {
           break;
         }
         for (int i = 0; i < 6; ++i) {
-          this->checks[i]->SetChecked(0);
+          this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
           this->checks[i]->m_message = 0;
         }
 
@@ -1038,7 +1041,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
     case ID_CHECK: {
       int checked = 0;
       for (int i = 0; i < 6; ++i) {
-        if (static_cast<int>(this->checks[i]->geometry.state) > 0) {
+        if (static_cast<int>(this->checks[i]->geometry.state) > static_cast<int>(CHECKBOX_UNCHECKED)) {
           ++checked;
         }
       }
@@ -1086,7 +1089,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         }
       }
 
-      if (g_windowMgr.Confirm(FormatOwnedString(LookupMessage(MSI_RODEX_MESSAGE_DELETE_ALL), type.c_str()).c_str(), 2, false, false, 0, "메시지", 280, 120, 0) == ID_YES) {
+      if (g_windowMgr.Confirm(FormatOwnedString(LookupMessage(MSI_RODEX_MESSAGE_DELETE_ALL), type.c_str()).c_str(), 2, false, false, 0, g_messageTitle, 280, 120, 0) == ID_YES) {
         this->RequestAllMailActions();
       }
       break;
@@ -1098,18 +1101,18 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         const int firstRow = this->page * 6;
         for (int i = 0; i < 6; ++i) {
           UICheckBox* check = this->checks[i];
-          if (check->geometry.visible == 1 && check->geometry.state != 0 && check->m_message != -1) {
+          if (check->geometry.visible == 1 && check->geometry.state != CHECKBOX_UNCHECKED && check->m_message != -1) {
             selected.push_back(RodexMailEntry(this->searchResults[firstRow + i]));
           }
         }
 
         if (selected.size() != 0 &&
-            g_windowMgr.Confirm(LookupMessage(MSI_RODEX_MESSAGE_RECEIVE_SELECTED), 2, false, false, 0, "메시지", 280, 120, 0) == ID_YES) {
+            g_windowMgr.Confirm(LookupMessage(MSI_RODEX_MESSAGE_RECEIVE_SELECTED), 2, false, false, 0, g_messageTitle, 280, 120, 0) == ID_YES) {
           for (std::vector<RodexMailEntry>::iterator entry = selected.begin(); entry != selected.end(); ++entry) {
             this->RequestMailAttachments(entry->first, entry->second);
           }
           for (int i = 0; i < 6; ++i) {
-            this->checks[i]->SetChecked(0);
+            this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
             this->checks[i]->m_message = 0;
           }
         }
@@ -1117,7 +1120,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         std::vector<int> selected;
         for (int i = 0; i < 6; ++i) {
           UICheckBox* check = this->checks[i];
-          if (check->geometry.visible == 1 && check->geometry.state != 0) {
+          if (check->geometry.visible == 1 && check->geometry.state != CHECKBOX_UNCHECKED) {
             const int id = check->m_message;
             if (id != -1) {
               selected.push_back(id);
@@ -1126,12 +1129,12 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         }
 
         if (selected.size() != 0 &&
-            g_windowMgr.Confirm(LookupMessage(MSI_RODEX_MESSAGE_RECEIVE_SELECTED), 2, false, false, 0, "메시지", 280, 120, 0) == ID_YES) {
+            g_windowMgr.Confirm(LookupMessage(MSI_RODEX_MESSAGE_RECEIVE_SELECTED), 2, false, false, 0, g_messageTitle, 280, 120, 0) == ID_YES) {
           for (std::vector<int>::iterator id = selected.begin(); id != selected.end(); ++id) {
             this->RequestMailAttachments(g_rodexMailStore->inboxType, *id);
           }
           for (int i = 0; i < 6; ++i) {
-            this->checks[i]->SetChecked(0);
+            this->checks[i]->SetChecked(CHECKBOX_UNCHECKED);
             this->checks[i]->m_message = 0;
           }
         }
@@ -1157,16 +1160,17 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
         }
       }
 
-      if (g_windowMgr.Confirm(FormatOwnedString(LookupMessage(MSI_RODEX_MESSAGE_RECEIVE_ALL), type.c_str()).c_str(), 2, false, false, 0, "메시지", 280, 120, 0) == ID_YES) {
+      if (g_windowMgr.Confirm(FormatOwnedString(LookupMessage(MSI_RODEX_MESSAGE_RECEIVE_ALL), type.c_str()).c_str(), 2, false, false, 0, g_messageTitle, 280, 120, 0) == ID_YES) {
         if (this->searchActive == 1) {
           for (std::vector<RodexMailEntry>::iterator entry = this->searchResults.begin(); entry != this->searchResults.end(); ++entry) {
             if (entry->first == 0) {
               RodexMailMap::iterator mail = g_rodexMailStore->m_mails0.find(entry->second);
-              if (mail != g_rodexMailStore->m_mails0.end() && mail->second.isKnownSender <= 0) {
-                continue;
+              if (mail == g_rodexMailStore->m_mails0.end() || mail->second.isKnownSender > 0) {
+                this->RequestMailAttachments(entry->first, entry->second);
               }
+            } else {
+              this->RequestMailAttachments(entry->first, entry->second);
             }
-            this->RequestMailAttachments(entry->first, entry->second);
           }
         } else {
           const int mailType = g_rodexMailStore->inboxType;
@@ -1205,7 +1209,7 @@ int UIRodexInboxWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argume
       RodexMailMap::iterator mail = g_rodexMailStore->m_mails0.find(argument2);
       if (mail != g_rodexMailStore->m_mails0.end() && mail->second.isKnownSender == 0) {
         g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(LookupMessage(MSI_RODEX_SPAMOPTION_WARNING)), 0xFF, 0, 0, 0);
-        if (g_windowMgr.Confirm(LookupMessage(MSI_RODEX_SPAMOPTION_WARNING), 2, false, false, 0, "메시지", 280, 120, 0) == ID_NO) {
+        if (g_windowMgr.Confirm(LookupMessage(MSI_RODEX_SPAMOPTION_WARNING), 2, false, false, 0, g_messageTitle, 280, 120, 0) == ID_NO) {
           break;
         }
       }

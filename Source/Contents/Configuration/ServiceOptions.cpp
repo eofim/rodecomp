@@ -400,6 +400,8 @@ __declspec(noinline) CGameSettingsMgr::CGameSettingsMgr() {
 void Noop() {
 }
 
+// OFFSET: 0x006C0950
+// FUNCTION: fn_47488
 // OFFSET: 0x006C0B80
 // FUNCTION: fn_06311
 CGameSettingsMgr::~CGameSettingsMgr() {
@@ -665,14 +667,14 @@ void GameSettings::ToggleOption(int id) {
 // FUNCTION: fn_06324
 __declspec(noinline) int SetOption(const char* name, bool value) {
   if (IsNullOrEmpty(name)) {
-    return 3;
+    return TT_UNKNOWN;
   }
 
-  int optionId = 3;
+  int optionId = TT_UNKNOWN;
   std::string strings[3];
   g_session.GetTalkType(name, &optionId, strings);
-  if (optionId == 3) {
-    return 3;
+  if (optionId == TT_UNKNOWN) {
+    return TT_UNKNOWN;
   }
 
   g_serviceOptions.values[optionId] = value;
@@ -1021,7 +1023,7 @@ void ApplyServiceOptionAskOnDisable(int id, bool value, bool notify, int enabled
   if (!value &&
       g_windowMgr.Confirm(LookupMessage(MSI_PETINFO_ALERT), 2, true, false, 0, "메시지", 0x118, 0x78, 0) == ID_NO) {
     g_serviceOptions.Set(TT_PETINFO_ALERT_ONOFF, 1);
-    g_windowMgr.RefreshGameSettingOption(0x128);
+    g_windowMgr.RefreshGameSettingOption(TT_PETINFO_ALERT_ONOFF);
     return;
   }
 
@@ -1127,7 +1129,8 @@ void ApplyServiceOptionHideWindow(int id, bool value, bool notify, int enabledMe
   }
 
   CGameMode* mode = g_modeMgr.GetGameMode();
-  if (mode && mode->statusIconTooltip && !g_serviceOptions.Get(id)) {
+
+  if (mode && !g_serviceOptions.Get(id) && mode->statusIconTooltip) {
     mode->statusIconTooltip->Show(WINDOW_HIDDEN);
   }
 }
@@ -1405,7 +1408,7 @@ void CSession::LoadOptionInfo() {
   this->m_showSkillDescription = this->GetOptionInteger("Show_SkillDescript", 0);
   g_windowMgr.chatModeChanged = this->GetOptionInteger("ChangeChatMode", 1) != 0;
   this->m_lockMouse = this->GetOptionInteger("LockMouse", 0) != 0;
-  this->m_channelCopId = this->GetOptionInteger("ChannelCopID", 0);
+  this->m_channelCopId = this->GetOptionInteger("ChannelCopID", CHANNEL_COP_GRAVITY);
 
   g_outdoorCameraPitch = this->GetOptionFloat("Outdoor_ViewLatitude", -45.0f);
   g_outdoorCameraDistance = this->GetOptionFloat("Outdoor_ViewDistance", 300.0f);
@@ -1455,13 +1458,14 @@ void CSession::LoadOptionInfo() {
   g_renderSystemReset = this->GetOptionInteger("RenderSystemReset", 1);
 
   if (resetPolicy != g_renderSystemReset) {
-    g_configuredRenderBackend = defaultBackend;
     g_renderSystemReset = resetPolicy;
+    g_configuredRenderBackend = defaultBackend;
   } else {
     g_configuredRenderBackend = this->GetOptionInteger("RENDERSYSTEM", defaultBackend);
   }
 
-  g_configuredDeviceGuid = this->GetOptionGuid("DX9DEVICEID", g_defaultDrawGuidDX7);
+  const GUID deviceGuid = this->GetOptionGuid("DX9DEVICEID", g_defaultDrawGuidDX7);
+  g_configuredDeviceGuid = deviceGuid;
   strncpy_s(g_configuredDeviceName, sizeof(g_configuredDeviceName), this->GetOptionString("DX9DEVICENAME", "").c_str(), _TRUNCATE);
 
   g_configuredFullscreen = this->GetOptionInteger("ISFULLSCREENMODE", 0);
@@ -1490,13 +1494,13 @@ void CSession::LoadOptionInfo() {
   g_configuredDeviceCount = this->GetOptionInteger("DEVICECNT", 0);
   g_configuredModeCount = this->GetOptionInteger("MODECNT", 0);
 
-  g_effectDetailLevel = this->GetOptionInteger("SPRITEMODE", 2);
+  g_effectDetailLevel = this->GetOptionInteger("SPRITEMODE", SPRITE_QUALITY_HIGH);
   switch (g_effectDetailLevel) {
-  case 0:
+  case SPRITE_QUALITY_LOW:
     g_spriteHalfWidth = 1;
     g_spriteHalfHeight = 1;
     break;
-  case 1:
+  case SPRITE_QUALITY_MEDIUM:
     g_spriteHalfHeight = 1;
     break;
   default:
@@ -1505,12 +1509,12 @@ void CSession::LoadOptionInfo() {
     break;
   }
 
-  g_textureDetailLevel = this->GetOptionInteger("TEXTUREMODE", 2);
+  g_textureDetailLevel = this->GetOptionInteger("TEXTUREMODE", TEXTURE_QUALITY_HIGH);
   switch (g_textureDetailLevel) {
-  case 0:
+  case TEXTURE_QUALITY_LOW:
     g_textureReduction = 4;
     break;
-  case 1:
+  case TEXTURE_QUALITY_MEDIUM:
     g_textureReduction = 2;
     break;
   default:

@@ -18,7 +18,7 @@
 // OFFSET: 0x00B7CB10
 // FUNCTION: fn_19227
 CThrowItemEffect::CThrowItemEffect()
-    : CEffect(-1), travelFrames(0), launchDelay(0), projectileCount(1), trailCount(4), heightDelta(0), arcHeight(0),
+    : CEffect(EF_NONE), travelFrames(0), launchDelay(0), projectileCount(1), trailCount(4), heightDelta(0), arcHeight(0),
       trail{0.0f, 0.0f, 0.0f} {
 }
 
@@ -87,7 +87,7 @@ void CThrowItemEffect::InitStoneParticle(CParticle* particle) {
 short CThrowItemEffect::CalculateTrajectoryOffset(CParticle* particle) {
   short offset = 0;
 
-  if (this->id == 981) {
+  if (this->id == EF_THROW_HAPPOKUNAI) {
     offset = static_cast<short>(static_cast<short>(360 / this->projectileCount) * particle->rowIndex);
   }
 
@@ -276,6 +276,7 @@ void CThrowItemEffect::InitializeParticle(CParticle* particle) {
   switch (this->id) {
   case EF_THROWITEM:
     this->InitEmptyBottleParticle(particle);
+    particle->angle = 0.0f;
     break;
   case EF_THROWITEM2:
     particle->SetTexture("유저인터페이스\\item\\빈포션병.bmp");
@@ -283,6 +284,7 @@ void CThrowItemEffect::InitializeParticle(CParticle* particle) {
     break;
   case EF_THROWITEM3:
     this->InitStoneParticle(particle);
+    particle->angle = 0.0f;
     break;
   case EF_THROWITEM4:
     this->launchDelay = 5;
@@ -546,7 +548,7 @@ void CThrowItemEffect::OnProcess() {
         transform.Compose(rotationMatrix, translate);
         target->transform = transform;
 
-        if (this->id == 0x3D5 && target->rowIndex == 0 && target->columnIndex == 0) {
+        if (this->id == EF_THROW_HAPPOKUNAI && target->rowIndex == 0 && target->columnIndex == 0) {
           CRenderObject* object = FindRenderObject(this->actor);
 
           if (object != nullptr) {
@@ -580,7 +582,7 @@ void CThrowItemEffect::InitTrajectory(CParticle* particle) {
 
   const unsigned short heading = static_cast<unsigned short>(static_cast<int>(DirectionAngle(deltaX, deltaZ)));
   int offset = 0;
-  if (this->id == 981) {
+  if (this->id == EF_THROW_HAPPOKUNAI) {
     offset = static_cast<unsigned short>(static_cast<short>(360 / this->projectileCount) * static_cast<short>(particle->rowIndex));
   }
 
@@ -817,16 +819,16 @@ void CVolcanoEffect::OnProcess() {
       const float sine = g_sinTable[angle];
       const float spread = radius * g_cosTable[tilt];
       const float height = radius * g_sinTable[tilt];
-      const float spreadX = spread * cosine;
       const float spreadZ = spread * sine;
+      const float spreadX = spread * cosine;
 
       EffectPoint corners[2];
       corners[0].x = scale * cosine;
       corners[0].y = 0.0f;
       corners[0].z = scale * sine;
       corners[1].x = corners[0].x + spreadX;
-      corners[1].y = 0.0f - height;
       corners[1].z = corners[0].z + spreadZ;
+      corners[1].y = 0.0f - height;
 
       particle->vertices[3].x = corners[0].x;
       particle->vertices[3].y = corners[0].y;

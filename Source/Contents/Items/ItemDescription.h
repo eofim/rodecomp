@@ -14,6 +14,9 @@ public:
   virtual ~ITEM_DESC();
   ITEM_DESC& operator=(const ITEM_DESC& other);
 
+  enum InlineCopyTag { InlineCopy };
+  ITEM_DESC(InlineCopyTag, const ITEM_DESC& other);
+
   /* 0004 */ const char* identifiedName;
   /* 0008 */ const char* identifiedResource;
   /* 000C */ std::vector<const char*> identifiedDescription;

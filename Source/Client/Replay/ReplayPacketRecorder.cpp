@@ -28,7 +28,7 @@ static_assert(sizeof(ReplayCipherWord) == 4);
 
 // OFFSET: 0x00B86880
 // FUNCTION: fn_19332
-bool Replay::Record(std::uint16_t bytes, const void* packet, int event, std::uint32_t delay) {
+__forceinline bool Replay::Record(std::uint16_t bytes, const void* packet, int event, std::uint32_t delay) {
   if (0 == bytes || !packet) {
     return false;
   }
@@ -126,84 +126,20 @@ bool Replay::WriteFinalSection() {
 
 // OFFSET: 0x00B86660
 // FUNCTION: fn_19331
-bool Replay::RecordPacket(const std::vector<unsigned char>& packet, int event, std::uint32_t delay) {
-  const std::uint16_t bytes = static_cast<std::uint16_t>(packet.size());
-  const unsigned char* data = packet.empty() ? nullptr : &packet[0];
-  if (0 == bytes || !data) {
+__declspec(noinline) bool Replay::RecordPacket(const std::vector<unsigned char>& packet, int event, std::uint32_t delay) {
+  if (packet.end() == packet.begin()) {
     return false;
   }
-
-  std::uint16_t id;
-  std::memcpy(&id, data, sizeof(id));
-
-  if (ID_CC_REPLAYPACKET != id) {
-    if (g_packetLengths.IsRecorded(id) == 0) {
-      return false;
-    }
-
-    switch (id) {
-    case ID_ZC_NOTIFY_CHAT:
-    case ID_ZC_NOTIFY_PLAYERCHAT:
-    case ID_ZC_WHISPER:
-    case ID_ZC_NOTIFY_CHAT_PARTY:
-    case ID_ZC_GUILD_CHAT:
-    case ID_ZC_BATTLEFIELD_CHAT:
-    case ID_ZC_ALLY_CHAT:
-      if (this->header.options.Get(ReplayRecordOption::Chatting) == 0) {
-        return false;
-      }
-
-      break;
-    default:
-      break;
-    }
-  }
-
-  std::vector<unsigned char> record(static_cast<std::size_t>(bytes) + 10, 0);
-  RecordHeader* recordHeader = reinterpret_cast<RecordHeader*>(record.data());
-  recordHeader->bytes = bytes;
-  recordHeader->frame = 0;
-  recordHeader->tick = 0;
-
-  if (event == 43) {
-    recordHeader->frame = this->frame - this->baseFrame;
-    recordHeader->tick = timeGetTime() + (delay - this->started);
-  } else if (event == 42) {
-    recordHeader->frame = this->frame - this->baseFrame;
-    recordHeader->tick = timeGetTime() - this->started;
-  }
-
-  std::memcpy(record.data() + 10, data, bytes);
-
-  auto* words = reinterpret_cast<ReplayCipherWord*>(record.data() + 10);
-  if (words) {
-    const std::uint32_t key = this->header.key1 >> 3;
-    const int count = bytes / 4;
-    const std::uint32_t base = this->header.key0 >> 5;
-    this->cipherKey = key;
-    this->cipherIndex = 0;
-    this->cipherBase = base;
-    for (int index = 0; index < count; ++index) {
-      words[index].value ^= this->cipherKey * (++this->cipherIndex + this->cipherBase);
-    }
-  }
-
-  std::fseek(this->file, static_cast<long>(this->fileOffset), SEEK_SET);
-  std::fwrite(record.data(), record.size(), 1, this->file);
-  this->fileOffset += static_cast<std::uint32_t>(record.size());
-  ++this->records;
-
-  return true;
+  return this->Record(static_cast<std::uint16_t>(packet.size()), &packet[0], event, delay);
 }
-
 // OFFSET: 0x00B86500
 // FUNCTION: fn_19330
 void Replay::RecordCachedPackets() {
   Replay::Instance().RecordPacket(this->cachedPackets[2459].bytes, 41, 0);
   Replay::Instance().RecordPacket(this->cachedPackets[470].bytes, 41, 0);
-  Replay::Instance().RecordPacket(g_session.BuildSkillListReplayPacket(0x10F), 41, 0);
-  Replay::Instance().RecordPacket(g_session.BuildSkillListReplayPacket(0x235), 41, 0);
-  Replay::Instance().RecordPacket(g_session.BuildSkillListReplayPacket(0x29D), 41, 0);
+  Replay::Instance().RecordPacket(g_session.BuildSkillListReplayPacket(ID_ZC_SKILLINFO_LIST), 41, 0);
+  Replay::Instance().RecordPacket(g_session.BuildSkillListReplayPacket(ID_ZC_HOSKILLINFO_LIST), 41, 0);
+  Replay::Instance().RecordPacket(g_session.BuildSkillListReplayPacket(ID_ZC_MER_SKILLINFO_LIST), 41, 0);
   if (g_session.replayPacketMode != 0) {
     Replay::Instance().RecordPacket(g_session.BuildStatusReplayPacket(), 41, 0);
   }
@@ -212,7 +148,7 @@ void Replay::RecordCachedPackets() {
 // OFFSET: 0x00A83180
 // FUNCTION: fn_17001
 int UIWindow::RecordData(std::uint16_t type, std::vector<unsigned char> data) {
-  if (Replay::Instance().state != 2 || data.empty()) {
+  if (Replay::Instance().state != REPLAY_STATE_RECORDING || data.empty()) {
     return 0;
   }
 

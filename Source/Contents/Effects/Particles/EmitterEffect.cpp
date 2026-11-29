@@ -5,6 +5,7 @@
 #include "Contents/Effects/Core/EffectMemoryMgr.h"
 #include "Contents/Effects/Particles/Particle.h"
 #include "Utility/Math/AffineMatrix.h"
+#include "Contents/Effects/Core/EffectTypes.h"
 
 #include <cstring>
 
@@ -21,7 +22,7 @@ __forceinline bool IsParticleAlive(const CParticle* particle) {
 // OFFSET: 0x00B4FAF0
 // FUNCTION: fn_19008
 CEmitterEffect::CEmitterEffect()
-    : CEffect(974), velocityMin{-2.0f, 2.0f, -2.0f}, velocityMax{2.0f, -1.0f, 2.0f}, acceleration{0.7f, -2.0f, 1.0f}, spread{-1.0f, 2.0f, -1.0f},
+    : CEffect(EF_EMITTER), velocityMin{-2.0f, 2.0f, -2.0f}, velocityMax{2.0f, -1.0f, 2.0f}, acceleration{0.7f, -2.0f, 1.0f}, spread{-1.0f, 2.0f, -1.0f},
       emitCarry(0.0f), timeScale(1.0f / 60.0f), scaleMin(3.0f), scaleMax(8.0f), lifeMin(5.0f), lifeMax(10.0f), rateMin(20.0f), rateMax(100.0f),
       width(1.0f), height(1.0f), red(255), green(255), blue(255), alpha(255), texture("smoke2.bmp"), sourceBlend(5), destinationBlend(2), count(40),
       particleSpeed(1.0f), depth(1), billboard(0), rotation{0.0f, 0.0f, 0.0f}, fixedAlpha(0), particles(), pool(), duration(-1) {
@@ -177,8 +178,8 @@ void CEmitterEffect::UpdateParticle(CParticle* particle) {
       particle->SetColor(static_cast<short>(this->red), static_cast<short>(this->green), static_cast<short>(this->blue));
 
       if (!this->fixedAlpha) {
-        const float fade = this->timeScale * 255.0f;
         const float value = static_cast<float>(particle->alpha);
+        const float fade = this->timeScale * 255.0f;
 
         if (60.0f > particle->life * 60.0f - static_cast<float>(age)) {
           const int faded = static_cast<int>(value - fade);

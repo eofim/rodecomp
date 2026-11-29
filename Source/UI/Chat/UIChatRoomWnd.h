@@ -18,6 +18,12 @@ class UIMemberListBox;
 class UIResizer;
 class UIStaticText;
 
+enum ChatRoomRole : int {
+  CHAT_ROOM_ROLE_UNKNOWN_MINUS_1 = -1,
+  CHAT_ROOM_ROLE_OWNER = 0,
+  CHAT_ROOM_ROLE_MEMBER = 1,
+};
+
 class UIChatRoomWnd : public UIFrameWnd {
 public:
   UIChatRoomWnd();
@@ -27,7 +33,7 @@ public:
   void OnCreate(int width, int height) override;
   void Paint() override;
   int SendMsg(UIWindow* sender, int message, std::intptr_t a, std::intptr_t b, std::intptr_t c, std::intptr_t d) override;
-  void SaveChatLog();
+  void WriteChatToFile();
   std::vector<unsigned char> SerializeReplayData();
 
   /* 00B4 */ ChatRoomTitleInfo info;

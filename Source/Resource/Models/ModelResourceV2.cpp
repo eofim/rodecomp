@@ -228,6 +228,7 @@ void C3dModelResV2::ReadVersion1(CFile& input) {
 // OFFSET: 0x0075AB20
 // FUNCTION: fn_08021
 void C3dModelResV2::ReadVersion2(CFile& input) {
+  unsigned bytes;
   input.Read(&this->animationLength, 4);
   input.Read(&this->shade, 4);
   input.Read(&this->alpha, 1);
@@ -237,7 +238,7 @@ void C3dModelResV2::ReadVersion2(CFile& input) {
   std::vector<std::string> textureNames;
 
   for (int index = 0; index < textureCount; ++index) {
-    unsigned bytes = 0;
+    bytes = 0;
     input.Read(&bytes, 4);
     char name[40]{};
     input.Read(name, bytes);
@@ -248,7 +249,7 @@ void C3dModelResV2::ReadVersion2(CFile& input) {
   input.Read(&rootCount, 4);
 
   for (int index = 0; index < rootCount; ++index) {
-    unsigned bytes = 0;
+    bytes = 0;
     input.Read(&bytes, 4);
     char name[40]{};
     input.Read(name, bytes);
@@ -262,7 +263,7 @@ void C3dModelResV2::ReadVersion2(CFile& input) {
     auto* node = new ModelNodeV2;
     node->model = this;
     node->mesh = new ModelMesh;
-    unsigned bytes = 0;
+    bytes = 0;
     input.Read(&bytes, 4);
     char name[40]{};
     input.Read(name, bytes);
@@ -310,13 +311,13 @@ void C3dModelResV2::ReadVersion2(CFile& input) {
 
     for (int face = 0; face < faceCount; ++face) {
       ModelFace& target = faces[face];
-      unsigned size = 0;
-      input.Read(&size, 4);
+      bytes = 0;
+      input.Read(&bytes, 4);
       std::vector<unsigned char> buffer;
-      buffer.resize(size);
-      input.Read(buffer.data(), size);
-      ModelFaceRecord record;
-      std::memcpy(&record, buffer.data(), 20);
+      buffer.resize(bytes);
+      input.Read(buffer.data(), bytes);
+      ModelFaceHeader record;
+      std::memcpy(&record, buffer.data(), sizeof(record));
       for (int corner = 0; corner < 3; ++corner) {
         target.vertices[corner] = record.vertices[corner];
       }
@@ -324,11 +325,10 @@ void C3dModelResV2::ReadVersion2(CFile& input) {
         target.textureVertices[corner] = record.textureVertices[corner];
       }
       target.texture = record.texture;
-      target.padding_000E = record.padding_000E;
       target.twoSided = record.twoSided;
-      const unsigned groups = (buffer.size() - 20u) / 4u;
+      const unsigned groups = (buffer.size() - sizeof(record)) / sizeof(std::uint32_t);
       target.smoothing.resize(groups);
-      std::memcpy(target.smoothing.data(), buffer.data() + 20, groups * 4u);
+      std::memcpy(target.smoothing.data(), buffer.data() + sizeof(record), groups * sizeof(std::uint32_t));
     }
 
     node->mesh->faces = faces;
@@ -442,8 +442,8 @@ void C3dModelResV2::ReadVersion3(CFile& input) {
     for (int face = 0; face < faceCount; ++face) {
       ModelFace& target = faces[face];
       unsigned size = 0;
-      input.Read(&size, 4);
       std::vector<unsigned char> buffer;
+      input.Read(&size, 4);
       buffer.resize(size);
       input.Read(buffer.data(), size);
       ModelFaceHeader record;

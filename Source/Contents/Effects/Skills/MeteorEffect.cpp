@@ -1,6 +1,8 @@
 #include "Contents/Effects/Skills/SkillEffects.h"
 #include "Contents/Effects/Core/EffectTypes.h"
 #include "Client/Mode/ModeMessage.h"
+#include "Contents/Actors/ActorEnums.h"
+#include "Contents/Camera/Camera.h"
 
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
@@ -59,8 +61,8 @@ __forceinline void CMeteorEffect::CreateMeteor() {
   sprite->renderOptions |= 0x200;
   sprite->frameDelay = 4.0f;
   sprite->depthOffset = 0.00015f;
-  sprite->loopMode = 1;
-  if (this->id == EF_UNK_1106) {
+  sprite->loopMode = MT_ONETIME;
+  if (this->id == EF_SU_CN_METEOR_FALL) {
     sprite->alpha = 100;
   }
 
@@ -97,8 +99,8 @@ __forceinline void CMeteorEffect::CreateMeteorShower() {
     sprite->renderOptions |= 0x200;
     sprite->frameDelay = 4.0f;
     sprite->depthOffset = 0.00015f;
-    sprite->loopMode = 1;
-    if (this->id == EF_UNK_1099) {
+    sprite->loopMode = MT_ONETIME;
+    if (this->id == EF_SU_LUNATIC_CARROT_BEAT_METEOR_SHOWER) {
       sprite->alpha = 100;
     }
 
@@ -110,12 +112,12 @@ __forceinline void CMeteorEffect::CreateMeteorShower() {
 // FUNCTION: fn_07056
 void CMeteorEffect::Open() {
   switch (this->id) {
-    case EF_UNK_1099:
-    case EF_UNK_1111:
+    case EF_SU_LUNATIC_CARROT_BEAT_METEOR_SHOWER:
+    case EF_SU_LUNATIC_CARROT_BEAT_METEOR_SHOWER2:
       this->CreateMeteorShower();
       break;
-    case EF_UNK_1106:
-    case EF_UNK_1112:
+    case EF_SU_CN_METEOR_FALL:
+    case EF_SU_CN_METEOR_FALL2:
       this->CreateMeteor();
       break;
   }
@@ -133,7 +135,7 @@ __forceinline void CMeteorEffect::UpdateParticle(CSpriteParticle* particle) {
   if (particle) {
     particle->UpdateFrame();
     if (this->quakeFrame == static_cast<long long>(particle->frame)) {
-      g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+      g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     }
     ++particle->elapsedFrames;
   }

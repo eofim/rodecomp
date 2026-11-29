@@ -88,6 +88,23 @@ struct ReplaySection {
 };
 #pragma pack(pop)
 
+enum ReplayState : int {
+  REPLAY_STATE_IDLE = 1,
+  REPLAY_STATE_RECORDING = 2,
+  REPLAY_STATE_RECORDING_MAP_CHANGE = 3,
+  REPLAY_STATE_UNKNOWN_4 = 4,
+  REPLAY_STATE_UNKNOWN_5 = 5,
+  REPLAY_STATE_PLAYBACK_PAUSED = 6,
+  REPLAY_STATE_PLAYING = 7,
+  REPLAY_STATE_PLAYING_MAP_CHANGE = 8
+};
+
+enum ReplayFileMode : int {
+  REPLAY_FILE_NONE = -1,
+  REPLAY_FILE_WRITE = 31,
+  REPLAY_FILE_READ = 32,
+};
+
 class Replay {
 public:
   static Replay& Instance();
@@ -118,7 +135,7 @@ public:
   // FUNCTION: fn_46522
   ~Replay() {
     if (this->file) {
-      if (this->fileMode == 31) {
+      if (this->fileMode == REPLAY_FILE_WRITE) {
         this->WriteHeader(13);
       }
       std::fclose(this->file);

@@ -13,6 +13,7 @@
 #include "Contents/Effects/Core/EffectActor.h"
 #include "Contents/Effects/Core/EffectLists.h"
 #include "Contents/Effects/Core/RagEffect.h"
+#include "Contents/Effects/Primitives/EffectPrimitiveState.h"
 #include "Contents/Skills/SkillId.h"
 #include "Contents/Tables/MessageTable.h"
 #include "Contents/Skills/SkillInfo.h"
@@ -565,7 +566,7 @@ void CEfstAction_BasicAction::OnEfstBegin(int efstId, int value, int argument3, 
   if (actor) {
     const int id = this->GetEffectId(efstId, argument4);
     if (id >= 0) {
-      g_effectMgr->Spawn(actor->render.accountId, id, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
+      g_effectMgr->Spawn(actor->render.accountId, id, ZeroVector3d(), 0, -1, 0, 0);
     }
   }
 }
@@ -1152,7 +1153,7 @@ void CSkillAction_AT_FURIOS_STORM::OnSkillEffect(int level, CGameActor* source, 
   }
 
   EffectLists* effects = g_effectMgr;
-  if (CEffect* effect = effects->Spawn(source->render.accountId, CEZ2STREffectMgr::GetInstance()->EffectId(OBFUSCATE_TEXT("thundering_cast_mute", 0x5B8F49AF09390D1BULL)), vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0)) {
+  if (CEffect* effect = effects->Spawn(source->render.accountId, CEZ2STREffectMgr::GetInstance()->EffectId(OBFUSCATE_TEXT("thundering_cast_mute", 0x5B8F49AF09390D1BULL)), ZeroVector3d(), 0, -1, 0, 0)) {
     effect->SetLifeTime(1000);
   }
 
@@ -1789,8 +1790,8 @@ void CSkillAction_DamageWereRaptorForm::SpawnAttack02Effect(CGameActor* source, 
   for (int alpha = 150; alpha < 525; alpha += 125) {
     const float advance = static_cast<float>(row + 1) / 3.0f;
     const float shift = static_cast<float>(row);
-    const float baseX = (forwardX * advance + source->render.position.x) - rightX * shift;
     const float baseZ = (forwardZ * advance + source->render.position.z) - rightZ * shift;
+    const float baseX = (forwardX * advance + source->render.position.x) - rightX * shift;
     const float baseY = (forwardY * advance + source->render.position.y) - rightY * shift;
 
     for (int column = 0; column < count; ++column) {

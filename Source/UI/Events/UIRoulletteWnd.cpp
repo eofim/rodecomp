@@ -6,6 +6,7 @@
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Session/Session.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
+#include "Contents/Configuration/ServiceOptions.h"
 #include "Contents/Items/ItemDescription.h"
 #include "Contents/Items/ItemNaming.h"
 #include "Contents/Tables/MessageTable.h"
@@ -17,6 +18,7 @@
 #include "Resource/Bitmap/BitmapResource.h"
 #include "Resource/ResourceMgr.h"
 #include "Resource/Bitmap/TextureNames.h"
+#include "UI/Buttons/ButtonState.h"
 #include "UI/Buttons/UIBitmapButton.h"
 #include "UI/Buttons/UIButton.h"
 #include "UI/Buttons/UISpriteButton.h"
@@ -112,15 +114,15 @@ void UIRoulletteWnd::OnCreate(int, int) {
   this->AddCloseButton("", 0);
 
   this->m_startButton = new UIBitmapButton();
-  this->m_startButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\StartRoullette_a.bmp", 0, 0);
-  this->m_startButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\StartRoullette_a.bmp", 1, 0);
-  this->m_startButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\StartRoullette_b.bmp", 2, 0);
+  this->m_startButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\StartRoullette_a.bmp", BUTTON_STATE_NORMAL, 0);
+  this->m_startButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\StartRoullette_a.bmp", BUTTON_STATE_HOVER, 0);
+  this->m_startButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\StartRoullette_b.bmp", BUTTON_STATE_PRESSED, 0);
   this->m_startButton->SetSize(this->m_startButton->BitmapWidth(), this->m_startButton->BitmapHeight());
   this->m_startButton->Move(-100, -100);
   this->m_startButton->SetId(ID_ROULETTE_GENERATE);
   this->AddChild(this->m_startButton);
 
-  if (g_effectDetailLevel == 2) {
+  if (g_effectDetailLevel == SPRITE_QUALITY_HIGH) {
     this->m_startSprite = new UISpriteButton();
     this->m_startSprite->SetSprite("roullette\\Start.spr");
     this->m_startSprite->SetActName("roullette\\Start.act");
@@ -153,9 +155,9 @@ void UIRoulletteWnd::OnCreate(int, int) {
   }
 
   this->m_prizeButton = new UIBitmapButton();
-  this->m_prizeButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\GetWinPrize_a.bmp", 0, 0);
-  this->m_prizeButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\GetWinPrize_a.bmp", 1, 0);
-  this->m_prizeButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\GetWinPrize_b.bmp", 2, 0);
+  this->m_prizeButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\GetWinPrize_a.bmp", BUTTON_STATE_NORMAL, 0);
+  this->m_prizeButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\GetWinPrize_a.bmp", BUTTON_STATE_HOVER, 0);
+  this->m_prizeButton->SetBitmap("유저인터페이스\\basic_interface\\roullette\\GetWinPrize_b.bmp", BUTTON_STATE_PRESSED, 0);
   this->m_prizeButton->SetSize(this->m_prizeButton->BitmapWidth(), this->m_prizeButton->BitmapHeight());
   this->m_prizeButton->Move(-100, -100);
   this->m_prizeButton->SetId(ID_ROULETTE_RECEIVE_ITEM);
@@ -263,8 +265,8 @@ void UIRoulletteWnd::OnMouseHover(int x, int y) {
 // OFFSET: 0x0080C730
 // FUNCTION: fn_10090
 void UIRoulletteWnd::OnProcess() {
-  if (g_effectDetailLevel != 2) {
-    if (this->m_startButton->geometry.state == 1 && this->m_enabled == 1) {
+  if (g_effectDetailLevel != SPRITE_QUALITY_HIGH) {
+    if (this->m_startButton->geometry.state == BUTTON_STATE_HOVER && this->m_enabled == 1) {
       if (g_rouletteMgr->m_spinning == 0) {
         this->DrawBitmap(480, 337 - (this->CoinType() + g_rouletteMgr->m_stage) * 40,
                          static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\basic_interface\\roullette\\stageArrow.bmp"))), true);
@@ -274,12 +276,12 @@ void UIRoulletteWnd::OnProcess() {
           static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\basic_interface\\roullette\\stageArrow.bmp")));
         this->DrawBitmap(480, 297 - g_rouletteMgr->m_stage * 40, arrow, true);
       }
-      this->m_startButton->SetState(0);
+      this->m_startButton->SetState(BUTTON_STATE_NORMAL);
     }
     return;
   }
 
-  if (this->m_startButton->geometry.state == 1 && this->m_enabled == 1) {
+  if (this->m_startButton->geometry.state == BUTTON_STATE_HOVER && this->m_enabled == 1) {
     if (g_rouletteMgr->m_spinning == 0) {
       this->m_startSprite->Move(339, 398);
       this->m_startSprite->SetTooltip(LookupMessage(MSI_NOTICE_NEXT_ROULLETE_STAGE));
@@ -288,29 +290,29 @@ void UIRoulletteWnd::OnProcess() {
     if (g_rouletteMgr->m_resultShown == 1 && g_rouletteMgr->m_bonus == 0) {
       this->m_stageArrow->Move(480, 297 - g_rouletteMgr->m_stage * 40);
     }
-    this->m_startButton->SetState(0);
+    this->m_startButton->SetState(BUTTON_STATE_NORMAL);
   }
 
-  if (this->m_startSprite->geometry.state == 2) {
-    this->m_startSprite->SetState(3);
+  if (this->m_startSprite->geometry.state == BUTTON_STATE_PRESSED) {
+    this->m_startSprite->SetState(BUTTON_STATE_DISABLED);
     this->m_startSprite->Move(-100, -100);
     this->m_startSprite->SetTooltip("");
     this->SendMsg(nullptr, UM_COMMAND, ID_ROULETTE_GENERATE, 0, 0, 0);
-    this->m_startButton->SetState(2);
+    this->m_startButton->SetState(BUTTON_STATE_PRESSED);
   }
 
-  if (this->m_prizeButton->geometry.state == 1) {
+  if (this->m_prizeButton->geometry.state == BUTTON_STATE_HOVER) {
     this->m_prizeSprite->Move(203, 398);
     this->m_prizeSprite->SetTooltip(LookupMessage(MSI_GET_ROULLETE_PRIZE));
-    this->m_prizeButton->SetState(0);
+    this->m_prizeButton->SetState(BUTTON_STATE_NORMAL);
   }
 
-  if (this->m_prizeSprite->geometry.state == 2) {
-    this->m_prizeSprite->SetState(3);
+  if (this->m_prizeSprite->geometry.state == BUTTON_STATE_PRESSED) {
+    this->m_prizeSprite->SetState(BUTTON_STATE_DISABLED);
     this->m_prizeSprite->Move(-100, -100);
     this->m_prizeSprite->SetTooltip("");
     this->SendMsg(nullptr, UM_COMMAND, ID_ROULETTE_RECEIVE_ITEM, 0, 0, 0);
-    this->m_prizeButton->SetState(2);
+    this->m_prizeButton->SetState(BUTTON_STATE_PRESSED);
   }
 
   if (g_modeMgr.currentMode->cursorAction != 2 || g_rouletteMgr->m_spinning == 1) {
@@ -396,7 +398,7 @@ int UIRoulletteWnd::SendMsg(UIWindow* sender, int message, std::intptr_t argumen
 // OFFSET: 0x0080CCE0
 // FUNCTION: fn_10093
 void UIRoulletteWnd::UpdateButtons() {
-  if (g_effectDetailLevel != 2) {
+  if (g_effectDetailLevel != SPRITE_QUALITY_HIGH) {
     if (g_rouletteMgr->m_stage != 6 &&
         (g_rouletteMgr->m_bronzePoint > 0 || g_rouletteMgr->m_silverPoint >= 10 || g_rouletteMgr->m_goldPoint >= 10)) {
       this->m_startButton->Move(339, 398);

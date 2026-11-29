@@ -21,12 +21,12 @@
 #if defined(PNG_READ_SUPPORTED) || defined(PNG_WRITE_SUPPORTED)
 
 #ifdef PNG_bKGD_SUPPORTED
+// OFFSET: 0x00E81620
+// FUNCTION: fn_25359
 void PNGAPI
 png_set_bKGD(png_const_structrp png_ptr, png_inforp info_ptr,
     png_const_color_16p background)
 {
-   png_debug1(1, "in %s storage function", "bKGD");
-
    if (png_ptr == NULL || info_ptr == NULL || background == NULL)
       return;
 
@@ -36,15 +36,15 @@ png_set_bKGD(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_cHRM_SUPPORTED
-void PNGFAPI
+// OFFSET: 0x00E81940
+// FUNCTION: fn_25362
+__declspec(noinline) void PNGFAPI
 png_set_cHRM_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
     png_fixed_point white_x, png_fixed_point white_y, png_fixed_point red_x,
     png_fixed_point red_y, png_fixed_point green_x, png_fixed_point green_y,
     png_fixed_point blue_x, png_fixed_point blue_y)
 {
    png_xy xy;
-
-   png_debug1(1, "in %s storage function", "cHRM fixed");
 
    if (png_ptr == NULL || info_ptr == NULL)
       return;
@@ -59,12 +59,14 @@ png_set_cHRM_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
    xy.whitey = white_y;
 
    if (png_colorspace_set_chromaticities(png_ptr, &info_ptr->colorspace, &xy,
-       2/* override with app values*/) != 0)
+       2) != 0)
       info_ptr->colorspace.flags |= PNG_COLORSPACE_FROM_cHRM;
 
    png_colorspace_sync_info(png_ptr, info_ptr);
 }
 
+// OFFSET: 0x00E818B0
+// FUNCTION: fn_25361
 void PNGFAPI
 png_set_cHRM_XYZ_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
     png_fixed_point int_red_X, png_fixed_point int_red_Y,
@@ -98,6 +100,8 @@ png_set_cHRM_XYZ_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
 }
 
 #  ifdef PNG_FLOATING_POINT_SUPPORTED
+// OFFSET: 0x00E81690
+// FUNCTION: fn_47630
 void PNGAPI
 png_set_cHRM(png_const_structrp png_ptr, png_inforp info_ptr,
     double white_x, double white_y, double red_x, double red_y,
@@ -114,6 +118,8 @@ png_set_cHRM(png_const_structrp png_ptr, png_inforp info_ptr,
        png_fixed(png_ptr, blue_y, "cHRM Blue Y"));
 }
 
+// OFFSET: 0x00E81790
+// FUNCTION: fn_47631
 void PNGAPI
 png_set_cHRM_XYZ(png_const_structrp png_ptr, png_inforp info_ptr, double red_X,
     double red_Y, double red_Z, double green_X, double green_Y, double green_Z,
@@ -144,6 +150,8 @@ png_set_eXIf(png_const_structrp png_ptr, png_inforp info_ptr,
   PNG_UNUSED(eXIf_buf)
 }
 
+// OFFSET: 0x00E81AE0
+// FUNCTION: fn_25363
 void PNGAPI
 png_set_eXIf_1(png_const_structrp png_ptr, png_inforp info_ptr,
     png_uint_32 num_exif, png_bytep eXIf_buf)
@@ -182,6 +190,8 @@ png_set_eXIf_1(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif /* eXIf */
 
 #ifdef PNG_gAMA_SUPPORTED
+// OFFSET: 0x00E81BB0
+// FUNCTION: fn_25364
 void PNGFAPI
 png_set_gAMA_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
     png_fixed_point file_gamma)
@@ -196,6 +206,8 @@ png_set_gAMA_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
 }
 
 #  ifdef PNG_FLOATING_POINT_SUPPORTED
+// OFFSET: 0x00E81B80
+// FUNCTION: fn_47633
 void PNGAPI
 png_set_gAMA(png_const_structrp png_ptr, png_inforp info_ptr, double file_gamma)
 {
@@ -206,6 +218,8 @@ png_set_gAMA(png_const_structrp png_ptr, png_inforp info_ptr, double file_gamma)
 #endif
 
 #ifdef PNG_hIST_SUPPORTED
+// OFFSET: 0x00E81BE0
+// FUNCTION: fn_25365
 void PNGAPI
 png_set_hIST(png_const_structrp png_ptr, png_inforp info_ptr,
     png_const_uint_16p hist)
@@ -291,12 +305,12 @@ png_set_IHDR(png_const_structrp png_ptr, png_inforp info_ptr,
 }
 
 #ifdef PNG_oFFs_SUPPORTED
+// OFFSET: 0x00E81F80
+// FUNCTION: fn_25367
 void PNGAPI
 png_set_oFFs(png_const_structrp png_ptr, png_inforp info_ptr,
     png_int_32 offset_x, png_int_32 offset_y, int unit_type)
 {
-   png_debug1(1, "in %s storage function", "oFFs");
-
    if (png_ptr == NULL || info_ptr == NULL)
       return;
 
@@ -308,6 +322,8 @@ png_set_oFFs(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_pCAL_SUPPORTED
+// OFFSET: 0x00E81FC0
+// FUNCTION: fn_25368
 void PNGAPI
 png_set_pCAL(png_const_structrp png_ptr, png_inforp info_ptr,
     png_const_charp purpose, png_int_32 X0, png_int_32 X1, int type,
@@ -426,6 +442,8 @@ png_set_pCAL(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_sCAL_SUPPORTED
+// OFFSET: 0x00E82490
+// FUNCTION: fn_25371
 void PNGAPI
 png_set_sCAL_s(png_const_structrp png_ptr, png_inforp info_ptr,
     int unit, png_const_charp swidth, png_const_charp sheight)
@@ -552,12 +570,12 @@ png_set_sCAL_fixed(png_const_structrp png_ptr, png_inforp info_ptr, int unit,
 #endif
 
 #ifdef PNG_pHYs_SUPPORTED
+// OFFSET: 0x00E82230
+// FUNCTION: fn_25369
 void PNGAPI
 png_set_pHYs(png_const_structrp png_ptr, png_inforp info_ptr,
     png_uint_32 res_x, png_uint_32 res_y, int unit_type)
 {
-   png_debug1(1, "in %s storage function", "pHYs");
-
    if (png_ptr == NULL || info_ptr == NULL)
       return;
 
@@ -568,6 +586,8 @@ png_set_pHYs(png_const_structrp png_ptr, png_inforp info_ptr,
 }
 #endif
 
+// OFFSET: 0x00E81530
+// FUNCTION: fn_25358
 void PNGAPI
 png_set_PLTE(png_structrp png_ptr, png_inforp info_ptr,
     png_const_colorp palette, int num_palette)
@@ -634,12 +654,12 @@ png_set_PLTE(png_structrp png_ptr, png_inforp info_ptr,
 }
 
 #ifdef PNG_sBIT_SUPPORTED
+// OFFSET: 0x00E822E0
+// FUNCTION: fn_25370
 void PNGAPI
 png_set_sBIT(png_const_structrp png_ptr, png_inforp info_ptr,
     png_const_color_8p sig_bit)
 {
-   png_debug1(1, "in %s storage function", "sBIT");
-
    if (png_ptr == NULL || info_ptr == NULL || sig_bit == NULL)
       return;
 
@@ -684,6 +704,8 @@ png_set_sRGB_gAMA_and_cHRM(png_const_structrp png_ptr, png_inforp info_ptr,
 
 
 #ifdef PNG_iCCP_SUPPORTED
+// OFFSET: 0x00E81C90
+// FUNCTION: fn_47634
 void PNGAPI
 png_set_iCCP(png_const_structrp png_ptr, png_inforp info_ptr,
     png_const_charp name, int compression_type,
@@ -1058,6 +1080,8 @@ png_set_tRNS(png_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_sPLT_SUPPORTED
+// OFFSET: 0x00E82610
+// FUNCTION: fn_25372
 void PNGAPI
 png_set_sPLT(png_const_structrp png_ptr,
     png_inforp info_ptr, png_const_sPLT_tp entries, int nentries)
@@ -1196,6 +1220,8 @@ check_location(png_const_structrp png_ptr, int location)
    return (png_byte)location;
 }
 
+// OFFSET: 0x00E82D20
+// FUNCTION: fn_25377
 void PNGAPI
 png_set_unknown_chunks(png_const_structrp png_ptr,
     png_inforp info_ptr, png_const_unknown_chunkp unknowns, int num_unknowns)
@@ -1325,6 +1351,8 @@ png_set_unknown_chunk_location(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif /* STORE_UNKNOWN_CHUNKS */
 
 #ifdef PNG_MNG_FEATURES_SUPPORTED
+// OFFSET: 0x00E81450
+// FUNCTION: fn_47629
 png_uint_32 PNGAPI
 png_permit_mng_features (png_structrp png_ptr, png_uint_32 mng_features)
 {
@@ -1340,14 +1368,13 @@ png_permit_mng_features (png_structrp png_ptr, png_uint_32 mng_features)
 #endif
 
 #ifdef PNG_HANDLE_AS_UNKNOWN_SUPPORTED
+// OFFSET: 0x00E81260
+// FUNCTION: fn_25354
 static unsigned int
 add_one_chunk(png_bytep list, unsigned int count, png_const_bytep add, int keep)
 {
    unsigned int i;
 
-   /* Utility function: update the 'keep' state of a chunk if it is already in
-    * the list, otherwise add it to the list.
-    */
    for (i=0; i<count; ++i, list += 5)
    {
       if (memcmp(list, add, 4) == 0)
@@ -1368,6 +1395,8 @@ add_one_chunk(png_bytep list, unsigned int count, png_const_bytep add, int keep)
    return count;
 }
 
+// OFFSET: 0x00E81DE0
+// FUNCTION: fn_25366
 void PNGAPI
 png_set_keep_unknown_chunks(png_structrp png_ptr, int keep,
     png_const_bytep chunk_list, int num_chunks_in)
@@ -1562,6 +1591,8 @@ png_set_rows(png_const_structrp png_ptr, png_inforp info_ptr,
 }
 #endif
 
+// OFFSET: 0x00E81A30
+// FUNCTION: fn_47632
 void PNGAPI
 png_set_compression_buffer_size(png_structrp png_ptr, size_t size)
 {
@@ -1667,6 +1698,8 @@ png_set_chunk_malloc_max (png_structrp png_ptr,
 
 
 #ifdef PNG_BENIGN_ERRORS_SUPPORTED
+// OFFSET: 0x00E81660
+// FUNCTION: fn_25360
 void PNGAPI
 png_set_benign_errors(png_structrp png_ptr, int allowed)
 {
@@ -1722,6 +1755,8 @@ png_set_check_for_invalid_index(png_structrp png_ptr, int allowed)
  * trailing '\0').  If this routine returns 0 then there was no keyword, or a
  * valid one could not be generated, and the caller must png_error.
  */
+// OFFSET: 0x00E81310
+// FUNCTION: fn_25356
 png_uint_32 /* PRIVATE */
 png_check_keyword(png_structrp png_ptr, png_const_charp key, png_bytep new_key)
 {

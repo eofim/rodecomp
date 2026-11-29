@@ -192,7 +192,7 @@ void SpriteLayerRenderer::DrawLayerOutlines(std::uint32_t color) {
       continue;
     }
 
-    const int cellIndex = GetSlotLayer(!g_session.IsSpecialMonsterJob(this->layerViews[layer]) ? layer : 1);
+    const int cellIndex = GetSlotLayer(!g_session.IsSpecialMonsterJob(this->layerViews[layer]) ? layer : SPRITE_LAYER_HEAD);
     const SpriteFrameCell* cell = &frame->Cell(cellIndex);
     if (!cell || !sprite) {
       continue;
@@ -389,10 +389,10 @@ SpriteLayerCell SpriteLayerRenderer::ResolveCell(
 
       CActRes* body = static_cast<CActRes*>(this->pc->GetEquipAction(1));
       const ActionFrame* bodyFrame;
-      if (replaced == true) {
-        bodyFrame = &body->Frame(animation, frameIndex);
-      } else {
+      if (replaced != true) {
         bodyFrame = &body->Frame(this->pc->render.previousAnimation, this->pc->render.curMotion);
+      } else {
+        bodyFrame = &body->Frame(animation, frameIndex);
       }
 
       if (frame->anchorCount > 0 && bodyFrame->anchorCount > 0) {
@@ -403,7 +403,7 @@ SpriteLayerCell SpriteLayerRenderer::ResolveCell(
       }
 
       offsetX += this->swingX;
-      if (IsIgnoredRidingState(this->layerViews[layer], this->pc->GetEffectiveJob(-1), this->pc->render.animation, this->pc->isRiding) == true) {
+      if (IsIgnoredRidingState(this->layerViews[layer], this->pc->GetEffectiveJob(-1), this->pc->render.animation, reinterpret_cast<const bool&>(this->pc->isRiding)) == true) {
         offsetY += SpriteRidingOffset(
           bodyFrame, this->pc->render.previousAnimation, this->pc->render.curMotion, this->pc->GetEffectiveJob(-1), this->pc->sex,
           this->pc->GetBodyCostume()
@@ -512,7 +512,7 @@ void SpriteLayerRenderer::DrawLayer(
 ) {
   int cellIndex;
   if (g_session.IsSpecialMonsterJob(this->layerViews[layer])) {
-    cellIndex = GetSlotLayer(1);
+    cellIndex = GetSlotLayer(SPRITE_LAYER_HEAD);
   } else {
     cellIndex = GetSlotLayer(layer);
   }
@@ -611,7 +611,7 @@ void SpriteLayerRenderer::LoadLayers() {
 
     if (layer == SPRITE_LAYER_HEAD) {
       const ActionFrame& frame = static_cast<CActRes*>(action)->Frame(this->pc->render.previousAnimation, this->pc->render.curMotion);
-      if (frame.Cell(GetSlotLayer(1)).image == -1) {
+      if (frame.Cell(GetSlotLayer(SPRITE_LAYER_HEAD)).image == -1) {
         this->hideAccessories = true;
       }
 

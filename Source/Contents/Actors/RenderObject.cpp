@@ -12,11 +12,13 @@
 #include "Contents/Effects/Core/MsgEffect.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Mode/CGameMode.h"
+#include "Client/Mode/GameModeEnums.h"
 #include "Client/Session/Session.h"
 #include "Client/Replay/Replay.h"
 #include "Contents/Camera/Camera.h"
 #include "Contents/Actors/ActorStateFlags.h"
 #include "Contents/Actors/CharacterRender.h"
+#include "Contents/Sprites/SpriteLayerOrder.h"
 #include "Render/DX9/RendererDX9.h"
 #include "Contents/Actors/GameActor.h"
 #include "Contents/Actors/MousePointer.h"
@@ -235,7 +237,7 @@ void CRenderObject::ProcessMotion() {
       this->render.isMotionFinished = true;
     }
     if (this->render.sequenceFinished == 0) {
-      if (this->render.sequenceMode == 3) {
+      if (this->render.sequenceMode == ACTOR_SEQUENCE_REVERSE) {
         this->render.sequenceFrame =
           static_cast<unsigned char>(~static_cast<int>(frame * -2.0f / this->render.speed) - this->render.sequenceLast);
       } else {
@@ -243,13 +245,13 @@ void CRenderObject::ProcessMotion() {
       }
     }
     if (this->render.sequenceFrame > this->render.sequenceLast) {
-      if (this->render.sequenceMode == 2) {
+      if (this->render.sequenceMode == ACTOR_SEQUENCE_PLAY_THEN_REVERSE) {
         ++this->render.sequenceTick;
-        this->render.sequenceMode = 3;
+        this->render.sequenceMode = ACTOR_SEQUENCE_REVERSE;
         this->render.sequenceFrame = 0;
         return;
       }
-      this->render.sequenceMode = 0;
+      this->render.sequenceMode = ACTOR_SEQUENCE_NONE;
       this->render.sequenceFrame = this->render.sequenceLast;
       this->render.sequenceFinished = 1;
     }
@@ -769,11 +771,15 @@ void CRenderObject::ScaleByPulse(float& scale) const {
   }
 }
 
+enum SequenceSpriteOverrideType : int {
+  SEQUENCE_SPRITE_OVERRIDE_HEADGEAR_CYCLE = 15,
+};
+
 // OFFSET: 0x00CC1A00
 // FUNCTION: fn_46352
 CSprRes* CRenderObject::GetSequenceSpriteOverride(int type, int layer) {
-  if (layer == 0) {
-    if (this->render.sequenceMode == 1) {
+  if (layer == SPRITE_LAYER_BODY) {
+    if (this->render.sequenceMode == ACTOR_SEQUENCE_CYCLE_BODY_SPRITES) {
       if (++this->render.sequenceReset > 20) {
         ++this->render.sequenceSpriteIndex;
         this->render.sequenceReset = 0;
@@ -787,11 +793,11 @@ CSprRes* CRenderObject::GetSequenceSpriteOverride(int type, int layer) {
       if (this->render.sequenceSpriteIndex == 2) {
         return static_cast<CSprRes*>(ResourceMgr::Instance().Load("sprite\\인간족\\몸통\\남\\로그_남.spr"));
       }
-    } else if (this->render.sequenceMode == 3) {
+    } else if (this->render.sequenceMode == ACTOR_SEQUENCE_REVERSE) {
       return static_cast<CSprRes*>(ResourceMgr::Instance().Load("sprite\\인간족\\몸통\\남\\몽크_남.spr"));
     }
   }
-  if (type == 15 && layer == 3) {
+  if (type == SEQUENCE_SPRITE_OVERRIDE_HEADGEAR_CYCLE && layer == SPRITE_LAYER_HEAD_TOP) {
     if (this->render.runStartTick < 20) {
       return static_cast<CSprRes*>(ResourceMgr::Instance().Load("sprite\\악세사리\\남\\남_천사의머리띠.spr"));
     }
@@ -855,7 +861,7 @@ void CGameActor::SetGuildInfo(int guildId, int version) {
   }
 
   this->guildId = guildId;
-  if (this->GetEffectiveJob(-1) != 20269) {
+  if (this->GetEffectiveJob(-1) != JT_GUILD_SKILL_FLAG) {
     if (this->GetEffectiveJob(-1) != JT_GUILD_FLAG && version <= 0) {
       return;
     }
@@ -964,18 +970,18 @@ void CGameActor::SetRenderInfo(const float* bounds, float x, float y) {
       info->job = this->GetEffectiveJob(-1);
       info->healthState = this->healthState;
       if (this->objectType == NPC_PET_TYPE) {
-        info->kind = 3;
+        info->kind = ACTOR_PICK_PET;
       } else if (g_session.IsCompanionJob(this->GetEffectiveJob(-1))) {
-        info->kind = 4;
+        info->kind = ACTOR_PICK_COMPANION;
       } else {
-        info->kind = 0;
+        info->kind = ACTOR_PICK_CHARACTER;
       }
       switch (this->objectType) {
       case NPC_MERSOL_TYPE:
       case NPC_ELEMENTAL_TYPE:
       case NPC_ABR_TYPE:
       case NPC_BIONIC_TYPE:
-        info->kind = 4;
+        info->kind = ACTOR_PICK_COMPANION;
         break;
       }
 
@@ -1051,17 +1057,17 @@ void CGameActor::PlayGroundSkillEffect(int sender, const int* skill, int argumen
   switch (skillId) {
   case PR_MAGNUS: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x71, EffectLifetime(0x71) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_MAGNUS, EffectLifetime(EF_MAGNUS) + 10, 0);
     return;
   }
   case PR_SANCTUARY: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x53, EffectLifetime(0x53) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_SANCTUARY, EffectLifetime(EF_SANCTUARY) + 10, 0);
     return;
   }
   case WZ_HEAVENDRIVE: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x8E, EffectLifetime(0x8E) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_HEAVENSDRIVE, EffectLifetime(EF_HEAVENSDRIVE) + 10, 0);
     return;
   }
   case WZ_QUAGMIRE: {
@@ -1069,7 +1075,7 @@ void CGameActor::PlayGroundSkillEffect(int sender, const int* skill, int argumen
     if (g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF)) {
       g_effectMgr->Spawn(0, EF_QUAGMIRE_VISUAL, position, 0, -1, 0, 0);
     } else {
-      mode->LaunchDummyEffect(&position, 0x5F, EffectLifetime(0x5F) + 10, 0);
+      mode->LaunchDummyEffect(&position, EF_QUAGMIRE, EffectLifetime(EF_QUAGMIRE) + 10, 0);
     }
     return;
   }
@@ -1078,7 +1084,7 @@ void CGameActor::PlayGroundSkillEffect(int sender, const int* skill, int argumen
     if (g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF)) {
       g_effectMgr->Spawn(0, EF_LORD_OF_VERMILLION_VISUAL, position, 0, -1, 0, 0);
     } else {
-      mode->LaunchDummyEffect(&position, 0x5A, EffectLifetime(0x5A) + 10, 0);
+      mode->LaunchDummyEffect(&position, EF_LORD, EffectLifetime(EF_LORD) + 10, 0);
     }
     return;
   }
@@ -1087,18 +1093,18 @@ void CGameActor::PlayGroundSkillEffect(int sender, const int* skill, int argumen
     if (g_serviceOptions.Get(TT_MIN_EFFECT_ON_OFF)) {
       g_effectMgr->Spawn(0, EF_METEOR_STORM_VISUAL, position, 0, -1, 0, 0);
     } else {
-      mode->LaunchDummyEffect(&position, 0x5C, EffectLifetime(0x5C) + 10, 0);
+      mode->LaunchDummyEffect(&position, EF_METEORSTORM, EffectLifetime(EF_METEORSTORM) + 10, 0);
     }
     return;
   }
   case HT_SKIDTRAP: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x45, EffectLifetime(0x45) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_SKIDTRAP, EffectLifetime(EF_SKIDTRAP) + 10, 0);
     return;
   }
   case HT_DETECTING: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x77, EffectLifetime(0x77) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_DETECTING, EffectLifetime(EF_DETECTING) + 10, 0);
     if (this->statusEffects[0] != 0) {
       const std::int64_t address = reinterpret_cast<int>(&position);
       this->statusEffects[0]->SendMsg(nullptr, AM_REQ_ATTACK, address, 0, 0, 0, 0, 0);
@@ -1107,28 +1113,28 @@ void CGameActor::PlayGroundSkillEffect(int sender, const int* skill, int argumen
   }
   case AS_VENOMDUST: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x7C, EffectLifetime(0x7C) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_VENOMDUST, EffectLifetime(EF_VENOMDUST) + 10, 0);
     return;
   }
   case BS_HAMMERFALL: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x66, EffectLifetime(0x66) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_CRASHEARTH, EffectLifetime(EF_CRASHEARTH) + 10, 0);
     return;
   }
   case WZ_ICEWALL: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x4A, EffectLifetime(0x4A) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_ICEWALL, EffectLifetime(EF_ICEWALL) + 10, 0);
     return;
   }
   case MG_THUNDERSTORM: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x1E, EffectLifetime(0x1E) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_THUNDERSTORM, EffectLifetime(EF_THUNDERSTORM) + 10, 0);
     return;
   }
   case PR_BENEDICTIO:
   case ALL_ANGEL_PROTECT: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x5B, EffectLifetime(0x5B) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_BENEDICTIO, EffectLifetime(EF_BENEDICTIO) + 10, 0);
     return;
   }
   case WZ_STORMGUST:
@@ -1143,50 +1149,50 @@ void CGameActor::PlayGroundSkillEffect(int sender, const int* skill, int argumen
   case BS_ADRENALINE:
   case BS_ADRENALINE2: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x62, EffectLifetime(0x62) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_HASTEUP, EffectLifetime(EF_HASTEUP) + 10, 0);
     return;
   }
   case SA_VOLCANO: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0xE1, EffectLifetime(0xE1) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_VOLCANO, EffectLifetime(EF_VOLCANO) + 10, 0);
     return;
   }
   case SA_DELUGE: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0xEC, EffectLifetime(0xEC) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_DELUGE, EffectLifetime(EF_DELUGE) + 10, 0);
     return;
   }
   case SA_VIOLENTGALE: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0xED, EffectLifetime(0xED) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_VIOLENTGALE, EffectLifetime(EF_VIOLENTGALE) + 10, 0);
     return;
   }
   case SA_LANDPROTECTOR: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0xEE, EffectLifetime(0xEE) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_LANDPROTECTOR, EffectLifetime(EF_LANDPROTECTOR) + 10, 0);
     return;
   }
   case CR_SLIMPITCHER: {
     g_soundMgr->PlayWave("assulter_attack.wav", 0.0f, -150.0f, 0.0f, 250, 40, 1.0f, 0);
     vector3d position{x, height, z};
     if (level < 6) {
-      mode->LaunchDummyEffect(&position, 0x1F1, EffectLifetime(0x1F1) + 10, 0);
+      mode->LaunchDummyEffect(&position, EF_SLIM, EffectLifetime(EF_SLIM) + 10, 0);
     } else if (level < 10) {
-      mode->LaunchDummyEffect(&position, 0x1F2, EffectLifetime(0x1F2) + 10, 0);
+      mode->LaunchDummyEffect(&position, EF_SLIM2, EffectLifetime(EF_SLIM2) + 10, 0);
     } else {
-      mode->LaunchDummyEffect(&position, 0x1F3, EffectLifetime(0x1F3) + 10, 0);
+      mode->LaunchDummyEffect(&position, EF_SLIM3, EffectLifetime(EF_SLIM3) + 10, 0);
     }
     return;
   }
   case HW_GANBANTEIN: {
     g_soundMgr->PlayWave("effect\\EF_FireWall.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0xDF, EffectLifetime(0xDF) + 10, 0);
+    mode->LaunchDummyEffect(&position, EF_GANBANTEIN, EffectLifetime(EF_GANBANTEIN) + 10, 0);
     return;
   }
   case HW_GRAVITATION: {
     vector3d position{x, height, z};
-    mode->LaunchDummyEffect(&position, 0x20A, 0x104, 0);
+    mode->LaunchDummyEffect(&position, EF_GRAVITATION, 0x104, 0);
     g_soundMgr->PlayWave("effect\\wizard_earthspike.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     return;
   }
@@ -1266,12 +1272,12 @@ void CGameActor::PlayGroundSkillEffect(int sender, const int* skill, int argumen
   }
   case SU_CN_METEOR: {
     vector3d position{x, height, z};
-    g_effectMgr->Spawn(0, EF_UNK_1106, position, 0, -1, 0, 0);
+    g_effectMgr->Spawn(0, EF_SU_CN_METEOR_FALL, position, 0, -1, 0, 0);
     return;
   }
   case SU_CN_METEOR2: {
     vector3d position{x, height, z};
-    g_effectMgr->Spawn(0, EF_UNK_1112, position, 0, -1, 0, 0);
+    g_effectMgr->Spawn(0, EF_SU_CN_METEOR_FALL2, position, 0, -1, 0, 0);
     return;
   }
   case AG_VIOLENT_QUAKE_ATK: {
@@ -1286,7 +1292,7 @@ void CGameActor::PlayGroundSkillEffect(int sender, const int* skill, int argumen
     return;
   case AG_ALL_BLOOM_ATK: {
     vector3d position{x, height, z};
-    g_effectMgr->Spawn(0, EF_UNK_1798, position, 0, -1, 0, 0);
+    g_effectMgr->Spawn(0, EF_ALL_BLOOM_GROUND, position, 0, -1, 0, 0);
     return;
   }
   case WH_DEEPBLINDTRAP:
@@ -1365,8 +1371,8 @@ static bool HasEffectOfType(const std::list<CRagEffect*>& effects, int type) {
 // OFFSET: 0x00CC2E50
 // FUNCTION: fn_21153
 void CGameActor::SetState(int state, int resetPosition) {
-  g_session.m_homunActionState = 0;
-  g_session.m_mercenaryActionState = 0;
+  g_session.m_homunActionState = ST_STAND;
+  g_session.m_mercenaryActionState = ST_STAND;
 
   if (this->render.state == ST_DEAD || this->isTrickDead != 0 || state == -1) {
     return;
@@ -1406,10 +1412,10 @@ void CGameActor::SetState(int state, int resetPosition) {
     if (g_session.IsPlayerJobId(this->GetEffectiveJob(-1))) {
       const std::int64_t weapon = this->GetWeapon();
       g_session.IsJobWeaponAllowed(this->GetEffectiveJob(-1), this->sex, weapon);
-      this->SetAction(action, 4, 1);
+      this->SetAction(action, 4, MT_ONETIME);
       this->render.isMotionFreezed = true;
     } else {
-      this->SetAction(16, 4, 1);
+      this->SetAction(MONSTER_SPRITE_ACTION_ATTACK, 4, MT_ONETIME);
       this->render.isMotionFreezed = true;
     }
     break;
@@ -1563,7 +1569,7 @@ void CGameActor::SetState(int state, int resetPosition) {
     break;
   case ST_A_DOWN:
     this->render.sequenceInterval = 5;
-    this->SetAnimationSequence(0x50, 3, 0x50, 5, 0x50, 7, 0x50, 8, 0x50, 2, 1, 500, 0);
+    this->SetAnimationSequence(SPRITE_ACTION_ATTACK, 3, SPRITE_ACTION_ATTACK, 5, SPRITE_ACTION_ATTACK, 7, SPRITE_ACTION_ATTACK, 8, SPRITE_ACTION_ATTACK, 2, 1, 500, 0);
     break;
   case ST_R_TURN:
     this->render.sequenceInterval = 10;
@@ -1620,17 +1626,17 @@ void CGameActor::SetState(int state, int resetPosition) {
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 2, 5, action, 5, 1, 1000, 0);
     break;
-  case 0x37:
+  case ST_UNKNOWN_55:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 2, 4, action, 4, 1, 500, 0);
     break;
-  case 0x38:
+  case ST_UNKNOWN_56:
     this->render.isMotionFinished = false;
   case ST_NINJASKILL1:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 1, action, 1, 1, 500, 0);
     break;
-  case 0x39:
+  case ST_UNKNOWN_57:
     this->render.isMotionFinished = false;
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 5, 5, action, 5, 1, 500, 0);
@@ -1679,14 +1685,14 @@ void CGameActor::SetState(int state, int resetPosition) {
     this->SetFrameSequence(action, 4, 4, action, 4, 1, 500, 0);
     break;
   case ST_AB_SPECIAL:
-  case 0x34:
-  case 0x35:
-  case 0x36:
-  case 0x3a:
-  case 0x3b:
+  case ST_UNKNOWN_52:
+  case ST_UNKNOWN_53:
+  case ST_UNKNOWN_54:
+  case ST_UNKNOWN_58:
+  case ST_UNKNOWN_59:
     this->SetAction(action, 3, 1);
     break;
-  case 0x2e:
+  case ST_RL_FALLEN_ANGEL:
     this->render.sequenceInterval = 20;
     this->SetAnimationSequence(action, 0, action, 0, action, 0, action, 1, action, 1, 1, 3000, 0);
     while (HasEffectOfType(this->effectList, EF_LANDBODY)) {
@@ -1698,7 +1704,7 @@ void CGameActor::SetState(int state, int resetPosition) {
     this->LaunchEffect(EF_JUMPBODY1, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     this->LaunchEffect(EF_PEONG, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
-  case 0x2f:
+  case ST_SU_STOOP:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 3, action, 3, 1, 9999999, 1);
     break;
@@ -1707,119 +1713,119 @@ void CGameActor::SetState(int state, int resetPosition) {
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 4, 5, action, 5, 1, 500, 0);
     break;
-  case 0x31:
+  case ST_SU_SCRATCH:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 7, action, 7, 1, 1000, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x32:
+  case ST_SU_BEGIN_SKILL:
     this->render.sequenceInterval = 10;
     this->SetFrameSequence(action, 0, 0, action, 0, 1, 9999999, 0);
     break;
-  case 0x33:
+  case ST_SJ_FLASHKICK:
     this->render.sequenceInterval = 4;
     this->SetAnimationSequence(action, 2, action, 3, action, 4, action, 4, action, 4, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x3e:
+  case ST_UNKNOWN_62:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 1, 7, action, 7, 1, 500, 0);
     this->render.isMotionFinished = false;
     this->attackMotion = 6.0f;
     break;
-  case 0x3f:
+  case ST_UNKNOWN_63:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 1, 7, action, 7, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x40:
+  case ST_UNKNOWN_64:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 1, 4, action, 4, 1, 500, 0);
     this->render.isMotionFinished = false;
     this->attackMotion = 6.0f;
     break;
-  case 0x41:
+  case ST_UNKNOWN_65:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 1, 4, action, 4, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x3c:
-  case 0x3d:
-  case 0x42:
+  case ST_UNKNOWN_60:
+  case ST_UNKNOWN_61:
+  case ST_UNKNOWN_66:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 0, action, 0, 1, 500, 0);
     break;
-  case 0x43:
+  case ST_UNKNOWN_67:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 1, 5, action, 5, 1, 500, 0);
     this->render.isMotionFinished = false;
     this->attackMotion = 6.0f;
     break;
-  case 0x44:
+  case ST_UNKNOWN_68:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 1, 5, action, 5, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x45:
+  case ST_UNKNOWN_69:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 8, action, 8, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x46:
+  case ST_UNKNOWN_70:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 7, action, 7, 1, 500, 0);
     this->render.isMotionFinished = false;
     this->attackMotion = 6.0f;
     break;
-  case 0x4c:
+  case ST_UNKNOWN_76:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 7, action, 7, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x47:
+  case ST_UNKNOWN_71:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 4, 8, action, 8, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x48:
+  case ST_UNKNOWN_72:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 4, action, 4, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x49:
+  case ST_UNKNOWN_73:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 3, 7, action, 7, 1, 500, 0);
     this->render.isMotionFinished = false;
     this->attackMotion = 6.0f;
     break;
-  case 0x4d:
+  case ST_UNKNOWN_77:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 3, 7, action, 7, 1, 500, 0);
     this->render.isMotionFinished = false;
     break;
-  case 0x4b:
+  case ST_UNKNOWN_75:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 2, 5, action, 5, 1, 500, 1);
     this->render.isMotionFinished = false;
     break;
-  case 0x4e:
+  case ST_UNKNOWN_78:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 1, 4, action, 4, 1, 500, 1);
     this->render.isMotionFinished = false;
     this->attackMotion = 6.0f;
     break;
-  case 0x4f:
+  case ST_UNKNOWN_79:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 1, 8, action, 4, 1, 500, 1);
     this->render.isMotionFinished = false;
     this->attackMotion = 6.0f;
     break;
-  case 0x50:
+  case ST_UNKNOWN_80:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 0, 5, action, 5, 1, 500, 1);
     this->render.isMotionFinished = false;
     break;
-  case 0x51:
+  case ST_NATURE_PROTECTION:
     this->render.sequenceInterval = 6;
     this->SetFrameSequence(action, 5, 5, action, 5, 1, 9999999, 0);
     break;
@@ -1831,7 +1837,7 @@ void CGameActor::SetState(int state, int resetPosition) {
     this->render.previousState = previous;
   }
   this->render.state = state;
-  if (state == ST_SKILL || state == 0x31) {
+  if (state == ST_SKILL || state == ST_SU_SCRATCH) {
     this->render.state = ST_SKILL;
   }
   this->render.motionStartTime = timeGetTime();
@@ -2190,7 +2196,7 @@ int CGameActor::GetNpcLocationRadius() {
 // OFFSET: 0x005A13B0
 // FUNCTION: fn_03049
 int CGameActor::GetMadogearType() {
-  return 0;
+  return MADOGEAR_TYPE_NONE;
 }
 
 // OFFSET: 0x005A13C0
@@ -2259,7 +2265,7 @@ void CGameActor::SetSprShield(int) {
 
 // OFFSET: 0x005A1AA0
 // FUNCTION: fn_03074
-void CGameActor::SetSprWeapon2(int, int) {
+void CGameActor::SetSprWeapon2(std::int64_t) {
 }
 
 // OFFSET: 0x00CABD40
@@ -2332,7 +2338,7 @@ void CGameActor::MakeCorpse() {
       corpse->render.spriteJob = this->render.spriteJob;
     }
 
-    if (CEffect* effect = g_effectMgr->Find(static_cast<int>(this->render.accountId), 2374)) {
+    if (CEffect* effect = g_effectMgr->Find(static_cast<int>(this->render.accountId), EF_CHANGE_SIZE)) {
       corpse->spriteOffset = effect->scaleParameter;
     }
   }
@@ -2434,9 +2440,9 @@ void CGameActor::LaunchAttackProjectile(int target, float scale) {
   case JT_G_ENTWEIHEN_M:
   case JT_G_ENTWEIHEN_S:
   case JT_NEPENTHES:
-  case 0xE94:
-  case 0xECF:
-  case 0x500B:
+  case JT_JP_ABYSS_BOSS_1:
+  case JT_JP_E_MONSTER_73:
+  case JT_AB_MOB_137:
   case JT_SUMMON_CREEPER:
   case JT_DEDSERA:
   case JT_EP21_YORTUS_B:
@@ -2634,7 +2640,7 @@ int CGameActor::GetEffectiveJob(int job) {
     }
   }
 
-  if (this->GetMadogearType() != 0) {
+  if (this->GetMadogearType() != MADOGEAR_TYPE_NONE) {
     switch (job) {
       case JT_MECHANIC:
         return JT_MADOGEAR;
@@ -2678,12 +2684,12 @@ void CGameActor::SetModifyFactorOfmotionSpeed(int value) {
 
 // OFFSET: 0x005A1A30
 // FUNCTION: fn_03067
-void CGameActor::SetSprActFull(int, int, int, int, int, int, int, int, int, int, int) {
+void CGameActor::SetSprActFull(int, int, int, std::int64_t, int, int, int, int, int, int) {
 }
 
 // OFFSET: 0x005A1A20
 // FUNCTION: fn_03066
-void CGameActor::SetSprAct2(int, int, int, int, int, int, int, int, int, int, int) {
+void CGameActor::SetSprAct2(int, int, int, std::int64_t, int, int, int, int, int, int) {
 }
 
 // OFFSET: 0x005A19F0
@@ -2757,7 +2763,7 @@ void CCharacterNpc::Render(int) {
   }
 
   for (std::list<CharacterRenderDrawItem>::iterator it = drawList.begin(); it != drawList.end(); ++it) {
-    static_cast<CRendererDX9*>(g_renderer)->Submit(it->command, static_cast<std::uint16_t>(it->flags));
+    static_cast<CRendererDX9*>(g_renderer)->Submit(it->command, it->flags);
   }
 }
 
@@ -3047,19 +3053,19 @@ void CRenderObject::UpdateTlvertex(const float* matrix) {
 // OFFSET: 0x00CABE60
 // FUNCTION: fn_21039
 int CGameActor::ActionBase(int state) {
-  int base = 16;
+  int base = MONSTER_SPRITE_ACTION_ATTACK;
   switch (state) {
   case ST_STAND:
-    base = 0;
+    base = MONSTER_SPRITE_ACTION_STAND;
     break;
   case ST_MOVE:
-    base = 8;
+    base = MONSTER_SPRITE_ACTION_MOVE;
     break;
   case ST_DAMAGE:
-    base = 24;
+    base = MONSTER_SPRITE_ACTION_DAMAGE;
     break;
   case ST_DEAD:
-    base = 32;
+    base = MONSTER_SPRITE_ACTION_DEAD;
     break;
   }
 
@@ -3202,29 +3208,29 @@ bool CGameActor::IsShapeShifted() {
 // OFFSET: 0x00CAA870
 // FUNCTION: fn_21018
 bool CGameActor::ApplyEffectState(int effectId, bool on) {
-  if (effectId < 2485) {
+  if (effectId < EF_HAT_EFFECT_BASE) {
     this->SetEffectState(effectId, on);
     return false;
   }
 
-  int type = 0;
-  g_session.m_hotkeyScript->Call("GetEffectType", "d>d", effectId - 2485, &type);
+  int type = HAT_EFFECT_TYPE_EFFECT_STATE;
+  g_session.m_hotkeyScript->Call("GetEffectType", "d>d", effectId - EF_HAT_EFFECT_BASE, &type);
   switch (type) {
-  case 0:
+  case HAT_EFFECT_TYPE_EFFECT_STATE:
     this->SetEffectState(effectId, on);
     break;
-  case 1:
+  case HAT_EFFECT_TYPE_HAT:
     this->SetHatEffect(effectId, on);
     break;
-  case 2:
+  case HAT_EFFECT_TYPE_PAIR:
     this->SetEffectState(effectId, on);
     this->SetHatEffect(effectId, on);
     break;
-  case 3:
-    this->SetEffectInstance(2411, effectId - 2485, on);
+  case HAT_EFFECT_TYPE_FOOTPRINT_PNG:
+    this->SetEffectInstance(EF_FOOTPRINT, effectId - EF_HAT_EFFECT_BASE, on);
     break;
-  case 4:
-    this->SetEffectInstance(2412, effectId - 2485, on);
+  case HAT_EFFECT_TYPE_FOOTPRINT_STR:
+    this->SetEffectInstance(EF_FOOTPRINT_STR, effectId - EF_HAT_EFFECT_BASE, on);
     break;
   }
   return false;
@@ -3234,7 +3240,7 @@ bool CGameActor::ApplyEffectState(int effectId, bool on) {
 // FUNCTION: fn_21019
 void CGameActor::SetHatEffect(int effectId, bool on) {
   int hatEffect = 0;
-  g_session.m_hotkeyScript->Call("GetHatEffectID", "d>d", effectId - 2485, &hatEffect);
+  g_session.m_hotkeyScript->Call("GetHatEffectID", "d>d", effectId - EF_HAT_EFFECT_BASE, &hatEffect);
   if (hatEffect <= 0) {
     return;
   }
@@ -3243,7 +3249,7 @@ void CGameActor::SetHatEffect(int effectId, bool on) {
   this->SendMsg(this, AM_DELETE_EFFECT, value, 0, 0, 0, 0, 0);
 
   CPc* pc;
-  if (hatEffect == 254 && g_session.IsPlayerJob(this->GetEffectiveJob(-1)) && (pc = dynamic_cast<CPc*>(this)) != nullptr) {
+  if (hatEffect == EF_STEELBODY && g_session.IsPlayerJob(this->GetEffectiveJob(-1)) && (pc = dynamic_cast<CPc*>(this)) != nullptr) {
     if (on) {
       pc->appearanceFlags = pc->appearanceFlags | 0x10;
     } else {
@@ -3368,10 +3374,10 @@ CActRes* CRenderObject::GetActRes() {
 // OFFSET: 0x00CAB9C0
 // FUNCTION: fn_21034
 int CGameActor::WeaponActionBase(int weaponType) {
-  int base = 0;
+  int base = SPRITE_ACTION_STAND;
   switch (weaponType) {
   case ST_AUTOCOUNTER:
-    base = g_session.IsJobWeaponAllowed(this->GetEffectiveJob(-1), this->sex, this->GetWeapon()) ? 88 : 80;
+    base = g_session.IsJobWeaponAllowed(this->GetEffectiveJob(-1), this->sex, this->GetWeapon()) ? SPRITE_ACTION_ATTACK2 : SPRITE_ACTION_ATTACK;
     break;
   case ST_A_COUNTER:
     switch (this->GetEffectiveJob(-1)) {
@@ -3380,69 +3386,69 @@ int CGameActor::WeaponActionBase(int weaponType) {
     case JT_SOUL_REAPER:
     case JT_SOUL_REAPER_B:
     case JT_SOUL_ASCETIC:
-      base = 88;
+      base = SPRITE_ACTION_ATTACK2;
       break;
     default:
-      base = 40;
+      base = SPRITE_ACTION_THROW;
       break;
     }
     break;
   case ST_ATTACK2:
   case ST_READYSHOT:
   case ST_A_TURN:
-  case 49:
-  case 53:
-  case 54:
-  case 59:
-  case 70:
-  case 73:
-  case 76:
-  case 77:
-    base = 88;
+  case ST_SU_SCRATCH:
+  case ST_UNKNOWN_53:
+  case ST_UNKNOWN_54:
+  case ST_UNKNOWN_59:
+  case ST_UNKNOWN_70:
+  case ST_UNKNOWN_73:
+  case ST_UNKNOWN_76:
+  case ST_UNKNOWN_77:
+    base = SPRITE_ACTION_ATTACK2;
     break;
   case ST_THROW:
   case ST_READYJUMP:
   case ST_THROW2:
   case ST_GUNSKILL3:
   case ST_GUNREADY2:
-  case 50:
-  case 51:
-  case 58:
-    base = 40;
+  case ST_SU_BEGIN_SKILL:
+  case ST_SJ_FLASHKICK:
+  case ST_UNKNOWN_58:
+    base = SPRITE_ACTION_THROW;
     break;
   case ST_DAMAGE:
-    base = 48;
+    base = SPRITE_ACTION_DAMAGE;
     break;
   case ST_ATTACK:
   case ST_MADOSKILL:
   case ST_MADOSKILL2:
-  case 52:
-  case 60:
-  case 62:
-  case 63:
-  case 69:
-  case 71:
-  case 72:
-  case 78:
-  case 79:
-    base = 80;
+  case ST_UNKNOWN_52:
+  case ST_UNKNOWN_60:
+  case ST_UNKNOWN_62:
+  case ST_UNKNOWN_63:
+  case ST_UNKNOWN_69:
+  case ST_UNKNOWN_71:
+  case ST_UNKNOWN_72:
+  case ST_UNKNOWN_78:
+  case ST_UNKNOWN_79:
+    base = SPRITE_ACTION_ATTACK;
     break;
   case ST_DEAD:
-    base = 64;
+    base = SPRITE_ACTION_DEAD;
     break;
   case ST_STAND:
-    base = 0;
+    base = SPRITE_ACTION_STAND;
     break;
   case ST_MOVE:
-    base = 8;
+    base = SPRITE_ACTION_MOVE;
     break;
   case ST_PICKUP:
   case ST_LANDJUMP:
   case ST_R_DODGE:
-    base = 24;
+    base = SPRITE_ACTION_PICKUP;
     break;
   case ST_ATTACKWAIT:
-    base = 32;
+    base = SPRITE_ACTION_ATTACKWAIT;
     break;
   case ST_DANCE:
   case ST_SING:
@@ -3463,22 +3469,22 @@ int CGameActor::WeaponActionBase(int weaponType) {
   case ST_AB_SPECIAL:
   case ST_SU_STOOP:
   case ST_SU_HIDE:
-  case 55:
-  case 56:
-  case 57:
-  case 61:
-  case 64:
-  case 65:
-  case 66:
-  case 67:
-  case 68:
-  case 80:
+  case ST_UNKNOWN_55:
+  case ST_UNKNOWN_56:
+  case ST_UNKNOWN_57:
+  case ST_UNKNOWN_61:
+  case ST_UNKNOWN_64:
+  case ST_UNKNOWN_65:
+  case ST_UNKNOWN_66:
+  case ST_UNKNOWN_67:
+  case ST_UNKNOWN_68:
+  case ST_UNKNOWN_80:
   case ST_NATURE_PROTECTION:
-    base = 96;
+    base = SPRITE_ACTION_SKILL;
     break;
-  case 74:
-  case 75:
-    base = 104;
+  case ST_UNKNOWN_74:
+  case ST_UNKNOWN_75:
+    base = SPRITE_ACTION_UNKNOWN_104;
     break;
   }
   return base;
@@ -3524,7 +3530,7 @@ C3dGrannyGameActor::C3dGrannyGameActor(const char* name) {
   this->motion = 0;
   this->alpha = 0xFF;
   std::strcpy(this->name, name);
-  this->renderState = 0;
+  this->renderState = GRANNY_RENDER_ACTIVE;
   this->cellTexture = 0;
   for (int index = 0; index < 20; ++index) {
     this->controls[index] = nullptr;
@@ -3569,11 +3575,11 @@ void C3dGrannyGameActor::SetSprAct(int job, int value, int) {
   this->motionProgress = 0.0f;
   if (job == JT_ZOMBIE_DRAGON || job == JT_HUGELING) {
     C3dGrannyModelRes* model = this->model;
-    this->actorType = 1;
+    this->actorType = GRANNY_ACTOR_LARGE_MONSTER;
     model->baseHeight = 30.0f;
     model->topHeight = 30.0f;
   } else {
-    this->actorType = job == JT_GUILD_FLAG ? 2 : 0;
+    this->actorType = job == JT_GUILD_FLAG ? GRANNY_ACTOR_GUILD_FLAG : GRANNY_ACTOR_DEFAULT;
   }
 }
 
@@ -3608,29 +3614,29 @@ bool CGrannyCorpse3d::OnProcess() {
 void C3dGrannyGameActor::SetAction(unsigned animation, int, int repeat) {
   this->render.state = ST_STAND;
   switch (animation) {
-    case 48:
+    case SPRITE_ACTION_DAMAGE:
       this->render.state = ST_DAMAGE;
       break;
-    case 80:
-    case 88:
+    case SPRITE_ACTION_ATTACK:
+    case SPRITE_ACTION_ATTACK2:
       this->render.state = ST_ATTACK;
       break;
-    case 64:
+    case SPRITE_ACTION_DEAD:
       this->render.state = ST_DEAD;
       break;
-    case 0:
+    case SPRITE_ACTION_STAND:
       this->render.state = ST_STAND;
       break;
-    case 8:
+    case SPRITE_ACTION_MOVE:
       this->render.state = ST_MOVE;
       break;
-    case 24:
+    case SPRITE_ACTION_PICKUP:
       this->render.state = ST_PICKUP;
       break;
-    case 32:
+    case SPRITE_ACTION_ATTACKWAIT:
       this->render.state = ST_ATTACKWAIT;
       break;
-    case 40:
+    case SPRITE_ACTION_THROW:
       this->render.state = ST_THROW;
       break;
   }
@@ -3788,25 +3794,25 @@ __declspec(safebuffers) void CGameActor::ProcessHitMessage(CGameObject*, const A
       switch (type) {
         case DMG_ENDURE:
         case DMG_MULTI_HIT_ENDURE:
-          action = 0x27;
+          action = AM_ATTACKEDNOMOTION;
           break;
         case DMG_CRITICAL:
-          action = 0x5D;
+          action = AM_ATTACKED_CRITICAL;
           flag = 1;
           break;
         case DMG_MULTI_HIT_CRITICAL:
-          action = 0x94;
+          action = AM_ATTACKED_MANYTIMES_CRITICAL;
           flag = 1;
           break;
         case DMG_LUCY_DODGE:
           if (this->isCounter != 0) {
-            action = 0x1A;
+            action = AM_ATTACKED;
           } else {
-            action = 0x5E;
+            action = AM_ATTACKED_LUCKY;
           }
           break;
         default:
-          action = 0x1A;
+          action = AM_ATTACKED;
           break;
       }
 
@@ -3977,9 +3983,9 @@ void CGrannyCorpse3d::Render(int argument) {
   float lightY = inverse.values[1] * 0.0f - inverse.values[4] * 300.0f + inverse.values[7] * 0.0f + inverse.values[10];
   float lightZ = inverse.values[2] * 0.0f - inverse.values[5] * 300.0f + inverse.values[8] * 0.0f + inverse.values[11];
   const float scale = 1.0f / SquareRoot(lightY * lightY + lightX * lightX + lightZ * lightZ);
+  lightZ *= scale;
   lightX *= scale;
   lightY *= scale;
-  lightZ *= scale;
 
   float screenX;
   float screenY;
@@ -4106,12 +4112,12 @@ void C3dGrannyGameActor::Render(int argument) {
   light.blue = 200;
   light.intensity = 0x80;
   switch (this->renderState) {
-  case 1:
-  case 2:
+  case GRANNY_RENDER_UNKNOWN_1:
+  case GRANNY_RENDER_UNKNOWN_2:
     return;
   }
 
-  if (this->actorType == 2) {
+  if (this->actorType == GRANNY_ACTOR_GUILD_FLAG) {
     this->RenderShadowed(argument);
   } else {
     this->RenderLit(argument, light);
@@ -4374,25 +4380,25 @@ void CGameActor::SetCharm(int type, int count) {
 
   this->charmType = type;
   this->charmCount = count;
-  if (g_effectMgr->HasAllocator(0xE4)) {
+  if (g_effectMgr->HasAllocator(EF_CHOOKGI)) {
     CEffect* effect;
-    if (type == 1) {
+    if (type == ACTOR_CHARM_WATER) {
       effect = g_effectMgr->Spawn(
         this->render.accountId, EF_CHOOKGI_WATER, this->render.position, 0, -1, 0, 0
       );
-    } else if (type == 2) {
+    } else if (type == ACTOR_CHARM_EARTH) {
       effect = g_effectMgr->Spawn(
         this->render.accountId, EF_CHOOKGI_GROUND, this->render.position, 0, -1, 0, 0
       );
-    } else if (type == 3) {
+    } else if (type == ACTOR_CHARM_FIRE) {
       effect = g_effectMgr->Spawn(
         this->render.accountId, EF_CHOOKGI_FIRE, this->render.position, 0, -1, 0, 0
       );
-    } else if (type == 4) {
+    } else if (type == ACTOR_CHARM_WIND) {
       effect = g_effectMgr->Spawn(
         this->render.accountId, EF_CHOOKGI_WIND, this->render.position, 0, -1, 0, 0
       );
-    } else if (type == 5) {
+    } else if (type == ACTOR_CHARM_SPIRIT_SPHERE) {
       effect = g_effectMgr->Spawn(
         this->render.accountId, EF_CHOOKGI, this->render.position, 0, -1, 0, 0
       );
@@ -4405,13 +4411,13 @@ void CGameActor::SetCharm(int type, int count) {
     }
   } else {
     CRagEffect* effect;
-    if (type == 1) {
+    if (type == ACTOR_CHARM_WATER) {
       effect = this->LaunchEffect(EF_CHOOKGI_WATER, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
-    } else if (type == 2) {
+    } else if (type == ACTOR_CHARM_EARTH) {
       effect = this->LaunchEffect(EF_CHOOKGI_GROUND, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
-    } else if (type == 3) {
+    } else if (type == ACTOR_CHARM_FIRE) {
       effect = this->LaunchEffect(EF_CHOOKGI_FIRE, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
-    } else if (type == 4) {
+    } else if (type == ACTOR_CHARM_WIND) {
       effect = this->LaunchEffect(EF_CHOOKGI_WIND, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     } else {
       effect = this->LaunchEffect(EF_CHOOKGI, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -4691,62 +4697,12 @@ void CGameActor::ApplyNatureProtection() {
   this->RefreshBodyPaletteName();
 }
 
-__declspec(noinline) void CGameActor::ProcessViewCheck() {
-  if (g_updateTick > 0 && (this->render.effectPhaseState & 0xFFu) == 1) {
-    this->render.flags = 0;
-    this->render.effectPhaseState &= 0xFFFFFF00u;
-  }
-
-  if (StateFlagsClear(this->stateFlags)) {
-    this->effectLaunchCnt = 0x8ca0;
-    return;
-  }
-
-  timeGetTime();
-  if (IsSightActive(this->stateFlags)) {
-    if (static_cast<unsigned int>(EffectLifetime(0x16)) <= static_cast<unsigned int>(this->effectLaunchCnt)) {
-      this->effectLaunchCnt = 0;
-      vector3d zero;
-      zero.x = 0.0f;
-      zero.y = 0.0f;
-      zero.z = 0.0f;
-      this->LaunchEffect(EF_SIGHT, zero, 0.0f);
-    }
-  }
-
-  if (IsRuwachActive(this->stateFlags)) {
-    if (static_cast<unsigned int>(EffectLifetime(0x21)) <= static_cast<unsigned int>(this->effectLaunchCnt)) {
-      this->effectLaunchCnt = 0;
-      vector3d zero;
-      zero.x = 0.0f;
-      zero.y = 0.0f;
-      zero.z = 0.0f;
-      this->LaunchEffect(EF_RUWACH, zero, 0.0f);
-    }
-  }
-
-  ++this->effectLaunchCnt;
-}
-
-__declspec(noinline) void CGameActor::ProcessActorEffects() {
-  for (auto it = this->willBeAttackedList.begin(); it != this->willBeAttackedList.end();) {
-    if (timeGetTime() < it->time) {
-      ++it;
-      continue;
-    }
-
-    ActorDamageMessage& message = *it;
-    this->SendMsg(nullptr, message.action, reinterpret_cast<std::uint32_t>(&message.targetAid), 0, 0, 0, 0, 0);
-    it = this->willBeAttackedList.erase(it);
-  }
-}
-
 // OFFSET: 0x00CC59B0
 // FUNCTION: fn_21178
 bool C3dGrannyGameActor::OnProcess() {
   this->ProcessMotion();
-  this->ProcessViewCheck();
-  this->ProcessActorEffects();
+  this->UpdateStateEffects();
+  this->ProcessDamageMessages();
   this->UpdateHpGauge();
 
   const bool result = this->ProcessState();
@@ -4814,10 +4770,10 @@ void CGameActor::SpawnDamageDigits(int, int damage, std::uint32_t color, int typ
   } while (remaining != 0);
 
   CGameMode* mode = g_modeMgr.GetGameMode();
-  if (type == 22 && this->msgEffectList.size() > 0) {
+  if (type == MET_NUMBER_TOTAL && this->msgEffectList.size() > 0) {
     for (auto it = this->msgEffectList.begin(); it != this->msgEffectList.end();) {
       CMsgEffect* effect = static_cast<CMsgEffect*>(*it);
-      if (effect->m_type == 22) {
+      if (effect->m_type == MET_NUMBER_TOTAL) {
         this->ClearStatusEffectInstance(effect);
         effect->SendMsg(this, AM_MASTER_DEAD, 0, 0, 0, 0, 0, 0);
         it = this->msgEffectList.erase(it);
@@ -4844,7 +4800,7 @@ void CGameActor::SpawnDamageDigits(int, int damage, std::uint32_t color, int typ
     }
     effect->SendMsg(this, AM_SET_MASTER_POINTER, 0, 0, 0, 0, 0, 0);
     effect->render.useGroundLighting = 0;
-    if (type == 22) {
+    if (type == MET_NUMBER_TOTAL) {
       effect->render.scale = 0.5f;
     }
     mode->AddSceneObject(effect);
@@ -4906,7 +4862,7 @@ void CGameActor::SetStatusStates(int bodyState, std::uint32_t stateFlags, int ef
       }
 
       this->render.enabled = 0;
-      if (this->render.accountId != g_session.m_aid && g_session.IsAdminSubMode(7) == 0) {
+      if (this->render.accountId != g_session.m_aid && g_session.IsAdminSubMode(ADMIN_SUBMODE_PRIVILEGED) == 0) {
         this->render.shadowVisible = 0;
         this->SendMsg(nullptr, AM_DELETE_EFFECT, EF_TOPRANK, 0, 0, 0, 0, 0);
         this->SendMsg(nullptr, AM_REMOVEGAGE, 0, 0, 0, 0, 0, 0);
@@ -4961,7 +4917,7 @@ void CGameActor::SetStatusStates(int bodyState, std::uint32_t stateFlags, int ef
     if (IsCloaking(this->stateFlags)) {
       this->render.visible = 0;
       this->render.enabled = 0;
-      if (this->render.accountId != g_session.m_aid && g_session.IsAdminSubMode(7) == 0) {
+      if (this->render.accountId != g_session.m_aid && g_session.IsAdminSubMode(ADMIN_SUBMODE_PRIVILEGED) == 0) {
         this->render.shadowVisible = 0;
         this->SendMsg(nullptr, AM_REMOVEGAGE, 0, 0, 0, 0, 0, 0);
         this->SendMsg(nullptr, AM_DELETE_EFFECT, EF_TOPRANK, 0, 0, 0, 0, 0);
@@ -5081,7 +5037,7 @@ void CGameActor::SetStatusStates(int bodyState, std::uint32_t stateFlags, int ef
   if (IsInvisibleChanged(this->stateFlags, previousFlags)) {
     this->ResetJobEffects();
     if (IsInvisible(this->stateFlags)) {
-      const int admin = g_session.IsAdminSubMode(8);
+      const int admin = g_session.IsAdminSubMode(ADMIN_SUBMODE_SEE_INVISIBLE);
       this->render.shadowVisible = 0;
       if (admin != 0) {
         this->render.visible = 1;
@@ -5429,7 +5385,6 @@ void CGameActor::ProcessSkillMessage(CGameObject*, const ActorSkillInfo* info, i
   } else {
     const CRenderObject* player = static_cast<const CRenderObject*>(mode->scene->player);
     targetPos.x = this->render.position.x - (player->render.position.x - this->render.position.x);
-    targetPos.y = this->render.position.y - (player->render.position.y - this->render.position.y);
     targetPos.z = this->render.position.z - (player->render.position.z - this->render.position.z);
   }
 
@@ -5694,7 +5649,7 @@ void CGameActor::ProcessSkillMessage(CGameObject*, const ActorSkillInfo* info, i
     effect = 0;
     break;
   case NPC_CRITICALSLASH:
-    type = 10;
+    type = DMG_CRITICAL;
     break;
   case NPC_DARKNESSATTACK:
   case SP_CURSEEXPLOSION:
@@ -5749,19 +5704,19 @@ void CGameActor::ProcessSkillMessage(CGameObject*, const ActorSkillInfo* info, i
   switch (type) {
   case DMG_ENDURE:
   case DMG_MULTI_HIT_ENDURE:
-    action = 0x27;
+    action = AM_ATTACKEDNOMOTION;
     break;
   case DMG_SINGLE:
-    action = 0x61;
+    action = AM_ATTACKEDNOMOTION_SKILL;
     break;
   case DMG_CRITICAL:
-    action = 0x5D;
+    action = AM_ATTACKED_CRITICAL;
     break;
   case DMG_MULTI_HIT_CRITICAL:
-    action = 0x94;
+    action = AM_ATTACKED_MANYTIMES_CRITICAL;
     break;
   default:
-    action = 0x60;
+    action = AM_ATTACKED_SKILL;
     break;
   }
 
@@ -5871,21 +5826,21 @@ void CGameActor::ProcessSkillMessage(CGameObject*, const ActorSkillInfo* info, i
   case MO_COMBOFINISH:
     this->SetSequenceInterval(6);
     this->SetFrameSequence(0x60, 1, 2, 0x60, 2, 1, g_session.FindActorSkillAnimationValue(this->render.accountId), 0);
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     g_soundMgr->PlayWave("effect\\mon_맹룡과강.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     this->LaunchEffect(EF_GUMGANG3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     this->LaunchEffect(EF_HITLINE, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
   case CH_PALMSTRIKE:
     this->SetFrameSequence(0x60, 3, 4, 0x60, 4, 1, 1, 0);
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     g_soundMgr->PlayWave("effect\\맹호경파산.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     static_cast<EffectActor*>(target)->LaunchEffect(EF_HITLINE2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
   case CH_TIGERFIST:
     this->SetSequenceInterval(6);
     this->SetFrameSequence(0x60, 4, 4, 0x60, 4, 1, g_session.FindActorSkillAnimationValue(this->render.accountId), 0);
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     this->LaunchEffect(EF_BASH3D2, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     this->LaunchEffect(EF_GUMGANG3, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
     break;
@@ -5911,7 +5866,7 @@ void CGameActor::ProcessSkillMessage(CGameObject*, const ActorSkillInfo* info, i
     this->SetSequenceInterval(6);
     this->SetFrameSequence(0x60, 1, 2, 0x60, 2, 1, g_session.FindActorSkillAnimationValue(this->render.accountId), 0);
     if (!this->HasId(EF_ELECTRIC4)) {
-      g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+      g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
       g_soundMgr->PlayWave("effect\\SR_EARTHSHAKER.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
       this->LaunchEffect(EF_GUMGANG5, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
       this->LaunchEffect(EF_ELECTRIC4, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
@@ -5920,7 +5875,7 @@ void CGameActor::ProcessSkillMessage(CGameObject*, const ActorSkillInfo* info, i
   case SR_FALLENEMPIRE:
     this->SetSequenceInterval(6);
     this->SetFrameSequence(0x60, 3, 3, 0x60, 3, 1, g_session.FindActorSkillAnimationValue(this->render.accountId), 0);
-    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, 0, 0, 0, 0);
+    g_modeMgr.GetGameMode()->SendMsg(MM_QUAKE, CAMERA_SHAKE_DEFAULT, 0, 0, 0);
     g_soundMgr->PlayWave("effect\\SR_FALLENEMPIRE.wav", 0.0f, 0.0f, 0.0f, 250, 40, 1.0f, 0);
     g_effectMgr->Spawn(target->render.accountId, EF_NEW_FALLENEMPIRE, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
     g_effectMgr->Spawn(target->render.accountId, EF_NEW_FALLENEMPIRE_BOTTOM, vector3d{0.0f, 0.0f, 0.0f}, 0, -1, 0, 0);
@@ -6084,5 +6039,5 @@ CMousePointer::CMousePointer() {
     this->render.action->Lock();
   }
 
-  static_cast<CRenderObject*>(this)->SetAction(3, 2, 0);
+  static_cast<CRenderObject*>(this)->SetAction(CURSOR_ACTION_WORLD_POINTER, 2, MT_LOOP);
 }

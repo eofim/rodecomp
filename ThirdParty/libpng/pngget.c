@@ -16,6 +16,8 @@
 
 #if defined(PNG_READ_SUPPORTED) || defined(PNG_WRITE_SUPPORTED)
 
+// OFFSET: 0x00E7BBE0
+// FUNCTION: fn_25261
 png_uint_32 PNGAPI
 png_get_valid(png_const_structrp png_ptr, png_const_inforp info_ptr,
     png_uint_32 flag)
@@ -26,6 +28,8 @@ png_get_valid(png_const_structrp png_ptr, png_const_inforp info_ptr,
    return(0);
 }
 
+// OFFSET: 0x00E7B800
+// FUNCTION: fn_25260
 size_t PNGAPI
 png_get_rowbytes(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -36,6 +40,8 @@ png_get_rowbytes(png_const_structrp png_ptr, png_const_inforp info_ptr)
 }
 
 #ifdef PNG_INFO_IMAGE_SUPPORTED
+// OFFSET: 0x00E7B820
+// FUNCTION: fn_47603
 png_bytepp PNGAPI
 png_get_rows(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -48,6 +54,8 @@ png_get_rows(png_const_structrp png_ptr, png_const_inforp info_ptr)
 
 #ifdef PNG_EASY_ACCESS_SUPPORTED
 /* Easy access to info, added in libpng-0.99 */
+// OFFSET: 0x00E7B3D0
+// FUNCTION: fn_25258
 png_uint_32 PNGAPI
 png_get_image_width(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -57,6 +65,8 @@ png_get_image_width(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7B3B0
+// FUNCTION: fn_25257
 png_uint_32 PNGAPI
 png_get_image_height(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -66,6 +76,8 @@ png_get_image_height(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7ADD0
+// FUNCTION: fn_25254
 png_byte PNGAPI
 png_get_bit_depth(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -75,6 +87,8 @@ png_get_bit_depth(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7B190
+// FUNCTION: fn_25256
 png_byte PNGAPI
 png_get_color_type(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -84,6 +98,8 @@ png_get_color_type(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7B270
+// FUNCTION: fn_47589
 png_byte PNGAPI
 png_get_filter_type(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -93,6 +109,8 @@ png_get_filter_type(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7B3F0
+// FUNCTION: fn_47594
 png_byte PNGAPI
 png_get_interlace_type(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -102,6 +120,8 @@ png_get_interlace_type(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7B1E0
+// FUNCTION: fn_47587
 png_byte PNGAPI
 png_get_compression_type(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -111,6 +131,8 @@ png_get_compression_type(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7BCE0
+// FUNCTION: fn_25263
 png_uint_32 PNGAPI
 png_get_x_pixels_per_meter(png_const_structrp png_ptr, png_const_inforp
    info_ptr)
@@ -133,6 +155,8 @@ png_get_x_pixels_per_meter(png_const_structrp png_ptr, png_const_inforp
    return (0);
 }
 
+// OFFSET: 0x00E7BDF0
+// FUNCTION: fn_25265
 png_uint_32 PNGAPI
 png_get_y_pixels_per_meter(png_const_structrp png_ptr, png_const_inforp
     info_ptr)
@@ -155,6 +179,8 @@ png_get_y_pixels_per_meter(png_const_structrp png_ptr, png_const_inforp
    return (0);
 }
 
+// OFFSET: 0x00E7B7A0
+// FUNCTION: fn_25259
 png_uint_32 PNGAPI
 png_get_pixels_per_meter(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -177,6 +203,8 @@ png_get_pixels_per_meter(png_const_structrp png_ptr, png_const_inforp info_ptr)
 }
 
 #ifdef PNG_FLOATING_POINT_SUPPORTED
+// OFFSET: 0x00E7B6B0
+// FUNCTION: fn_47600
 float PNGAPI
 png_get_pixel_aspect_ratio(png_const_structrp png_ptr, png_const_inforp
    info_ptr)
@@ -201,6 +229,8 @@ png_get_pixel_aspect_ratio(png_const_structrp png_ptr, png_const_inforp
 #endif
 
 #ifdef PNG_FIXED_POINT_SUPPORTED
+// OFFSET: 0x00E7B720
+// FUNCTION: fn_47601
 png_fixed_point PNGAPI
 png_get_pixel_aspect_ratio_fixed(png_const_structrp png_ptr,
     png_const_inforp info_ptr)
@@ -232,6 +262,8 @@ png_get_pixel_aspect_ratio_fixed(png_const_structrp png_ptr,
 }
 #endif
 
+// OFFSET: 0x00E7BC60
+// FUNCTION: fn_25262
 png_int_32 PNGAPI
 png_get_x_offset_microns(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -252,6 +284,8 @@ png_get_x_offset_microns(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7BD70
+// FUNCTION: fn_25264
 png_int_32 PNGAPI
 png_get_y_offset_microns(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -272,6 +306,8 @@ png_get_y_offset_microns(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7BC90
+// FUNCTION: fn_47615
 png_int_32 PNGAPI
 png_get_x_offset_pixels(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -292,6 +328,8 @@ png_get_x_offset_pixels(png_const_structrp png_ptr, png_const_inforp info_ptr)
    return (0);
 }
 
+// OFFSET: 0x00E7BDA0
+// FUNCTION: fn_47616
 png_int_32 PNGAPI
 png_get_y_offset_pixels(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -313,38 +351,35 @@ png_get_y_offset_pixels(png_const_structrp png_ptr, png_const_inforp info_ptr)
 }
 
 #ifdef PNG_INCH_CONVERSIONS_SUPPORTED
-static png_uint_32
+// OFFSET: 0x00E7BE20
+// FUNCTION: fn_25266
+__declspec(noinline) static png_uint_32
 ppi_from_ppm(png_uint_32 ppm)
 {
 #if 0
-   /* The conversion is *(2.54/100), in binary (32 digits):
-    * .00000110100000001001110101001001
-    */
    png_uint_32 t1001, t1101;
-   ppm >>= 1;                  /* .1 */
-   t1001 = ppm + (ppm >> 3);   /* .1001 */
-   t1101 = t1001 + (ppm >> 1); /* .1101 */
-   ppm >>= 20;                 /* .000000000000000000001 */
-   t1101 += t1101 >> 15;       /* .1101000000000001101 */
-   t1001 >>= 11;               /* .000000000001001 */
-   t1001 += t1001 >> 12;       /* .000000000001001000000001001 */
-   ppm += t1001;               /* .000000000001001000001001001 */
-   ppm += t1101;               /* .110100000001001110101001001 */
-   return (ppm + 16) >> 5;/* .00000110100000001001110101001001 */
+   ppm >>= 1;
+   t1001 = ppm + (ppm >> 3);
+   t1101 = t1001 + (ppm >> 1);
+   ppm >>= 20;
+   t1101 += t1101 >> 15;
+   t1001 >>= 11;
+   t1001 += t1001 >> 12;
+   ppm += t1001;
+   ppm += t1101;
+   return (ppm + 16) >> 5;
 #else
-   /* The argument is a PNG unsigned integer, so it is not permitted
-    * to be bigger than 2^31.
-    */
    png_fixed_point result;
    if (ppm <= PNG_UINT_31_MAX && png_muldiv(&result, (png_int_32)ppm, 127,
        5000) != 0)
       return (png_uint_32)result;
 
-   /* Overflow. */
    return 0;
 #endif
 }
 
+// OFFSET: 0x00E7B780
+// FUNCTION: fn_47602
 png_uint_32 PNGAPI
 png_get_pixels_per_inch(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -364,6 +399,8 @@ png_get_y_pixels_per_inch(png_const_structrp png_ptr, png_const_inforp info_ptr)
 }
 
 #ifdef PNG_FIXED_POINT_SUPPORTED
+// OFFSET: 0x00E7AC90
+// FUNCTION: fn_47580
 static png_fixed_point
 png_fixed_inches_from_microns(png_const_structrp png_ptr, png_int_32 microns)
 {
@@ -375,6 +412,8 @@ png_fixed_inches_from_microns(png_const_structrp png_ptr, png_int_32 microns)
    return png_muldiv_warn(png_ptr, microns, 500, 127);
 }
 
+// OFFSET: 0x00E7BC40
+// FUNCTION: fn_47614
 png_fixed_point PNGAPI
 png_get_x_offset_inches_fixed(png_const_structrp png_ptr,
     png_const_inforp info_ptr)
@@ -395,6 +434,8 @@ png_get_y_offset_inches_fixed(png_const_structrp png_ptr,
 #endif
 
 #ifdef PNG_FLOATING_POINT_SUPPORTED
+// OFFSET: 0x00E7BC00
+// FUNCTION: fn_47613
 float PNGAPI
 png_get_x_offset_inches(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -417,6 +458,8 @@ png_get_y_offset_inches(png_const_structrp png_ptr, png_const_inforp info_ptr)
 #endif
 
 #ifdef PNG_pHYs_SUPPORTED
+// OFFSET: 0x00E7B5A0
+// FUNCTION: fn_47598
 png_uint_32 PNGAPI
 png_get_pHYs_dpi(png_const_structrp png_ptr, png_const_inforp info_ptr,
     png_uint_32 *res_x, png_uint_32 *res_y, int *unit_type)
@@ -463,6 +506,8 @@ png_get_pHYs_dpi(png_const_structrp png_ptr, png_const_inforp info_ptr,
 #endif /* EASY_ACCESS */
 
 
+// OFFSET: 0x00E7B130
+// FUNCTION: fn_25255
 png_byte PNGAPI
 png_get_channels(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -473,6 +518,8 @@ png_get_channels(png_const_structrp png_ptr, png_const_inforp info_ptr)
 }
 
 #ifdef PNG_READ_SUPPORTED
+// OFFSET: 0x00E7BA10
+// FUNCTION: fn_47608
 png_const_bytep PNGAPI
 png_get_signature(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
@@ -484,6 +531,8 @@ png_get_signature(png_const_structrp png_ptr, png_const_inforp info_ptr)
 #endif
 
 #ifdef PNG_bKGD_SUPPORTED
+// OFFSET: 0x00E7ADA0
+// FUNCTION: fn_47582
 png_uint_32 PNGAPI
 png_get_bKGD(png_const_structrp png_ptr, png_inforp info_ptr,
     png_color_16p *background)
@@ -508,6 +557,8 @@ png_get_bKGD(png_const_structrp png_ptr, png_inforp info_ptr,
  * cHRM chunk in 1.5.4
  */
 #  ifdef PNG_FLOATING_POINT_SUPPORTED
+// OFFSET: 0x00E7ADF0
+// FUNCTION: fn_47583
 png_uint_32 PNGAPI
 png_get_cHRM(png_const_structrp png_ptr, png_const_inforp info_ptr,
     double *white_x, double *white_y, double *red_x, double *red_y,
@@ -554,6 +605,8 @@ png_get_cHRM(png_const_structrp png_ptr, png_const_inforp info_ptr,
    return (0);
 }
 
+// OFFSET: 0x00E7AEF0
+// FUNCTION: fn_47584
 png_uint_32 PNGAPI
 png_get_cHRM_XYZ(png_const_structrp png_ptr, png_const_inforp info_ptr,
     double *red_X, double *red_Y, double *red_Z, double *green_X,
@@ -600,6 +653,8 @@ png_get_cHRM_XYZ(png_const_structrp png_ptr, png_const_inforp info_ptr,
 #  endif
 
 #  ifdef PNG_FIXED_POINT_SUPPORTED
+// OFFSET: 0x00E7B000
+// FUNCTION: fn_47585
 png_uint_32 PNGAPI
 png_get_cHRM_XYZ_fixed(png_const_structrp png_ptr, png_const_inforp info_ptr,
     png_fixed_point *int_red_X, png_fixed_point *int_red_Y,
@@ -637,6 +692,8 @@ png_get_cHRM_XYZ_fixed(png_const_structrp png_ptr, png_const_inforp info_ptr,
    return (0);
 }
 
+// OFFSET: 0x00E7B0A0
+// FUNCTION: fn_47618
 png_uint_32 PNGAPI
 png_get_cHRM_fixed(png_const_structrp png_ptr, png_const_inforp info_ptr,
     png_fixed_point *white_x, png_fixed_point *white_y, png_fixed_point *red_x,
@@ -674,6 +731,8 @@ png_get_cHRM_fixed(png_const_structrp png_ptr, png_const_inforp info_ptr,
 
 #ifdef PNG_gAMA_SUPPORTED
 #  ifdef PNG_FIXED_POINT_SUPPORTED
+// OFFSET: 0x00E7B2D0
+// FUNCTION: fn_47591
 png_uint_32 PNGAPI
 png_get_gAMA_fixed(png_const_structrp png_ptr, png_const_inforp info_ptr,
     png_fixed_point *file_gamma)
@@ -693,6 +752,8 @@ png_get_gAMA_fixed(png_const_structrp png_ptr, png_const_inforp info_ptr,
 #  endif
 
 #  ifdef PNG_FLOATING_POINT_SUPPORTED
+// OFFSET: 0x00E7B290
+// FUNCTION: fn_47590
 png_uint_32 PNGAPI
 png_get_gAMA(png_const_structrp png_ptr, png_const_inforp info_ptr,
     double *file_gamma)
@@ -714,6 +775,8 @@ png_get_gAMA(png_const_structrp png_ptr, png_const_inforp info_ptr,
 #endif
 
 #ifdef PNG_sRGB_SUPPORTED
+// OFFSET: 0x00E7B9D0
+// FUNCTION: fn_47607
 png_uint_32 PNGAPI
 png_get_sRGB(png_const_structrp png_ptr, png_const_inforp info_ptr,
     int *file_srgb_intent)
@@ -732,6 +795,8 @@ png_get_sRGB(png_const_structrp png_ptr, png_const_inforp info_ptr,
 #endif
 
 #ifdef PNG_iCCP_SUPPORTED
+// OFFSET: 0x00E7B330
+// FUNCTION: fn_47593
 png_uint_32 PNGAPI
 png_get_iCCP(png_const_structrp png_ptr, png_inforp info_ptr,
     png_charpp name, int *compression_type,
@@ -760,6 +825,8 @@ png_get_iCCP(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_sPLT_SUPPORTED
+// OFFSET: 0x00E7B9A0
+// FUNCTION: fn_47606
 int PNGAPI
 png_get_sPLT(png_const_structrp png_ptr, png_inforp info_ptr,
     png_sPLT_tpp spalettes)
@@ -785,6 +852,8 @@ png_get_eXIf(png_const_structrp png_ptr, png_inforp info_ptr,
   return 0;
 }
 
+// OFFSET: 0x00E7B220
+// FUNCTION: fn_47588
 png_uint_32 PNGAPI
 png_get_eXIf_1(png_const_structrp png_ptr, png_const_inforp info_ptr,
     png_uint_32 *num_exif, png_bytep *exif)
@@ -804,6 +873,8 @@ png_get_eXIf_1(png_const_structrp png_ptr, png_const_inforp info_ptr,
 #endif
 
 #ifdef PNG_hIST_SUPPORTED
+// OFFSET: 0x00E7B300
+// FUNCTION: fn_47592
 png_uint_32 PNGAPI
 png_get_hIST(png_const_structrp png_ptr, png_inforp info_ptr,
     png_uint_16p *hist)
@@ -866,6 +937,8 @@ png_get_IHDR(png_const_structrp png_ptr, png_const_inforp info_ptr,
 }
 
 #ifdef PNG_oFFs_SUPPORTED
+// OFFSET: 0x00E7B430
+// FUNCTION: fn_47595
 png_uint_32 PNGAPI
 png_get_oFFs(png_const_structrp png_ptr, png_const_inforp info_ptr,
     png_int_32 *offset_x, png_int_32 *offset_y, int *unit_type)
@@ -887,6 +960,8 @@ png_get_oFFs(png_const_structrp png_ptr, png_const_inforp info_ptr,
 #endif
 
 #ifdef PNG_pCAL_SUPPORTED
+// OFFSET: 0x00E7B490
+// FUNCTION: fn_47596
 png_uint_32 PNGAPI
 png_get_pCAL(png_const_structrp png_ptr, png_inforp info_ptr,
     png_charp *purpose, png_int_32 *X0, png_int_32 *X1, int *type, int *nparams,
@@ -956,6 +1031,8 @@ png_get_sCAL(png_const_structrp png_ptr, png_const_inforp info_ptr,
    return(0);
 }
 #  endif /* FLOATING POINT */
+// OFFSET: 0x00E7B950
+// FUNCTION: fn_47605
 png_uint_32 PNGAPI
 png_get_sCAL_s(png_const_structrp png_ptr, png_const_inforp info_ptr,
     int *unit, png_charpp width, png_charpp height)
@@ -974,6 +1051,8 @@ png_get_sCAL_s(png_const_structrp png_ptr, png_const_inforp info_ptr,
 #endif /* sCAL */
 
 #ifdef PNG_pHYs_SUPPORTED
+// OFFSET: 0x00E7B540
+// FUNCTION: fn_47597
 png_uint_32 PNGAPI
 png_get_pHYs(png_const_structrp png_ptr, png_const_inforp info_ptr,
     png_uint_32 *res_x, png_uint_32 *res_y, int *unit_type)
@@ -1008,6 +1087,8 @@ png_get_pHYs(png_const_structrp png_ptr, png_const_inforp info_ptr,
 }
 #endif /* pHYs */
 
+// OFFSET: 0x00E7AD60
+// FUNCTION: fn_47581
 png_uint_32 PNGAPI
 png_get_PLTE(png_const_structrp png_ptr, png_inforp info_ptr,
     png_colorp *palette, int *num_palette)
@@ -1027,6 +1108,8 @@ png_get_PLTE(png_const_structrp png_ptr, png_inforp info_ptr,
 }
 
 #ifdef PNG_sBIT_SUPPORTED
+// OFFSET: 0x00E7B840
+// FUNCTION: fn_47604
 png_uint_32 PNGAPI
 png_get_sBIT(png_const_structrp png_ptr, png_inforp info_ptr,
     png_color_8p *sig_bit)
@@ -1045,6 +1128,8 @@ png_get_sBIT(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_TEXT_SUPPORTED
+// OFFSET: 0x00E7BB00
+// FUNCTION: fn_47611
 int PNGAPI
 png_get_text(png_const_structrp png_ptr, png_inforp info_ptr,
     png_textp *text_ptr, int *num_text)
@@ -1071,6 +1156,8 @@ png_get_text(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_tIME_SUPPORTED
+// OFFSET: 0x00E7BA30
+// FUNCTION: fn_47609
 png_uint_32 PNGAPI
 png_get_tIME(png_const_structrp png_ptr, png_inforp info_ptr,
     png_timep *mod_time)
@@ -1089,6 +1176,8 @@ png_get_tIME(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_tRNS_SUPPORTED
+// OFFSET: 0x00E7BA70
+// FUNCTION: fn_47610
 png_uint_32 PNGAPI
 png_get_tRNS(png_const_structrp png_ptr, png_inforp info_ptr,
     png_bytep *trans_alpha, int *num_trans, png_color_16p *trans_color)
@@ -1135,6 +1224,8 @@ png_get_tRNS(png_const_structrp png_ptr, png_inforp info_ptr,
 #endif
 
 #ifdef PNG_STORE_UNKNOWN_CHUNKS_SUPPORTED
+// OFFSET: 0x00E7BB50
+// FUNCTION: fn_47612
 int PNGAPI
 png_get_unknown_chunks(png_const_structrp png_ptr, png_inforp info_ptr,
     png_unknown_chunkpp unknowns)
@@ -1165,6 +1256,8 @@ png_get_user_chunk_ptr(png_const_structrp png_ptr)
 }
 #endif
 
+// OFFSET: 0x00E7B1B0
+// FUNCTION: fn_47586
 size_t PNGAPI
 png_get_compression_buffer_size(png_const_structrp png_ptr)
 {
@@ -1235,6 +1328,8 @@ png_get_io_chunk_type (png_const_structrp png_ptr)
 
 #ifdef PNG_CHECK_FOR_INVALID_INDEX_SUPPORTED
 #  ifdef PNG_GET_PALETTE_MAX_SUPPORTED
+// OFFSET: 0x00E7B690
+// FUNCTION: fn_47599
 int PNGAPI
 png_get_palette_max(png_const_structp png_ptr, png_const_infop info_ptr)
 {

@@ -31,6 +31,8 @@ png_set_bgr(png_structrp png_ptr)
 
 #if defined(PNG_READ_SWAP_SUPPORTED) || defined(PNG_WRITE_SWAP_SUPPORTED)
 /* Turn on 16-bit byte swapping */
+// OFFSET: 0x00E7AB60
+// FUNCTION: fn_25249
 void PNGAPI
 png_set_swap(png_structrp png_ptr)
 {
@@ -46,6 +48,8 @@ png_set_swap(png_structrp png_ptr)
 
 #if defined(PNG_READ_PACK_SUPPORTED) || defined(PNG_WRITE_PACK_SUPPORTED)
 /* Turn on pixel packing */
+// OFFSET: 0x00E7AAF0
+// FUNCTION: fn_25246
 void PNGAPI
 png_set_packing(png_structrp png_ptr)
 {
@@ -66,6 +70,8 @@ png_set_packing(png_structrp png_ptr)
 
 #if defined(PNG_READ_PACKSWAP_SUPPORTED)||defined(PNG_WRITE_PACKSWAP_SUPPORTED)
 /* Turn on packed pixel swapping */
+// OFFSET: 0x00E7AB10
+// FUNCTION: fn_25247
 void PNGAPI
 png_set_packswap(png_structrp png_ptr)
 {
@@ -80,6 +86,8 @@ png_set_packswap(png_structrp png_ptr)
 #endif
 
 #if defined(PNG_READ_SHIFT_SUPPORTED) || defined(PNG_WRITE_SHIFT_SUPPORTED)
+// OFFSET: 0x00E7AB30
+// FUNCTION: fn_25248
 void PNGAPI
 png_set_shift(png_structrp png_ptr, png_const_color_8p true_bits)
 {
@@ -95,6 +103,8 @@ png_set_shift(png_structrp png_ptr, png_const_color_8p true_bits)
 
 #if defined(PNG_READ_INTERLACING_SUPPORTED) || \
     defined(PNG_WRITE_INTERLACING_SUPPORTED)
+// OFFSET: 0x00E7AA90
+// FUNCTION: fn_25243
 int PNGAPI
 png_set_interlace_handling(png_structrp png_ptr)
 {
@@ -116,81 +126,44 @@ png_set_interlace_handling(png_structrp png_ptr)
  * for 48-bit input data, as well as to avoid problems with some compilers
  * that don't like bytes as parameters.
  */
-void PNGAPI
+// OFFSET: 0x00E7A9F0
+// FUNCTION: fn_25242
+__declspec(noinline) void PNGAPI
 png_set_filler(png_structrp png_ptr, png_uint_32 filler, int filler_loc)
 {
-   png_debug(1, "in png_set_filler");
-
    if (png_ptr == NULL)
       return;
 
-   /* In libpng 1.6 it is possible to determine whether this is a read or write
-    * operation and therefore to do more checking here for a valid call.
-    */
    if ((png_ptr->mode & PNG_IS_READ_STRUCT) != 0)
    {
-#     ifdef PNG_READ_FILLER_SUPPORTED
-         /* On read png_set_filler is always valid, regardless of the base PNG
-          * format, because other transformations can give a format where the
-          * filler code can execute (basically an 8 or 16-bit component RGB or G
-          * format.)
-          *
-          * NOTE: usr_channels is not used by the read code!  (This has led to
-          * confusion in the past.)  The filler is only used in the read code.
-          */
-         png_ptr->filler = (png_uint_16)filler;
-#     else
-         png_app_error(png_ptr, "png_set_filler not supported on read");
-         PNG_UNUSED(filler) /* not used in the write case */
-         return;
-#     endif
+      png_ptr->filler = (png_uint_16)filler;
    }
 
-   else /* write */
+   else
    {
-#     ifdef PNG_WRITE_FILLER_SUPPORTED
-         /* On write the usr_channels parameter must be set correctly at the
-          * start to record the number of channels in the app-supplied data.
-          */
-         switch (png_ptr->color_type)
-         {
-            case PNG_COLOR_TYPE_RGB:
-               png_ptr->usr_channels = 4;
+      switch (png_ptr->color_type)
+      {
+         case PNG_COLOR_TYPE_RGB:
+            png_ptr->usr_channels = 4;
+            break;
+
+         case PNG_COLOR_TYPE_GRAY:
+            if (png_ptr->bit_depth >= 8)
+            {
+               png_ptr->usr_channels = 2;
                break;
+            }
 
-            case PNG_COLOR_TYPE_GRAY:
-               if (png_ptr->bit_depth >= 8)
-               {
-                  png_ptr->usr_channels = 2;
-                  break;
-               }
+            png_app_error(png_ptr,
+                "png_set_filler is invalid for low bit depth gray output");
+            return;
 
-               else
-               {
-                  /* There simply isn't any code in libpng to strip out bits
-                   * from bytes when the components are less than a byte in
-                   * size!
-                   */
-                  png_app_error(png_ptr,
-                      "png_set_filler is invalid for"
-                      " low bit depth gray output");
-                  return;
-               }
-
-            default:
-               png_app_error(png_ptr,
-                   "png_set_filler: inappropriate color type");
-               return;
-         }
-#     else
-         png_app_error(png_ptr, "png_set_filler not supported on write");
-         return;
-#     endif
+         default:
+            png_app_error(png_ptr, "png_set_filler: inappropriate color type");
+            return;
+      }
    }
 
-   /* Here on success - libpng supports the operation, set the transformation
-    * and the flag to say where the filler channel is.
-    */
    png_ptr->transformations |= PNG_FILLER;
 
    if (filler_loc == PNG_FILLER_AFTER)
@@ -201,6 +174,8 @@ png_set_filler(png_structrp png_ptr, png_uint_32 filler, int filler_loc)
 }
 
 /* Added to libpng-1.2.7 */
+// OFFSET: 0x00E7A9B0
+// FUNCTION: fn_25240
 void PNGAPI
 png_set_add_alpha(png_structrp png_ptr, png_uint_32 filler, int filler_loc)
 {
@@ -315,6 +290,8 @@ png_do_invert(png_row_infop row_info, png_bytep row)
 #ifdef PNG_16BIT_SUPPORTED
 #if defined(PNG_READ_SWAP_SUPPORTED) || defined(PNG_WRITE_SWAP_SUPPORTED)
 /* Swaps byte order on 16-bit depth images */
+// OFFSET: 0x00E7A910
+// FUNCTION: fn_25239
 void /* PRIVATE */
 png_do_swap(png_row_infop row_info, png_bytep row)
 {
@@ -615,6 +592,8 @@ png_do_strip_channel(png_row_infop row_info, png_bytep row, int at_start)
 
 #if defined(PNG_READ_BGR_SUPPORTED) || defined(PNG_WRITE_BGR_SUPPORTED)
 /* Swaps red and blue bytes within a pixel */
+// OFFSET: 0x00E7A3D0
+// FUNCTION: fn_25234
 void /* PRIVATE */
 png_do_bgr(png_row_infop row_info, png_bytep row)
 {
@@ -695,6 +674,8 @@ png_do_bgr(png_row_infop row_info, png_bytep row)
 #if defined(PNG_READ_CHECK_FOR_INVALID_INDEX_SUPPORTED) || \
     defined(PNG_WRITE_CHECK_FOR_INVALID_INDEX_SUPPORTED)
 /* Added at libpng-1.5.10 */
+// OFFSET: 0x00E7A4B0
+// FUNCTION: fn_25235
 void /* PRIVATE */
 png_do_check_palette_indexes(png_structrp png_ptr, png_row_infop row_info)
 {
@@ -798,6 +779,8 @@ png_do_check_palette_indexes(png_structrp png_ptr, png_row_infop row_info)
 #if defined(PNG_READ_USER_TRANSFORM_SUPPORTED) || \
     defined(PNG_WRITE_USER_TRANSFORM_SUPPORTED)
 #ifdef PNG_USER_TRANSFORM_PTR_SUPPORTED
+// OFFSET: 0x00E7ABA0
+// FUNCTION: fn_47579
 void PNGAPI
 png_set_user_transform_info(png_structrp png_ptr, png_voidp
    user_transform_ptr, int user_transform_depth, int user_transform_channels)

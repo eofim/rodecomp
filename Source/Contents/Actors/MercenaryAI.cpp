@@ -107,7 +107,9 @@ int ClampTargetAttackRange(std::uint32_t aid, int distance) {
       g_modeMgr.GetGameMode()->scene->GetGameActorByAID(static_cast<std::uint32_t>(actor->homunMsg.target))
     );
     if (target) {
-      return distance < target->GetNpcLocationRadius() ? target->GetNpcLocationRadius() : distance;
+      if (distance < target->GetNpcLocationRadius()) {
+        distance = target->GetNpcLocationRadius();
+      }
     }
   }
   return distance;
@@ -168,16 +170,16 @@ int CMercenaryAI::Process(std::uint32_t aid) {
   }
 
   if (this->actionStarted == 0) {
-    int actionState = 0;
+    int actionState = ST_STAND;
     if (this->kind == 0) {
       actionState = g_session.m_homunActionState;
     } else if (this->kind == 1) {
       actionState = g_session.m_mercenaryActionState;
     }
 
-    if (actionState != 0 && this->kind == 0) {
+    if (actionState != ST_STAND && this->kind == 0) {
       this->actionStarted = GetTickCount();
-      if (actionState == 29) {
+      if (actionState == ST_FEED) {
         if (g_session.m_homunJob >= JT_MER_EIRA && g_session.m_homunJob <= JT_MER_ELEANOR) {
           actor->SetAction(0x30, 4, 0);
         } else {
@@ -190,9 +192,9 @@ int CMercenaryAI::Process(std::uint32_t aid) {
   } else if (GetTickCount() - this->actionStarted > this->actionDuration) {
     actor->SetState(ST_STAND, 1);
     if (this->kind == 0) {
-      g_session.m_homunActionState = 0;
+      g_session.m_homunActionState = ST_STAND;
     } else if (this->kind == 1) {
-      g_session.m_mercenaryActionState = 0;
+      g_session.m_mercenaryActionState = ST_STAND;
     }
     this->actionStarted = 0;
     this->actionDuration = 0;
@@ -918,7 +920,7 @@ int AiGetMsg(lua_State* state) {
     break;
   }
 
-  message.type = 0;
+  message.type = NONE_CMD;
   actor->SetMsg2AI(&message, index);
   return 1;
 }
@@ -962,7 +964,7 @@ int AiGetResMsg(lua_State* state) {
     break;
   }
 
-  message.type = 0;
+  message.type = NONE_CMD;
   actor->SetResMsg2AI(&message, index);
   return 1;
 }
@@ -973,7 +975,7 @@ int AiIsMonster(lua_State* state) {
   std::uint32_t aid = static_cast<std::uint32_t>(luaL_checknumber(state, 1));
   CGameMode* mode = g_modeMgr.GetGameMode();
   CGameActor* actor = mode->scene->GetGameActorByAID(aid);
-  double result = 0.0;
+  volatile double result = 0.0;
   if (actor) {
     int job = actor->GetEffectiveJob(-1);
     bool checkState = false;

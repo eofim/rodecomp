@@ -32,9 +32,9 @@ Pipeline, in this order:
   1. compile   every unit of data/compile.json (+ EXE_ONLY_UNITS)
   2. link      Ragexe.exe, Ragexe.pdb, Ragexe.map
   3. patch     scripts/exe/postprocess.py applies scripts/exe/patches/NNNN_*.py in order: byte edits the
-               shipped exe received after it was compiled, which no C++ source reproduces. There are none
-               at present (the target is Gravity's unpatched build, which the source reproduces). Skipped
-               with --no-postprocess (gives the exe exactly as the source compiles).
+               shipped exe received after it was compiled, which no C++ source reproduces: at present the
+               protector's regions (0001_protected_regions.py). Skipped with --no-postprocess (gives the
+               exe exactly as the source compiles).
 
     python scripts/exe/build_exe.py                     # compile + link + patch, fail on any error
     python scripts/exe/build_exe.py --force-multiple    # accept duplicate definitions
@@ -78,6 +78,22 @@ class ToolchainNotFound(Exception):
     pass
 
 
+def _in_any_case(directory, name):
+    """name as directory spells it, or name itself when nothing there has it in any case."""
+    if (directory / name).exists():
+        return name
+    try:
+        return next((entry for entry in os.listdir(directory) if entry.lower() == name.lower()), name)
+    except OSError:
+        return name
+
+
+def _exists(path):
+    """Whether path exists, its file name in any case: the SDK ships Windows.h and kernel32.Lib,
+    some installers lower-case them, and the compiler finds either."""
+    return (path.parent / _in_any_case(path.parent, path.name)).exists()
+
+
 class Toolchain:
     """An MSVC v142 + Windows SDK pair, run natively on Windows or through wine elsewhere.
 
@@ -94,18 +110,20 @@ class Toolchain:
         self.bin = self.msvc / "bin" / "Hostx64" / "x86"
         self.env = dict(os.environ)
         self.env.update(env or {})
+        self._wine_dirs = {}
+        self._local_dirs = {}
 
     def problems(self, link=True):
         """What this toolchain lacks to compile (and, with link, to link) the exe."""
         missing = []
         if not (self.bin / "cl.exe").exists():
             missing.append(str(self.bin / "cl.exe"))
-        if not (self.kits / "Include" / SDK_VERSION / "um" / "windows.h").exists():
+        if not _exists(self.kits / "Include" / SDK_VERSION / "um" / "windows.h"):
             missing.append(str(self.kits / "Include" / SDK_VERSION / "um" / "windows.h"))
         if link:
-            if not (self.msvc / "lib" / "x86" / "msvcrt.lib").exists():
+            if not _exists(self.msvc / "lib" / "x86" / "msvcrt.lib"):
                 missing.append(str(self.msvc / "lib" / "x86" / "msvcrt.lib"))
-            if not (self.kits / "Lib" / SDK_VERSION / "um" / "x86" / "kernel32.Lib").exists():
+            if not _exists(self.kits / "Lib" / SDK_VERSION / "um" / "x86" / "kernel32.Lib"):
                 missing.append(str(self.kits / "Lib" / SDK_VERSION / "um" / "x86" / "kernel32.Lib"))
         return missing
 
@@ -127,9 +145,36 @@ class Toolchain:
         return value.replace("${SRC}", source.replace("\\", "/"))
 
     def path(self, p):
+        """p as the compiler names it. winepath is asked once per directory: outside a running
+        wine session every call starts and stops one, about a second each, and the link names
+        every object."""
         if self.kind == "native":
             return str(p)
-        return subprocess.run(["winepath", "-w", str(p)], capture_output=True, text=True, check=True).stdout.strip()
+        p = Path(p)
+        if not p.name:
+            return self._winepath(p)
+        if p.parent not in self._wine_dirs:
+            self._wine_dirs[p.parent] = self._winepath(p.parent).rstrip("\\")
+        return self._wine_dirs[p.parent] + "\\" + p.name
+
+    @staticmethod
+    def _winepath(p, to="-w"):
+        return subprocess.run(["winepath", to, str(p)], capture_output=True, text=True, check=True).stdout.strip()
+
+    def local(self, p):
+        """A path the compiler printed, as this system names the file. Under wine that is
+        Z:\\dir/sub\\windows.h for <dir>/sub/Windows.h: the compiler ignores case, the file
+        system may not. Asked once per directory, like path()."""
+        if self.kind == "native":
+            return p
+        directory, _, name = p.replace("/", "\\").rpartition("\\")
+        if directory not in self._local_dirs:
+            found = Path("/")
+            for part in Path(self._winepath(directory + "\\", "-u")).parts[1:]:
+                found = found / _in_any_case(found, part)
+            self._local_dirs[directory] = found
+        found = self._local_dirs[directory]
+        return str(found / _in_any_case(found, name))
 
     def lib_env(self):
         sdk_lib = self.kits / "Lib" / SDK_VERSION
@@ -146,6 +191,35 @@ def _layout(root, kind, origin, env=None):
     """td's single-root layout: <root>/VC and <root>/Program Files/Windows Kits/10."""
     root = Path(root)
     return Toolchain(root / "VC", root / "Program Files" / "Windows Kits" / "10", kind, origin, env)
+
+
+def shape_toolchains(config, tc):
+    """Resolve explicit compiler overrides; an unavailable pinned kit must not use v142."""
+    overrides = config.get("shapeToolchains", {})
+    if not overrides:
+        return {}
+    settings = ROOT / ".td" / "config.json"
+    runners = json.loads(settings.read_text(encoding="utf-8")).get("runners", {}) if settings.exists() else {}
+    locks = json.loads((ROOT / "data" / "toolchain.lock.json").read_text(encoding="utf-8"))
+    selected = {}
+    for name in set(overrides.values()):
+        runner = runners.get(name, {})
+        variable = "RODECOMP_" + name.removeprefix("ragnarok-").upper().replace("-", "_") + "_TOOLCHAIN"
+        root = os.environ.get(variable) or runner.get("toolchainRoot")
+        if not root:
+            raise ToolchainNotFound(f"Set {variable} or configure runners.{name}.toolchainRoot in .td/config.json")
+        kind = runner.get("type") or (tc.kind if tc else ("native" if os.name == "nt" else "wine"))
+        if kind not in ("native", "wine"):
+            raise ToolchainNotFound(f"Standalone builds need a native or wine runner for {name}")
+        selected[name] = kit = _layout(Path(root).resolve(), kind, name, runner.get("env"))
+        cl = Path(kit.expand(config["toolchains"][name]["compiler"], native_paths=True))
+        kit.bin = cl.parent
+        lock = locks[name]
+        for file, digest in {cl.name: lock["clSha256"], **lock.get("compilerFiles", {})}.items():
+            path = kit.bin / file
+            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                raise ToolchainNotFound(f"Missing or incorrect {name} compiler component: {path}")
+    return {int(shape): selected[name] for shape, name in overrides.items()}
 
 
 def _from_td():
@@ -520,9 +594,16 @@ def _write_atomic(path, data):
 
 
 def compile_units(tc, config, out_dir, jobs):
-    env = dict(tc.env)
-    for key, value in config["env"].items():
-        env[key] = tc.expand(value)
+    overrides = shape_toolchains(config, tc)
+    profiles = {}
+    for shape in set(config["units"].values()):
+        compiler = overrides.get(shape, tc)
+        name = config.get("shapeToolchains", {}).get(str(shape))
+        spec = config["toolchains"][name] if name else config
+        environment = spec.get("env", {})
+        env = dict(compiler.env)
+        env.update({k: compiler.expand(v) for k, v in environment.items()})
+        profiles[shape] = (compiler, env, environment)
 
     # Memoized per run: a header is included by hundreds of units, and the up-to-date test used
     # to stat it once per unit (265k stats for ~3k files).
@@ -567,18 +648,20 @@ def compile_units(tc, config, out_dir, jobs):
             return False
         return all(unchanged(path, saved) for path, saved in record["deps"].items())
 
-    cache = ObjectCache(tc, hash_file)
+    caches = {compiler: ObjectCache(compiler, hash_file) for compiler in {tc, *overrides.values()}}
     slots = Slots()
 
     def build(item):
         unit, (shape, includes) = item
+        compiler, env, environment = profiles[shape]
+        cache = caches[compiler]
         obj = out_dir / (unit.replace("/", "_") + ".obj")
         deps_file = obj.with_suffix(".deps.json")
-        extra = [f"/I{tc.path(ROOT / directory)}" for directory in includes]
+        extra = [f"/I{compiler.path(ROOT / directory)}" for directory in includes]
         prelude = unit_prelude(unit)
-        forced = [f"/FI{tc.path(prelude)}"] if prelude else []
-        args = [*(tc.expand(a) for a in config["shapes"][shape]), *extra, *forced, "/Z7", f"/Fo{tc.path(obj)}", tc.path(ROOT / unit)]
-        key = "\x00".join(args)
+        forced = [f"/FI{compiler.path(prelude)}"] if prelude else []
+        args = [*(compiler.expand(a) for a in config["shapes"][shape]), *extra, *forced, "/Z7", f"/Fo{compiler.path(obj)}", compiler.path(ROOT / unit)]
+        key = "\x00".join([cache.compiler, json.dumps(environment, sort_keys=True), *args])
         try:
             record = json.loads(deps_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -586,7 +669,7 @@ def compile_units(tc, config, out_dir, jobs):
         if up_to_date(obj, record, key):
             return unit, obj, 0, "", "up to date"
         deps_file.unlink(missing_ok=True)
-        cache_key = cache.key(args, unit, prelude, config["env"])
+        cache_key = cache.key(args, unit, prelude, environment)
         headers = cache.restore(cache_key, obj)
         if headers is not None:
             # Toolchain headers are not in the cache entry; the compiler path in the key covers them.
@@ -596,14 +679,14 @@ def compile_units(tc, config, out_dir, jobs):
             return unit, obj, 0, "", "cached"
         slot = slots.acquire()
         try:
-            result = tc.run("cl.exe", [*args, "/showIncludes"], env=env, cwd=ROOT)
+            result = compiler.run("cl.exe", [*args, "/showIncludes"], env=env, cwd=ROOT)
         finally:
             slots.release(slot)
         output = []
         headers = []
         for line in (result.stdout + result.stderr).splitlines():
             if line.startswith(INCLUDE_NOTE):
-                headers.append(line[len(INCLUDE_NOTE):].strip())
+                headers.append(compiler.local(line[len(INCLUDE_NOTE):].strip()))
             else:
                 output.append(line)
         if result.returncode == 0:
@@ -675,9 +758,12 @@ def link(tc, objects, out_dir, extra_args):
     outputs = (exe, exe.with_suffix(".pdb"), exe.with_suffix(".map"))
     for stale in outputs:
         stale.unlink(missing_ok=True)
+    # /OPT:NOICF: the target was linked without identical-code folding. With /OPT:ICF this tree's link
+    # puts functions the target has at different addresses on one address 452 times, 128 of them
+    # template instantiations, and two functions with protected regions cannot share one body.
     args = ["/nologo", "/MACHINE:X86", "/SUBSYSTEM:WINDOWS", "/LARGEADDRESSAWARE",
             "/DEBUG:FULL", f"/PDB:{tc.path(exe.with_suffix('.pdb'))}", f"/MAP:{tc.path(exe.with_suffix('.map'))}",
-            "/INCREMENTAL:NO", "/OPT:REF", "/OPT:ICF",
+            "/INCREMENTAL:NO", "/OPT:REF", "/OPT:NOICF",
             "/ERRORLIMIT:0", f"/OUT:{tc.path(exe)}", f"@{tc.path(rsp)}", *SYSTEM_LIBS]
     result = tc.run("link.exe", args)
     if result.returncode != 0:

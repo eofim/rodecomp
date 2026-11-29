@@ -11,6 +11,7 @@
 #include "Resource/Bitmap/TextureNames.h"
 #include "UI/Chat/UIChatRoomTitle.h"
 #include "UI/Text/UIStaticText.h"
+#include "UI/Text/ColoredText.h"
 #include "UI/Login/UINewSelectCharWnd.h"
 #include "UI/Window/UIWindowMgr.h"
 
@@ -46,8 +47,8 @@ void UIChatRoomTitle::OnCreate(int, int) {
 // FUNCTION: fn_10831
 void UIChatRoomTitle::OnLBtnDblClk(int, int) {
   CGameMode* mode = g_modeMgr.GetGameMode();
-  if (this->info.type != 0) {
-    if (this->info.type != 3) {
+  if (this->info.type != CHAT_ROOM_TYPE_PRIVATE) {
+    if (this->info.type != CHAT_ROOM_TYPE_PK_ZONE) {
       mode->SendMsg(MM_REQ_ENTER_ROOM, this->info.id, 0, 0, 0);
     }
   } else {
@@ -85,7 +86,7 @@ void UIChatRoomTitle::Paint() {
   bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve("유저인터페이스\\sysbox_arr_l.bmp")));
   this->DrawBitmap(this->geometry.width / 2 - bitmap->image.width / 2, this->geometry.height - bitmap->image.height, bitmap, false);
 
-  const char* icon = this->info.type == 0 ? "유저인터페이스\\chat_close.bmp" : "유저인터페이스\\chat_open.bmp";
+  const char* icon = this->info.type == CHAT_ROOM_TYPE_PRIVATE ? "유저인터페이스\\chat_close.bmp" : "유저인터페이스\\chat_open.bmp";
   bitmap = static_cast<CBitmapRes*>(ResourceMgr::Instance().Load(Resolve(icon)));
   this->DrawBitmap(3, 3, bitmap, true);
 }
@@ -94,7 +95,7 @@ void UIChatRoomTitle::Paint() {
 // FUNCTION: fn_10876
 void UIChatRoomTitle::ResetCursor(int x, int y) {
   if (x >= 0 && x < this->geometry.width && y >= 0 && y <= this->geometry.height) {
-    g_modeMgr.currentMode->SetCursorAction(2);
+    g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_BUTTON);
   } else {
     g_modeMgr.currentMode->SetCursorAction(0);
   }
@@ -120,10 +121,10 @@ int UIChatRoomTitle::SendMsg(UIWindow* sender, int message, std::intptr_t a, std
 
   std::string status;
   char text[384];
-  if (this->info.type == 0) {
+  if (this->info.type == CHAT_ROOM_TYPE_PRIVATE) {
     status = LookupMessage(MSI_ROOM_PRIVATE);
     std::sprintf(text, "%s (%d/%d)", this->info.title.c_str(), this->info.memberCount, this->info.memberLimit);
-  } else if (this->info.type == 3) {
+  } else if (this->info.type == CHAT_ROOM_TYPE_PK_ZONE) {
     status.clear();
     std::sprintf(text, "%s", this->info.title.c_str());
   } else {
@@ -134,39 +135,39 @@ int UIChatRoomTitle::SendMsg(UIWindow* sender, int message, std::intptr_t a, std
   this->roomOption = static_cast<short>(b);
   UIStaticText* label;
   switch (static_cast<short>(b)) {
-  case 1:
+  case TEXT_FONT_STYLE_RIX_LOVEANGEL:
     label = this->label;
     label->fontFamily = 21;
     break;
-  case 2:
+  case TEXT_FONT_STYLE_RIX_SQUIRREL:
     label = this->label;
     label->fontFamily = 20;
     break;
-  case 3:
+  case TEXT_FONT_STYLE_RIX_NHCGOGO:
     label = this->label;
     label->fontFamily = 22;
     break;
-  case 4:
+  case TEXT_FONT_STYLE_RIX_DIARY:
     label = this->label;
     label->fontFamily = 23;
     break;
-  case 5:
+  case TEXT_FONT_STYLE_RIX_MINI_HEART:
     label = this->label;
     label->fontFamily = 24;
     break;
-  case 6:
+  case TEXT_FONT_STYLE_RIX_FRESHMAN:
     label = this->label;
     label->fontFamily = 25;
     break;
-  case 7:
+  case TEXT_FONT_STYLE_RIX_KID:
     label = this->label;
     label->fontFamily = 26;
     break;
-  case 8:
+  case TEXT_FONT_STYLE_RIX_MAGIC:
     label = this->label;
     label->fontFamily = 27;
     break;
-  case 9:
+  case TEXT_FONT_STYLE_RIX_JJANGU:
     label = this->label;
     label->fontFamily = 28;
     break;

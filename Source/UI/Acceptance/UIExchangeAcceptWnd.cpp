@@ -9,6 +9,7 @@
 #include "Client/Mode/ModeMgr.h"
 #include "Render/Renderer.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
+#include "Contents/Configuration/ServiceEnums.h"
 #include "Contents/Tables/MessageTable.h"
 #include "Client/Mode/ModeEvents.h"
 #include "Client/Replay/Replay.h"
@@ -60,7 +61,7 @@ UIExchangeAcceptWnd::~UIExchangeAcceptWnd() = default;
 void UIExchangeAcceptWnd::OnCreate(int width, int height) {
   const std::string prefix("유저인터페이스\\");
   const char* names[2][3] = {{"btn_ok", "btn_ok_a", "btn_ok_b"}, {"btn_cancel", "btn_cancel_a", "btn_cancel_b"}};
-  int ids[2] = {184, 185};
+  int ids[2] = {ID_OK, ID_CANCEL};
   int positions[2][2] = {{189, 96}, {234, 96}};
 
   for (int i = 0; i < 2; ++i) {
@@ -103,7 +104,8 @@ int UIExchangeAcceptWnd::SendMsg(UIWindow* sender, int message, std::intptr_t a,
     text += LookupMessage(MSI_SUGGEST_DEAL);
     this->viewer->Clear();
     this->viewer->SendMsg(nullptr, UM_SETTEXT, reinterpret_cast<std::intptr_t>(text.c_str()), 138, 0, 0);
-    const std::string code = std::format("C-Code : {}     {}{}", g_session.ShortcutFilename(static_cast<std::uint32_t>(b)), g_serviceType == 12 ? "Nv." : "Lv.", c);
+    const std::string code = std::format("C-Code : {}     {}{}",
+                                         g_session.ShortcutFilename(static_cast<std::uint32_t>(b)), g_serviceType == ServiceBrazil ? "Nv." : "Lv.", c);
     this->viewer->SendMsg(nullptr, UM_SETTEXT, reinterpret_cast<std::intptr_t>(code.c_str()), 138, 0, 0);
     return 0;
   }

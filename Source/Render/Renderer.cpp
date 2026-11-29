@@ -2,6 +2,7 @@
 #include "UI/GameSettings/TalkType.h"
 #include "Client/Mode/CMode.h"
 #include "Client/Mode/CGameMode.h"
+#include "Client/Mode/GameModeEnums.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Session/Session.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
@@ -20,6 +21,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <windows.h>
+
+enum HourlyBannerState : char {
+  HOURLY_BANNER_HIDDEN = 0,
+  HOURLY_BANNER_SHOWING = 1,
+  HOURLY_BANNER_FADING_OUT = 2,
+};
 
 // GLOBAL: gl_24883
 char s_hourlyBannerState;
@@ -128,12 +135,12 @@ void CRenderer::DrawBattleFieldIcon() {
 void CRenderer::DrawHourlyBanner() {
   SYSTEMTIME now;
   GetLocalTime(&now);
-  if (now.wMinute == 0 && now.wSecond == 0 && s_hourlyBannerState == 0) {
-    s_hourlyBannerState = 1;
+  if (now.wMinute == 0 && now.wSecond == 0 && s_hourlyBannerState == HOURLY_BANNER_HIDDEN) {
+    s_hourlyBannerState = HOURLY_BANNER_SHOWING;
     s_hourlyBannerAlpha = 0;
-  } else if (now.wMinute == 0 && now.wSecond >= 10 && s_hourlyBannerState == 1) {
-    s_hourlyBannerState = 2;
-  } else if (s_hourlyBannerState < 1) {
+  } else if (now.wMinute == 0 && now.wSecond >= 10 && s_hourlyBannerState == HOURLY_BANNER_SHOWING) {
+    s_hourlyBannerState = HOURLY_BANNER_FADING_OUT;
+  } else if (s_hourlyBannerState < HOURLY_BANNER_SHOWING) {
     return;
   }
 
@@ -145,18 +152,17 @@ void CRenderer::DrawHourlyBanner() {
     rect.left = width - texture->Width() - 140;
     rect.top = 45;
     rect.right = width - 140;
-    int alpha = s_hourlyBannerAlpha;
-    if (s_hourlyBannerState == 1) {
-      if (alpha < 220) {
-        s_hourlyBannerAlpha = ++alpha;
+    if (s_hourlyBannerState == HOURLY_BANNER_SHOWING) {
+      if (s_hourlyBannerAlpha < 220) {
+        ++s_hourlyBannerAlpha;
       }
-    } else if (alpha > 0) {
-      s_hourlyBannerAlpha = --alpha;
+    } else if (s_hourlyBannerAlpha > 0) {
+      --s_hourlyBannerAlpha;
     } else {
-      s_hourlyBannerState = 0;
+      s_hourlyBannerState = HOURLY_BANNER_HIDDEN;
     }
 
-    const std::uint32_t color = (alpha << 24) + 0xFFFFFF;
+    const std::uint32_t color = (s_hourlyBannerAlpha << 24) + 0xFFFFFF;
     g_modeMgr.GetGameMode()->DrawTexture(rect, 0, 0.0999f, color, texture, UnitTextureRegion());
   }
 }
@@ -180,7 +186,7 @@ void CRenderer::DrawOverlays() {
     this->DrawBattleFieldIcon();
   }
 
-  if (!g_serviceOptions.Get(TT_EFFECT_ON_OFF) || g_screenShakeDuration <= 0 || g_screenShakeMode == 2 || !this->LockBackBuffer()) {
+  if (!g_serviceOptions.Get(TT_EFFECT_ON_OFF) || g_screenShakeDuration <= 0 || g_screenShakeMode == SCREEN_SHAKE_ILLUSION || !this->LockBackBuffer()) {
     return;
   }
 
@@ -190,8 +196,8 @@ void CRenderer::DrawOverlays() {
   }
 
   for (int y = this->viewport.height - 1; y >= 0; --y) {
-    char* row = static_cast<char*>(this->backBuffer.pixels) + this->backBuffer.pitch * y;
     const unsigned char period = s_screenShakeStep > 10 ? 20 - s_screenShakeStep : s_screenShakeStep;
+    char* row = static_cast<char*>(this->backBuffer.pixels) + this->backBuffer.pitch * y;
     if (y == this->viewport.height - 1) {
       std::memcpy(line, row, this->backBuffer.pitch);
     }
@@ -200,9 +206,9 @@ void CRenderer::DrawOverlays() {
       std::memcpy(line, row, this->backBuffer.pitch);
     } else {
       const int offset = std::rand() % 8 * 16;
-      if (g_screenShakeMode == 0) {
+      if (g_screenShakeMode == SCREEN_SHAKE_DEFAULT) {
         std::memcpy(row, line, this->backBuffer.pitch);
-      } else if (g_screenShakeMode == 1) {
+      } else if (g_screenShakeMode == SCREEN_SHAKE_DARKNESS) {
         std::memcpy(row + offset, line, this->backBuffer.pitch - offset);
       }
     }

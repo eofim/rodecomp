@@ -35,7 +35,7 @@ int g_serviceMode;
 CNavi_Object::CNavi_Object()
     : cellX(0), cellY(0) {
   this->id = -1;
-  this->type = 101;
+  this->type = NAVIGATION_OBJECT_NPC;
   this->index = 0;
   this->cellX = 0;
   this->cellY = 0;
@@ -69,7 +69,7 @@ CNavi_Object::CNavi_Object(int type, int index, const char* name, const char* ti
 // OFFSET: 0x00B8C520
 // FUNCTION: fn_19423
 CNavi_Link::CNavi_Link() : linkedCellX(0), linkedCellY(0) {
-  this->type = 200;
+  this->type = NAVIGATION_OBJECT_PORTAL;
   this->linkedInfo = nullptr;
   this->linkedCellX = 0;
   this->linkedCellY = 0;
@@ -172,7 +172,7 @@ bool CNavigationManager::LoadScript(LuaScript* script) {
   }
 
   for (index = 1; index < 99999; ++index) {
-    objectType = 100;
+    objectType = NAVIGATION_OBJECT_UNKNOWN_100;
     title = nullptr;
     name = nullptr;
     mapName = nullptr;
@@ -196,7 +196,7 @@ bool CNavigationManager::LoadScript(LuaScript* script) {
   }
 
   for (index = 1; index < 99999; ++index) {
-    objectType = 100;
+    objectType = NAVIGATION_OBJECT_UNKNOWN_100;
     title = nullptr;
     name = nullptr;
     mapName = nullptr;
@@ -220,7 +220,7 @@ bool CNavigationManager::LoadScript(LuaScript* script) {
   }
 
   for (index = 1; index < 99999; ++index) {
-    objectType = 100;
+    objectType = NAVIGATION_OBJECT_UNKNOWN_100;
     linkedMap = nullptr;
     title = nullptr;
     name = nullptr;
@@ -250,15 +250,15 @@ bool CNavigationManager::LoadScript(LuaScript* script) {
     }
   }
 
-  int job = 0;
   int sex = 0;
-  int bodyPalette = 0;
-  int head = 0;
-  int headPalette = 0;
+  int job = 0;
   int accessory0 = 0;
   int accessory1 = 0;
   int accessory2 = 0;
   int robe = 0;
+  int bodyPalette = 0;
+  int head = 0;
+  int headPalette = 0;
   for (index = 1; index < 9999; ++index) {
     mapName = nullptr;
     cell.y = 0;
@@ -536,7 +536,9 @@ void CSession::RefreshTrackedAchievement(int id) {
     return;
   }
 
-  SessionRecord6144 progress = g_session.FindAchievementRecord(id);
+  const int key = id;
+  const auto foundRecord = g_session.achievements.find(key);
+  SessionRecord6144 progress = foundRecord != g_session.achievements.end() ? foundRecord->second : SessionRecord6144();
 
   AchievementInfo info;
   g_achievementMgr->GetAchievement(info, id);
@@ -817,7 +819,7 @@ BOOL CSession::LoadExceptionMinimapNameTable() {
   this->m_navigationForbiddenMaps.reserve(512);
 
   CCommonObject& storage = this->m_tableLoader;
-  const bool loaded = storage.LoadTokens(tokens, "ExceptionMinimapNameTable.txt", 0);
+  const bool loaded = storage.LoadTokens(tokens, "ExceptionMinimapNameTable.txt", COMMON_OBJECT_TOKENS_HASH);
 
   for (auto token = tokens.begin(); token != tokens.end(); ++token) {
     this->m_navigationForbiddenMaps.push_back(std::string(*token));
@@ -829,7 +831,7 @@ BOOL CSession::LoadExceptionMinimapNameTable() {
 
 // OFFSET: 0x00DE5620
 // FUNCTION: fn_23492
-bool CSession::LoadFogParameters() {
+bool CSession::InitFogParameterTable() {
   this->m_fogParameters.clear();
 
   bool result = false;
@@ -870,8 +872,8 @@ bool CSession::LoadFogParameters() {
                  const std::pair<std::string, std::vector<std::string>>& right) {
                 return std::strcmp(left.first.c_str(), right.first.c_str()) < 0;
               });
-    file.Close();
     result = true;
+    file.Close();
   }
 
   return result;

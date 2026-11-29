@@ -18,7 +18,7 @@ static void SetParticleIndices(CParticle& particle, int group, int column, int r
 
 // OFFSET: 0x0072BBE0
 // FUNCTION: fn_07474
-CStarEmperorEffect::CStarEmperorEffect() : CEffect(-1), sphere(), rings() {
+CStarEmperorEffect::CStarEmperorEffect() : CEffect(EF_NONE), sphere(), rings() {
 }
 
 // OFFSET: 0x0072BC80
@@ -175,8 +175,8 @@ void CStarEmperorEffect::UpdateRing(CParticle* particle) {
   particle->vertices[0].x = outerStartX;
   particle->vertices[0].y = outerStartY;
   particle->vertices[0].z = 0.0f;
-  particle->vertices[1].x = outerEndX;
   particle->vertices[1].y = outerEndY;
+  particle->vertices[1].x = outerEndX;
   particle->vertices[1].z = 0.0f;
   particle->vertices[2].x = innerStartX;
   particle->vertices[2].y = innerStartY;
@@ -244,7 +244,11 @@ __forceinline void CStarEmperorEffect::UpdateSphereParticle(CParticle* particle)
     int step = frame + 1;
     if (this->id == EF_STAR_EMPEROR) {
       const int half = this->effectLifetime / 2;
-      step = half > frame ? half - frame : frame - half;
+      if (half > frame) {
+        step = half - frame;
+      } else {
+        step = frame - half;
+      }
     }
 
     const float acceleration = -(1.15f / static_cast<float>(this->effectLifetime));

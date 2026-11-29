@@ -77,6 +77,8 @@ static void errorlimit (FuncState *fs, int limit, const char *what) {
 }
 
 
+// OFFSET: 0x00535EB0
+// FUNCTION: fn_01569
 static int testnext (LexState *ls, int c) {
   if (ls->t.token == c) {
     luaX_next(ls);
@@ -130,11 +132,15 @@ static void init_exp (expdesc *e, expkind k, int i) {
 }
 
 
+// OFFSET: 0x00533B30
+// FUNCTION: fn_01547
 static void codestring (LexState *ls, expdesc *e, TString *s) {
   init_exp(e, VK, luaK_stringK(ls->fs, s));
 }
 
 
+// OFFSET: 0x00533860
+// FUNCTION: fn_01544
 static void checkname(LexState *ls, expdesc *e) {
   codestring(ls, e, str_checkname(ls));
 }
@@ -157,6 +163,8 @@ static int registerlocalvar (LexState *ls, TString *varname) {
   new_localvar(ls, luaX_newstring(ls, "" v, (sizeof(v)/sizeof(char))-1), n)
 
 
+// OFFSET: 0x005349A0
+// FUNCTION: fn_01558
 static void new_localvar (LexState *ls, TString *name, int n) {
   FuncState *fs = ls->fs;
   luaY_checklimit(fs, fs->nactvar+n+1, LUAI_MAXVARS, "local variables");
@@ -164,6 +172,8 @@ static void new_localvar (LexState *ls, TString *name, int n) {
 }
 
 
+// OFFSET: 0x00533220
+// FUNCTION: fn_01538
 static void adjustlocalvars (LexState *ls, int nvars) {
   FuncState *fs = ls->fs;
   fs->nactvar = cast_byte(fs->nactvar + nvars);
@@ -173,6 +183,8 @@ static void adjustlocalvars (LexState *ls, int nvars) {
 }
 
 
+// OFFSET: 0x00534EF0
+// FUNCTION: fn_01562
 static void removevars (LexState *ls, int tolevel) {
   FuncState *fs = ls->fs;
   while (fs->nactvar > tolevel)
@@ -180,6 +192,8 @@ static void removevars (LexState *ls, int tolevel) {
 }
 
 
+// OFFSET: 0x00534760
+// FUNCTION: fn_01556
 static int indexupvalue (FuncState *fs, TString *name, expdesc *v) {
   int i;
   Proto *f = fs->f;
@@ -221,6 +235,8 @@ static void markupval (FuncState *fs, int level) {
 }
 
 
+// OFFSET: 0x00535170
+// FUNCTION: fn_01565
 static int singlevaraux (FuncState *fs, TString *n, expdesc *var, int base) {
   if (fs == NULL) {  /* no more levels? */
     init_exp(var, VGLOBAL, NO_REG);  /* default is global variable */
@@ -245,6 +261,8 @@ static int singlevaraux (FuncState *fs, TString *n, expdesc *var, int base) {
 }
 
 
+// OFFSET: 0x00535100
+// FUNCTION: fn_01564
 static void singlevar (LexState *ls, expdesc *var) {
   TString *varname = str_checkname(ls);
   FuncState *fs = ls->fs;
@@ -253,6 +271,8 @@ static void singlevar (LexState *ls, expdesc *var) {
 }
 
 
+// OFFSET: 0x005331A0
+// FUNCTION: fn_01537
 static void adjust_assign (LexState *ls, int nvars, int nexps, expdesc *e) {
   FuncState *fs = ls->fs;
   int extra = nvars - nexps;
@@ -325,6 +345,8 @@ static void pushclosure (LexState *ls, FuncState *func, expdesc *v) {
 }
 
 
+// OFFSET: 0x00534A80
+// FUNCTION: fn_01559
 static void open_func (LexState *ls, FuncState *fs) {
   lua_State *L = ls->L;
   Proto *f = luaF_newproto(L);
@@ -353,6 +375,8 @@ static void open_func (LexState *ls, FuncState *fs) {
 }
 
 
+// OFFSET: 0x00533980
+// FUNCTION: fn_01546
 static void close_func (LexState *ls) {
   lua_State *L = ls->L;
   FuncState *fs = ls->fs;
@@ -380,6 +404,8 @@ static void close_func (LexState *ls) {
 }
 
 
+// OFFSET: 0x005348B0
+// FUNCTION: fn_01557
 Proto *luaY_parser (lua_State *L, ZIO *z, Mbuffer *buff, const char *name) {
   struct LexState lexstate;
   struct FuncState funcstate;
@@ -415,6 +441,8 @@ static void field (LexState *ls, expdesc *v) {
 }
 
 
+// OFFSET: 0x00535EE0
+// FUNCTION: fn_01570
 static void yindex (LexState *ls, expdesc *v) {
   /* index -> '[' expr ']' */
   luaX_next(ls);  /* skip the '[' */
@@ -440,6 +468,8 @@ struct ConsControl {
 };
 
 
+// OFFSET: 0x00534E00
+// FUNCTION: fn_01561
 static void recfield (LexState *ls, struct ConsControl *cc) {
   /* recfield -> (NAME | `['exp1`]') = exp1 */
   FuncState *fs = ls->fs;
@@ -495,6 +525,8 @@ static void listfield (LexState *ls, struct ConsControl *cc) {
 }
 
 
+// OFFSET: 0x00533B60
+// FUNCTION: fn_01548
 static void constructor (LexState *ls, expdesc *t) {
   /* constructor -> ?? */
   FuncState *fs = ls->fs;
@@ -573,6 +605,8 @@ static void parlist (LexState *ls) {
 }
 
 
+// OFFSET: 0x00533490
+// FUNCTION: fn_01541
 static void body (LexState *ls, expdesc *e, int needself, int line) {
   /* body ->  `(' parlist `)' chunk END */
   FuncState new_fs;
@@ -593,6 +627,8 @@ static void body (LexState *ls, expdesc *e, int needself, int line) {
 }
 
 
+// OFFSET: 0x00533E40
+// FUNCTION: fn_01550
 static int explist1 (LexState *ls, expdesc *v) {
   /* explist1 -> expr { `,' expr } */
   int n = 1;  /* at least one expression */
@@ -606,6 +642,8 @@ static int explist1 (LexState *ls, expdesc *v) {
 }
 
 
+// OFFSET: 0x00534410
+// FUNCTION: fn_01554
 static void funcargs (LexState *ls, expdesc *f) {
   FuncState *fs = ls->fs;
   expdesc args;
@@ -687,6 +725,8 @@ static void prefixexp (LexState *ls, expdesc *v) {
 }
 
 
+// OFFSET: 0x00534B60
+// FUNCTION: fn_01560
 static void primaryexp (LexState *ls, expdesc *v) {
   /* primaryexp ->
         prefixexp { `.' NAME | `[' exp `]' | `:' NAME funcargs | funcargs } */
@@ -825,6 +865,8 @@ static const struct {
 ** subexpr -> (simpleexp | unop subexpr) { binop subexpr }
 ** where `binop' is any binary operator with a priority higher than `limit'
 */
+// OFFSET: 0x00535960
+// FUNCTION: fn_01567
 static BinOpr subexpr (LexState *ls, expdesc *v, unsigned int limit) {
   BinOpr op;
   UnOpr uop;
@@ -878,6 +920,8 @@ static int block_follow (int token) {
 }
 
 
+// OFFSET: 0x00533410
+// FUNCTION: fn_01540
 static void block (LexState *ls) {
   /* block -> chunk */
   FuncState *fs = ls->fs;
@@ -928,6 +972,8 @@ static void check_conflict (LexState *ls, struct LHS_assign *lh, expdesc *v) {
 }
 
 
+// OFFSET: 0x00533270
+// FUNCTION: fn_01539
 static void assignment (LexState *ls, struct LHS_assign *lh, int nvars) {
   expdesc e;
   check_condition(ls, VLOCAL <= lh->v.k && lh->v.k <= VINDEXED,
@@ -972,6 +1018,8 @@ static int cond (LexState *ls) {
 }
 
 
+// OFFSET: 0x00533780
+// FUNCTION: fn_01542
 static void breakstat (LexState *ls) {
   FuncState *fs = ls->fs;
   BlockCnt *bl = fs->bl;
@@ -1007,6 +1055,8 @@ static void whilestat (LexState *ls, int line) {
 }
 
 
+// OFFSET: 0x00534F40
+// FUNCTION: fn_01563
 static void repeatstat (LexState *ls, int line) {
   /* repeatstat -> REPEAT block UNTIL cond */
   int condexit;
@@ -1043,6 +1093,8 @@ static int exp1 (LexState *ls) {
 }
 
 
+// OFFSET: 0x00533E90
+// FUNCTION: fn_01551
 static void forbody (LexState *ls, int base, int line, int nvars, int isnum) {
   /* forbody -> DO block */
   BlockCnt bl;
@@ -1064,6 +1116,8 @@ static void forbody (LexState *ls, int base, int line, int nvars, int isnum) {
 }
 
 
+// OFFSET: 0x00534020
+// FUNCTION: fn_01552
 static void fornum (LexState *ls, TString *varname, int line) {
   /* fornum -> NAME = exp1,exp1[,exp1] forbody */
   FuncState *fs = ls->fs;
@@ -1109,6 +1163,8 @@ static void forlist (LexState *ls, TString *indexname) {
 }
 
 
+// OFFSET: 0x005341B0
+// FUNCTION: fn_01553
 static void forstat (LexState *ls, int line) {
   /* forstat -> FOR (fornum | forlist) END */
   FuncState *fs = ls->fs;
@@ -1127,6 +1183,8 @@ static void forstat (LexState *ls, int line) {
 }
 
 
+// OFFSET: 0x00535E10
+// FUNCTION: fn_01568
 static int test_then_block (LexState *ls) {
   /* test_then_block -> [IF | ELSEIF] cond THEN block */
   int condexit;
@@ -1138,6 +1196,8 @@ static int test_then_block (LexState *ls) {
 }
 
 
+// OFFSET: 0x00534570
+// FUNCTION: fn_01555
 static void ifstat (LexState *ls, int line) {
   /* ifstat -> IF cond THEN block {ELSEIF cond THEN block} [ELSE block] END */
   FuncState *fs = ls->fs;
@@ -1268,6 +1328,8 @@ static void retstat (LexState *ls) {
 }
 
 
+// OFFSET: 0x00535270
+// FUNCTION: fn_01566
 static int statement (LexState *ls) {
   int line = ls->linenumber;  /* may be needed for error messages */
   switch (ls->t.token) {
@@ -1322,6 +1384,8 @@ static int statement (LexState *ls) {
 }
 
 
+// OFFSET: 0x005338D0
+// FUNCTION: fn_01545
 static void chunk (LexState *ls) {
   /* chunk -> { stat [`;'] } */
   int islast = 0;

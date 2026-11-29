@@ -17,6 +17,7 @@ __declspec(noinline) RenderSystemHolder* GetRenderSystemHolder();
 #include "Contents/Actors/Pc.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
 #include "Contents/Configuration/ServiceEnums.h"
+#include "Contents/Configuration/ServiceOptions.h"
 #include "Contents/Messenger/ClientMessenger.h"
 #include "Contents/Messenger/MessengerMember.h"
 #include "Contents/Messenger/MessengerWindows.h"
@@ -117,6 +118,17 @@ UIWindow* UIWindowMgr::FindItemWindow(int accountId) {
       continue;
     }
     return window;
+  }
+  return nullptr;
+}
+
+// OFFSET: 0x00A91870
+// FUNCTION: fn_17165
+UIWindow* UIWindowMgr::FindSnapExcludedWindow(int cell) {
+  for (UIWindow* window : this->snapExcluded) {
+    if (cell == static_cast<UIMiniPartyWnd*>(window)->m_cell) {
+      return window;
+    }
   }
   return nullptr;
 }
@@ -688,7 +700,7 @@ void UIWindowMgr::SaveVisibleWindowIds() {
       this->savedWindowIds.push_back(id);
     } else if (id == 205 && this->questWndVisible) {
       this->savedWindowIds.push_back(id);
-    } else if (id == 134 && this->questWndVisible) {
+    } else if (id == WID_LEGACYQUESTWND && this->questWndVisible) {
       this->savedWindowIds.push_back(id);
     } else if ((id == WID_MESSENGERWND || id == WID_MESSENGERGROUPWND) && this->messengerGroupWndInfo.visible) {
       this->savedWindowIds.push_back(id);
@@ -696,7 +708,8 @@ void UIWindowMgr::SaveVisibleWindowIds() {
       this->savedWindowIds.push_back(id);
     } else if (id == WID_MACROREPORTERWND && this->macroReporterVisible == true) {
       this->savedWindowIds.push_back(id);
-    } else if (id == WID_GAMESETTINGSUI && g_session.lowMemory && g_session.performanceWarningEnabled && g_effectDetailLevel == 2 && g_textureDetailLevel == 2) {
+    } else if (id == WID_GAMESETTINGSUI && g_session.lowMemory && g_session.performanceWarningEnabled &&
+               g_effectDetailLevel == SPRITE_QUALITY_HIGH && g_textureDetailLevel == TEXTURE_QUALITY_HIGH) {
       this->savedWindowIds.push_back(id);
     } else if (id == WID_MINIPARTYWND) {
       for (auto entry = this->savedWindowIds.begin(); entry != this->savedWindowIds.end(); ++entry) {
@@ -1234,7 +1247,7 @@ void UIWindowMgr::RestoreHiddenWindows() {
   }
 
   g_modeMgr.GetGameMode()->scene->player->RelaunchStatusStateEffect();
-  this->windowVisibilityState = 1;
+  this->windowVisibilityState = WINDOW_VISIBILITY_SHOWN;
 
   for (std::map<int, UIWindow*>::iterator it = this->overlays.begin(); it != this->overlays.end(); ++it) {
     this->CloseWindow(it->first + 216);

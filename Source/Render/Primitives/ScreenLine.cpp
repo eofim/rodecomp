@@ -87,11 +87,11 @@ void UIRoMapWnd::DrawDashedArrow(
   }
 
   if (progress < g_projectionDepthNumerator) {
-    const float tipBaseX = (sideX * 0.5f + next.x) - static_cast<float>(thickness) * direction.x;
     const float tipBaseY = (sideY * 0.5f + next.y) - static_cast<float>(thickness) * direction.y;
+    const float tipBaseX = (sideX * 0.5f + next.x) - static_cast<float>(thickness) * direction.x;
     const float headX = static_cast<float>(headSize);
-    const float tipX = tipBaseX + headX * normal.x;
     const float otherBaseX = tipBaseX - headX * normal.x;
+    const float tipX = tipBaseX + headX * normal.x;
     const float tipY = tipBaseY + headX * normal.y;
     const float otherBaseY = tipBaseY - headX * normal.y;
     const float doubledStepX = headX * direction.x + headX * direction.x;
@@ -215,10 +215,14 @@ void UIRoMapWnd::DrawKafraIcon(ScreenPoint point) {
   const int halfWidth = static_cast<int>(static_cast<float>(image->width) * scale * g_depthAverageHalf);
   RenderPrimitive* primitive = g_renderer->AcquirePrimitive();
   RenderVertex* vertices = primitive->vertices;
-  vertices[2].x = vertices[0].x = point.x - static_cast<float>(halfWidth);
-  vertices[1].y = vertices[0].y = point.y - static_cast<float>(height) - static_cast<float>(lift);
-  vertices[3].x = vertices[1].x = static_cast<float>(halfWidth) + point.x;
-  vertices[3].y = vertices[2].y = point.y - static_cast<float>(lift);
+  vertices[0].x = point.x - static_cast<float>(halfWidth);
+  vertices[0].y = point.y - static_cast<float>(height) - static_cast<float>(lift);
+  vertices[1].x = static_cast<float>(halfWidth) + point.x;
+  vertices[1].y = vertices[0].y;
+  vertices[2].x = vertices[0].x;
+  vertices[2].y = point.y - static_cast<float>(lift);
+  vertices[3].x = vertices[1].x;
+  vertices[3].y = vertices[2].y;
   vertices[0].z = vertices[1].z = vertices[2].z = vertices[3].z = 0.8f;
   vertices[0].rhw = vertices[1].rhw = vertices[2].rhw = vertices[3].rhw = 1.0f;
   vertices[0].diffuse = vertices[1].diffuse = vertices[2].diffuse = vertices[3].diffuse = 0xFFFFFFFF;
@@ -253,9 +257,9 @@ void UIRoMapWnd::DrawArrow(
   const float dirY = length * dy;
   float angle = static_cast<float>(std::acos(static_cast<double>(dirX)));
   if (dirY < 0.0f) {
-    angle = 6.283184f - angle;
+    angle = ScreenLineFullTurn - angle;
   }
-  angle += 1.570796f;
+  angle += ScreenLineQuarterTurn;
   const float sine = ClientSin(angle);
   const float cosine = ClientCos(angle);
   const float normal = 1.0f / SquareRoot(cosine * cosine + sine * sine);
@@ -263,10 +267,10 @@ void UIRoMapWnd::DrawArrow(
   const float offsetX = static_cast<float>(bodyWidth) * normalX;
   const float normalY = normal * sine;
   const float offsetY = static_cast<float>(bodyWidth) * normalY;
+  ScreenPoint end = {to.x, to.y};
   ScreenPoint sideStart = {offsetX + from.x, offsetY + from.y};
   ScreenPoint sideEnd = {offsetX + to.x, offsetY + to.y};
   ScreenPoint start = {from.x, from.y};
-  ScreenPoint end = {to.x, to.y};
 
   while (start.x > startMin.x && startMax.x > start.x && start.y > startMin.y && startMax.y > start.y) {
     start.x += dirX;
@@ -290,11 +294,11 @@ void UIRoMapWnd::DrawArrow(
   mid.y = (end.y - start.y) * progress + start.y;
   ScreenPoint corner;
   if (progress != g_projectionDepthNumerator) {
-    corner.y = mid.y + offsetY;
     corner.x = mid.x + offsetX;
+    corner.y = mid.y + offsetY;
   } else {
-    corner.x = (sideEnd.x - sideStart.x) + sideStart.x;
     corner.y = (sideEnd.y - sideStart.y) + sideStart.y;
+    corner.x = (sideEnd.x - sideStart.x) + sideStart.x;
   }
   DrawScreenQuad(start, sideStart, mid, corner, body, color);
 

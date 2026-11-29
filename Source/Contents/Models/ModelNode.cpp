@@ -26,12 +26,16 @@ C3dNode::~C3dNode() {
 // FUNCTION: fn_17465
 C3dNodeV1::C3dNodeV1() = default;
 
+// OFFSET: 0x00AB67C0
+// FUNCTION: fn_47497
 C3dNodeV1::~C3dNodeV1() = default;
 
 // OFFSET: 0x00AB5EA0
 // FUNCTION: fn_17466
 C3dNodeV2::C3dNodeV2() = default;
 
+// OFFSET: 0x00AB6860
+// FUNCTION: fn_47479
 C3dNodeV2::~C3dNodeV2() = default;
 
 // OFFSET: 0x00AB7040

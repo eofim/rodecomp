@@ -7,7 +7,7 @@
 
 // OFFSET: 0x00559CA0
 // FUNCTION: fn_02073
-void CRenderer::Submit(RenderCommand* primitive, std::uint16_t flags) {
+void CRenderer::Submit(RenderCommand* primitive, int flags) {
   if (this->fog.supported) {
     primitive->ApplyDepthAlpha();
   }
@@ -64,12 +64,12 @@ void CRenderer::Submit(RenderCommand* primitive, std::uint16_t flags) {
 
 // OFFSET: 0x00559F70
 // FUNCTION: fn_02074
-void CRenderer::SubmitTriangle(RenderTriangle& triangle, std::uint16_t flags) {
+void CRenderer::SubmitTriangle(RenderTriangle& triangle, int flags) {
   RenderCommand* command = this->AcquireCommand();
   command->vertices = triangle.vertices;
   command->vertexCount = 3;
   command->texture = triangle.texture;
-  command->textureMode = 0;
+  command->textureMode = TEXTURE_MODE_MODULATE_COLOR_AND_ALPHA;
   command->sourceBlend = triangle.sourceBlend;
   command->destinationBlend = triangle.destinationBlend;
   this->Submit(command, flags);

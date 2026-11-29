@@ -9,6 +9,7 @@
 #include <string>
 
 #include "Contents/Items/ItemInfo.h"
+#include "Network/Packets/NoticeEnums.h"
 
 #pragma pack(push, 1)
 struct RodexMailItem {
@@ -50,7 +51,8 @@ typedef std::map<std::int64_t, RodexMail, std::greater<std::int64_t>> RodexMailM
 
 class RodexMailStore {
 public:
-  // INLINED
+  // OFFSET: 0x007FE130
+  // FUNCTION: fn_47499
   RodexMailStore() {
     this->m_isValid = false;
     this->m_mails0.clear();
@@ -58,7 +60,7 @@ public:
     this->m_mails2.clear();
     this->currentMailIdLow = 0;
     this->currentMailIdHigh = 0;
-    this->inboxType = false;
+    this->inboxType = MAIL_INBOX_NORMAL;
     this->dailySendCount = 0;
     this->unreadCount = 0;
     this->isPageComplete = false;
